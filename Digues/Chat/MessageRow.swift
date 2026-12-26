@@ -40,7 +40,7 @@ struct MessageRow: View {
     private var hasOriginal: Bool { actions.isSelfTalk() && actions.saveLink(message)?.originalMsgId != nil }
     /// An album shows every picture's reactions; each chip reacts to its own picture.
     private var reactions: [OwnedReaction] {
-        (album.isEmpty ? [message] : album).flatMap { owner in
+        (album.isEmpty ? [message] : album).filter { !$0.isViewOnce }.flatMap { owner in
             (owner.reactions?.reactions ?? []).map { OwnedReaction(owner: owner, reaction: $0) }
         }
     }

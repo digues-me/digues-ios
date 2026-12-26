@@ -35,8 +35,8 @@ import SwiftUI
     var revealSpoiler: (ChatMessage) -> Void = { _ in }
     /// Marks a spoiler message as viewed once and opens it in a single-item viewer.
     var openViewedSpoiler: (ChatMessage) -> Void = { _ in }
-    /// Confirms the first-time Digues-client warning before sending a spoiler to a contact/group.
-    var confirmSpoilerSend: () async -> Bool = { true }
+    /// Confirms recipient and concealment mode before sending hidden media to a contact or group.
+    var confirmSpoilerSend: (HiddenMediaSendSummary) async -> Bool = { _ in true }
     /// Opens a file with Quick Look (or the Markdown viewer for `.md` files).
     var openFile: (ChatMessage) -> Void = { _ in }
     /// Opens a Markdown-formatted message in the full-screen reader.
@@ -122,22 +122,137 @@ import SwiftUI
     nonisolated init() {}
 }
 
-/// Per-screen holder for spoiler confirmation alerts (View Once and first-time recipient warning).
+/// Summary of media items being sent with spoiler or View Once concealment,
+/// used to populate the recipient confirmation alert.
+struct HiddenMediaSendSummary: Sendable, Equatable {
+    let totalCount: Int
+    let videoCount: Int
+    let spoilerCount: Int
+    let viewOnceCount: Int
+
+    var hiddenCount: Int { spoilerCount + viewOnceCount }
+    var hasHidden: Bool { hiddenCount > 0 }
+    var hasUnhidden: Bool { totalCount > hiddenCount }
+    var isSingleVideo: Bool { totalCount == 1 && videoCount == 1 }
+    var hasMixedHiddenModes: Bool { spoilerCount > 0 && viewOnceCount > 0 }
+    var isAllViewOnce: Bool { viewOnceCount > 0 && spoilerCount == 0 && !hasUnhidden }
+
+    /// Dominant concealment badge shown on the recipient avatar.
+    var badgeMode: MediaConcealment {
+        viewOnceCount > 0 && spoilerCount == 0 ? .viewOnce : .spoiler
+    }
+
+    init(totalCount: Int, videoCount: Int = 0, spoilerCount: Int = 0, viewOnceCount: Int = 0) {
+        self.totalCount = totalCount
+        self.videoCount = videoCount
+        self.spoilerCount = spoilerCount
+        self.viewOnceCount = viewOnceCount
+    }
+
+    init(attachments: [OutgoingAttachment]) {
+        var videos = 0
+        var spoilers = 0
+        var viewOnce = 0
+        for item in attachments {
+            if item.viewtype == "Video" { videos += 1 }
+            switch item.concealment {
+            case .spoiler: spoilers += 1
+            case .viewOnce: viewOnce += 1
+            case .none: break
+            }
+        }
+        self.init(totalCount: attachments.count, videoCount: videos, spoilerCount: spoilers, viewOnceCount: viewOnce)
+    }
+
+    init(itemCount: Int, videoCount: Int = 0, concealment: MediaConcealment) {
+        self.init(
+            totalCount: itemCount,
+            videoCount: videoCount,
+            spoilerCount: concealment == .spoiler ? itemCount : 0,
+            viewOnceCount: concealment == .viewOnce ? itemCount : 0)
+    }
+
+    var message: String {
+        if hasUnhidden {
+            return String(localized: "You're about to send \(totalCount) items. Only the ones you marked are hidden.")
+        }
+        if hasMixedHiddenModes {
+            return String(localized: "You're about to send \(totalCount) items, some as spoilers and some as View Once.")
+        }
+        if isAllViewOnce {
+            if totalCount == 1 {
+                return isSingleVideo
+                    ? String(
+                        localized:
+                            "You're about to send this video as View Once. It can be opened once in Digues, then it's deleted."
+                    )
+                    : String(
+                        localized:
+                            "You're about to send this photo as View Once. It can be opened once in Digues, then it's deleted."
+                    )
+            }
+            return String(
+                localized:
+                    "You're about to send \(totalCount) items as View Once. Each can be opened once in Digues, then it's deleted."
+            )
+        }
+        if totalCount == 1 {
+            return isSingleVideo
+                ? String(localized: "You're about to send this video as a spoiler. It stays hidden until it's tapped.")
+                : String(localized: "You're about to send this photo as a spoiler. It stays hidden until it's tapped.")
+        }
+        return String(localized: "You're about to send \(totalCount) items as spoilers. They stay hidden until they're tapped.")
+    }
+}
+
+/// Recipient and mode payload for the pre-send hidden-media confirmation alert.
+@MainActor
+struct SpoilerSendConfirmation {
+    let id = UUID()
+    let chat: ChatInfo?
+    let seed: ChatListItem?
+    let summary: HiddenMediaSendSummary
+    let isFirstHiddenSend: Bool
+
+    var recipientName: String {
+        chat?.name ?? seed?.name ?? ""
+    }
+
+    var isGroup: Bool {
+        let type = chat?.chatType ?? seed?.chatType
+        return type == "Group" || type == "OutBroadcast" || type == "InBroadcast" || type == "Mailinglist"
+    }
+
+    var title: String {
+        let name = recipientName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            return String(localized: "Send to this chat?")
+        }
+        return isGroup
+            ? String(localized: "Send to everyone in \(name)?")
+            : String(localized: "Send to \(name)?")
+    }
+}
+
+/// Per-screen holder for spoiler confirmation alerts (View Once reveal and pre-send recipient confirmation).
 @MainActor @Observable final class SpoilerPromptState {
     var pending: ChatMessage?
-    var showsSendWarning = false
+    var sendConfirmation: SpoilerSendConfirmation?
     @ObservationIgnored private var sendWarningContinuation: CheckedContinuation<Bool, Never>?
 
-    func confirmSendWarning() async -> Bool {
-        await withCheckedContinuation { continuation in
-            resolveSendWarning(false)
+    var showsSendWarning: Bool { sendConfirmation != nil }
+
+    func confirmSendWarning(_ confirmation: SpoilerSendConfirmation) async -> Bool {
+        guard sendConfirmation == nil, sendWarningContinuation == nil else { return false }
+        return await withCheckedContinuation { continuation in
             sendWarningContinuation = continuation
-            showsSendWarning = true
+            sendConfirmation = confirmation
         }
     }
 
-    func resolveSendWarning(_ confirmed: Bool) {
-        showsSendWarning = false
+    func resolveSendWarning(_ confirmed: Bool, for id: UUID? = nil) {
+        if let id, let current = sendConfirmation, current.id != id { return }
+        sendConfirmation = nil
         if let continuation = sendWarningContinuation {
             sendWarningContinuation = nil
             continuation.resume(returning: confirmed)
@@ -214,13 +329,6 @@ import SwiftUI
         }
         guard !Task.isCancelled, !isViewed(accountId: accountId, messageId: message.id) else { return false }
         return true
-    }
-
-    /// Evicts in-memory image and blurred-cover caches for a deleted View Once file.
-    static func purgeLocalCaches(for file: String?) {
-        guard let file else { return }
-        BubbleImageCache.remove(file)
-        SpoilerCoverCache.remove(file)
     }
 
     /// Drops unrevealed spoilers and all View Once items so swiping in the viewer never exposes them.

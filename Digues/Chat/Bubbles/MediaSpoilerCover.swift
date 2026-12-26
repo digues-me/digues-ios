@@ -10,6 +10,7 @@ struct MediaSpoilerCover: View {
     let concealment: MediaConcealment
     let isRevealed: Bool
     let isViewed: Bool
+    let isLockedOutgoing: Bool
     let needsDownload: Bool
     var showsIcon = true
     var showsViewedPill = true
@@ -24,7 +25,7 @@ struct MediaSpoilerCover: View {
 
     init(
         file: String?, isVideo: Bool, concealment: MediaConcealment = .spoiler,
-        isRevealed: Bool = false, isViewed: Bool = false, needsDownload: Bool,
+        isRevealed: Bool = false, isViewed: Bool = false, isLockedOutgoing: Bool = false, needsDownload: Bool,
         showsIcon: Bool = true, showsViewedPill: Bool = true, animatesDust: Bool = true,
         iconSize: CGFloat = 50, symbolSize: CGFloat = 22
     ) {
@@ -33,6 +34,7 @@ struct MediaSpoilerCover: View {
         self.concealment = concealment
         self.isRevealed = isRevealed
         self.isViewed = isViewed
+        self.isLockedOutgoing = isLockedOutgoing
         self.needsDownload = needsDownload
         self.showsIcon = showsIcon
         self.showsViewedPill = showsViewedPill
@@ -50,7 +52,8 @@ struct MediaSpoilerCover: View {
     }
 
     private var shouldAnimateDust: Bool {
-        animatesDust && !isRevealed && !isViewed && !reduceMotion && PowerSaving.shared.allows(.interfaceEffects)
+        animatesDust && !isRevealed && !isViewed && !isLockedOutgoing && !reduceMotion
+            && PowerSaving.shared.allows(.interfaceEffects)
     }
 
     var body: some View {
@@ -62,8 +65,8 @@ struct MediaSpoilerCover: View {
             } else {
                 theme.bubbles.mediaOverlayPillBackground.opacity(0.85)
             }
-            Color.black.opacity(isViewed ? 0.5 : (concealment == .viewOnce ? 0.28 : 0.2))
-            if !isViewed {
+            Color.black.opacity(isViewed ? 0.5 : (isLockedOutgoing ? 0.42 : (concealment == .viewOnce ? 0.28 : 0.2)))
+            if !isViewed && !isLockedOutgoing {
                 if shouldAnimateDust {
                     TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: false)) { timeline in
                         dustCanvas(time: timeline.date.timeIntervalSinceReferenceDate)
@@ -117,6 +120,28 @@ struct MediaSpoilerCover: View {
                             .foregroundStyle(.white.opacity(0.7))
                     }
             }
+        } else if isLockedOutgoing {
+            if showsViewedPill {
+                HStack(spacing: 5) {
+                    Image(systemName: "1.circle")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("View Once")
+                        .font(DiguesSystemFont.font(size: 13, weight: .semibold))
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, 12)
+                .frame(height: 32)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+            } else {
+                Circle()
+                    .fill(Color.black.opacity(0.55))
+                    .frame(width: iconSize, height: iconSize)
+                    .overlay {
+                        Image(systemName: "1.circle")
+                            .font(.system(size: symbolSize, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.85))
+                    }
+            }
         } else if concealment == .viewOnce {
             Circle()
                 .fill(Color.black.opacity(0.55))
@@ -162,7 +187,7 @@ struct MediaSpoilerCover: View {
 }
 
 /// Presents the View Once warning alert after Face ID / passcode authentication succeeds,
-/// and the first-time recipient client warning before sending hidden media to a contact or group.
+/// and the centered recipient confirmation alert before sending hidden media.
 struct SpoilerRevealAlertModifier: ViewModifier {
     @Bindable var prompt: SpoilerPromptState
     let onConfirm: (ChatMessage) -> Void
@@ -185,25 +210,83 @@ struct SpoilerRevealAlertModifier: ViewModifier {
                 )
             }
             .diguesAlert(
-                "Make Sure They Use Digues",
-                message:
-                    "Hidden media only appears as a spoiler in Digues. If the recipient uses another app, they will see it normally.",
-                isPresented: $prompt.showsSendWarning,
-                layout: .automatic,
+                item: $prompt.sendConfirmation,
                 onCancel: {
                     prompt.resolveSendWarning(false)
                 },
-                actions: {
-                    [
-                        DiguesAlertAction("Cancel", style: .generic, id: "cancel") {
-                            prompt.resolveSendWarning(false)
-                        },
-                        DiguesAlertAction("Send", style: .default) {
-                            prompt.resolveSendWarning(true)
-                        },
-                    ]
+                content: { confirmation in
+                    DiguesAlertModel(
+                        title: confirmation.title,
+                        message: confirmation.summary.message,
+                        layout: .automatic,
+                        actions: [
+                            DiguesAlertAction("Cancel", style: .generic, id: "cancel") {
+                                prompt.resolveSendWarning(false, for: confirmation.id)
+                            },
+                            DiguesAlertAction("Send", style: .default) {
+                                prompt.resolveSendWarning(true, for: confirmation.id)
+                            },
+                        ],
+                        header: AnyView(SpoilerSendAvatarHeader(confirmation: confirmation)),
+                        accessory: confirmation.isFirstHiddenSend
+                            ? AnyView(SpoilerFirstSendFootnote())
+                            : nil,
+                        centered: true
+                    )
                 }
             )
+    }
+}
+
+private struct SpoilerSendAvatarHeader: View {
+    let confirmation: SpoilerSendConfirmation
+    @Environment(\.diguesTheme) private var theme
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var ringColor: Color {
+        colorScheme == .dark ? Color(white: 0.16) : .white
+    }
+
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            ChatHeaderAvatarView(chat: confirmation.chat, seed: confirmation.seed, size: 64)
+            badge
+                .offset(x: 2, y: 2)
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var badge: some View {
+        if confirmation.summary.badgeMode == .viewOnce {
+            Image(systemName: "1.circle.fill")
+                .symbolRenderingMode(.palette)
+                .foregroundStyle(.white, theme.accentFill)
+                .font(.system(size: 24, weight: .semibold))
+                .background(Circle().fill(ringColor).padding(-2))
+        } else {
+            Circle()
+                .fill(theme.accentFill)
+                .frame(width: 24, height: 24)
+                .overlay {
+                    Image(systemName: "eye.slash.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.white)
+                }
+                .overlay(Circle().stroke(ringColor, lineWidth: 2.5))
+        }
+    }
+}
+
+private struct SpoilerFirstSendFootnote: View {
+    @Environment(\.diguesTheme) private var theme
+
+    var body: some View {
+        Text("Only Digues hides this media. Other apps show it normally.")
+            .font(DiguesFont(size: 13, weight: .regular))
+            .foregroundStyle(theme.list.secondaryText)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

@@ -37,6 +37,8 @@ extension ChatMessage {
 enum MediaSpoiler {
     nonisolated static let spoilerPrefix = "SPOILER_"
     nonisolated static let viewOncePrefix = "VIEWONCE_"
+    /// Reaction sent by a Digues recipient when closing a View Once item so the sender's device can delete it too.
+    nonisolated static let viewedReaction = "👁️"
     nonisolated static let supportedViewTypes: Set<String> = ["Image", "Gif", "Video"]
 
     nonisolated static func concealment(viewType: String, fileName: String?) -> MediaConcealment {
@@ -48,6 +50,19 @@ enum MediaSpoiler {
 
     nonisolated static func isSpoiler(viewType: String, fileName: String?) -> Bool {
         concealment(viewType: viewType, fileName: fileName).isHidden
+    }
+
+    /// Outgoing View Once media outside Saved Messages is locked on the sender's device so it cannot be reopened.
+    nonisolated static func isLockedOutgoing(_ message: ChatMessage, isSelfTalk: Bool) -> Bool {
+        message.isViewOnce && message.isOutgoing && !isSelfTalk
+    }
+
+    /// Number of contacts other than self who acknowledged viewing this message with `viewedReaction`.
+    nonisolated static func otherViewerCount(in message: ChatMessage) -> Int {
+        guard let reaction = message.reactions?.reactions.first(where: { $0.emoji == viewedReaction }) else {
+            return 0
+        }
+        return max(0, reaction.count - (reaction.isFromSelf ? 1 : 0))
     }
 
     nonisolated static func wireViewtype(for item: OutgoingAttachment) -> String {
@@ -180,5 +195,323 @@ enum SpoilerCoverCache {
 
     private static func thumbnail(_ path: String) -> CGImage? {
         ImageThumbnail.cgImage(path: path, maxPixelSize: Int(maxPixelSize))
+    }
+}
+
+/// Coordinates View Once deletion across both sides of a chat:
+/// 1. Tracks active View Once viewers and persists pending local consumption so crashes/dismissals never leave items stuck.
+/// 2. Sends `MediaSpoiler.viewedReaction` before deleting locally when closing an incoming View Once item.
+/// 3. Persists pending outgoing View Once IDs (with group recipient snapshots) and sweeps them on launch, activation,
+///    `.overflow`, `.reactionsChanged`, and chat load — deleting for all once viewed (1:1 or every group recipient by ID),
+///    or deleting locally only after `maxSenderLifetime` (24 h) when no signal arrives.
+@MainActor final class ViewOnceReaper {
+    static let shared = ViewOnceReaper()
+
+    struct PendingOutgoing: Codable, Equatable, Sendable {
+        let accountId: Int
+        let messageId: Int
+        /// Non-self member IDs snapshotted when sent in a group chat so later membership changes never delete unopened copies.
+        let recipientIds: [Int]?
+    }
+
+    struct PendingIncoming: Codable, Equatable, Sendable {
+        let accountId: Int
+        let messageId: Int
+    }
+
+    private static let pendingOutgoingKey = "viewOncePendingOutgoing"
+    private static let pendingIncomingKey = "viewOncePendingIncoming"
+    static let defaultMaxSenderLifetime: TimeInterval = 24 * 60 * 60
+
+    private let defaults: UserDefaults
+    private let maxSenderLifetime: TimeInterval
+    private let now: () -> Date
+    private var client: (any CoreClient)?
+    private var pendingOutgoing: [String: PendingOutgoing]
+    private var pendingIncoming: [String: PendingIncoming]
+    private var activeViewerKeys: Set<String> = []
+    private var inFlightDeletes: Set<String> = []
+    private var sweepTask: Task<Void, Never>?
+
+    init(
+        defaults: UserDefaults = .standard,
+        maxSenderLifetime: TimeInterval = ViewOnceReaper.defaultMaxSenderLifetime,
+        now: @escaping () -> Date = Date.init
+    ) {
+        self.defaults = defaults
+        self.maxSenderLifetime = maxSenderLifetime
+        self.now = now
+        self.pendingOutgoing = Self.loadMap(from: defaults, key: Self.pendingOutgoingKey)
+        self.pendingIncoming = Self.loadMap(from: defaults, key: Self.pendingIncomingKey)
+    }
+
+    func attach(_ client: any CoreClient) {
+        self.client = client
+    }
+
+    func trackOutgoing(accountId: Int, messageId: Int, recipientIds: [Int]?) {
+        guard messageId > 0 else { return }
+        let key = storageKey(accountId: accountId, messageId: messageId)
+        let entry = PendingOutgoing(accountId: accountId, messageId: messageId, recipientIds: recipientIds)
+        guard pendingOutgoing[key] != entry else { return }
+        // Preserve an existing recipient snapshot if one was captured at send time.
+        if let existing = pendingOutgoing[key], existing.recipientIds != nil, recipientIds == nil { return }
+        pendingOutgoing[key] = entry
+        persistOutgoing()
+    }
+
+    func beginViewing(accountId: Int, messageId: Int) {
+        guard messageId > 0 else { return }
+        let key = storageKey(accountId: accountId, messageId: messageId)
+        activeViewerKeys.insert(key)
+        if pendingIncoming[key] == nil {
+            pendingIncoming[key] = PendingIncoming(accountId: accountId, messageId: messageId)
+            persistIncoming()
+        }
+    }
+
+    func handle(_ event: CoreEvent) {
+        guard let client else { return }
+        switch event.kind {
+        case .overflow:
+            scheduleSweep(accountId: event.contextId == 0 ? nil : event.contextId)
+        case .reactionsChanged, .msgsChanged:
+            guard let msgId = event.msgId, msgId > 0 else { return }
+            let accountId = event.contextId
+            Task { [weak self] in
+                guard let self,
+                    let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
+                    message.isViewOnce, message.isOutgoing,
+                    let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: message.chatId)
+                else { return }
+                await self.reconcile(message: message, chat: chat, accountId: accountId, client: client)
+            }
+        default:
+            break
+        }
+    }
+
+    func scheduleSweep(accountId: Int? = nil) {
+        guard let client else { return }
+        sweepTask?.cancel()
+        sweepTask = Task { [weak self] in
+            guard let self else { return }
+            await self.sweepAll(accountId: accountId, client: client)
+        }
+    }
+
+    func sweepAll(accountId: Int? = nil, client: any CoreClient) async {
+        // 1. Recover any View Once viewer that was interrupted before its close handler finished.
+        let incoming = pendingIncoming.values.filter { accountId == nil || $0.accountId == accountId }
+        for item in incoming {
+            guard !Task.isCancelled else { return }
+            let key = storageKey(accountId: item.accountId, messageId: item.messageId)
+            guard !activeViewerKeys.contains(key) else { continue }
+            do {
+                let message = try await client.getMessage(accountId: item.accountId, messageId: item.messageId)
+                guard message.isViewOnce else {
+                    clearPendingIncoming(for: key)
+                    continue
+                }
+                await consumeViewOnce(accountId: item.accountId, message: message, client: client)
+            } catch {
+                if await isMessageConfirmedAbsent(accountId: item.accountId, messageId: item.messageId, client: client) {
+                    clearPendingIncoming(for: key)
+                }
+            }
+        }
+
+        // 2. Reconcile all tracked outgoing View Once messages (catches reactions/expiry missed while backgrounded).
+        let outgoing = pendingOutgoing.values.filter { accountId == nil || $0.accountId == accountId }
+        for item in outgoing {
+            guard !Task.isCancelled else { return }
+            let key = storageKey(accountId: item.accountId, messageId: item.messageId)
+            do {
+                let message = try await client.getMessage(accountId: item.accountId, messageId: item.messageId)
+                guard message.isViewOnce, message.isOutgoing else {
+                    clearPendingOutgoing(for: key)
+                    continue
+                }
+                let chat = try await client.getBasicChatInfo(accountId: item.accountId, chatId: message.chatId)
+                await reconcile(message: message, chat: chat, accountId: item.accountId, client: client)
+            } catch {
+                if await isMessageConfirmedAbsent(accountId: item.accountId, messageId: item.messageId, client: client) {
+                    clearPendingOutgoing(for: key)
+                }
+            }
+        }
+    }
+
+    func reconcile(messages: [ChatMessage], chat: ChatInfo, accountId: Int, client: any CoreClient) async {
+        // Recover interrupted incoming View Once items in this chat.
+        for message in messages where message.isViewOnce && !message.isOutgoing && message.id > 0 {
+            let key = storageKey(accountId: accountId, messageId: message.id)
+            if pendingIncoming[key] != nil, !activeViewerKeys.contains(key) {
+                await consumeViewOnce(accountId: accountId, message: message, client: client)
+            }
+        }
+        guard !chat.isSelfTalk, !chat.isDeviceChat else { return }
+        for message in messages where message.isViewOnce && message.isOutgoing && message.id > 0 {
+            await reconcile(message: message, chat: chat, accountId: accountId, client: client)
+        }
+    }
+
+    func reconcile(message: ChatMessage, chat: ChatInfo, accountId: Int, client: any CoreClient) async {
+        guard message.isViewOnce, message.isOutgoing, !chat.isSelfTalk, !chat.isDeviceChat, message.id > 0 else {
+            return
+        }
+        let key = storageKey(accountId: accountId, messageId: message.id)
+        guard !inFlightDeletes.contains(key) else { return }
+        trackOutgoing(accountId: accountId, messageId: message.id, recipientIds: nil)
+
+        // Check local-only 24 h expiry first for delivered messages (state >= 26) so late reactions never delete-for-all
+        // past the deadline, while unsent/failed messages are never silently cancelled.
+        if message.timestamp > 0, message.state >= 26 {
+            let sentAt = Date(timeIntervalSince1970: TimeInterval(message.timestamp))
+            if now().timeIntervalSince(sentAt) >= maxSenderLifetime {
+                await deleteLocal(accountId: accountId, message: message, client: client)
+                return
+            }
+        }
+
+        let viewers = MediaSpoiler.otherViewerCount(in: message)
+        if chat.chatType == "Single", viewers >= 1 {
+            await deleteForAllOrLocal(
+                accountId: accountId, message: message, canSend: chat.canSend != false, client: client)
+            return
+        }
+        if chat.chatType == "Group", viewers >= 1 {
+            if let response = try? await client.request(
+                "get_message_reactions", [accountId, message.id], as: MessageReactors.Response.self)
+            {
+                let viewerIds = Set(
+                    response.reactionsByContact.compactMap { contactId, emojis in
+                        contactId != 1 && emojis.contains(MediaSpoiler.viewedReaction) ? contactId : nil
+                    })
+                let requiredRecipients: [Int]
+                if let snapshotted = pendingOutgoing[key]?.recipientIds, !snapshotted.isEmpty {
+                    requiredRecipients = snapshotted
+                } else {
+                    let contactIds: [Int]?
+                    if let existing = chat.contactIds {
+                        contactIds = existing
+                    } else {
+                        contactIds = (try? await client.getFullChatById(accountId: accountId, chatId: chat.id))?.contactIds
+                    }
+                    requiredRecipients = (contactIds ?? []).filter { $0 != 1 }
+                }
+                if !requiredRecipients.isEmpty, requiredRecipients.allSatisfy(viewerIds.contains) {
+                    await deleteForAllOrLocal(
+                        accountId: accountId, message: message, canSend: chat.canSend != false, client: client)
+                }
+            }
+        }
+    }
+
+    /// Purges local caches, notifies the sender when incoming, and deletes the local copy of a View Once item.
+    func consumeViewOnce(accountId: Int, message: ChatMessage, client: any CoreClient) async {
+        let key = storageKey(accountId: accountId, messageId: message.id)
+        activeViewerKeys.remove(key)
+        purgeCaches(for: message.file)
+        guard message.id > 0 else {
+            clearPendingIncoming(for: key)
+            return
+        }
+        guard inFlightDeletes.insert(key).inserted else { return }
+        defer { inFlightDeletes.remove(key) }
+        if !message.isOutgoing {
+            do {
+                // Core queues the reaction as an independent outgoing message, so deleting locally right after still delivers it.
+                _ = try await client.sendReaction(
+                    accountId: accountId, messageId: message.id, reaction: [MediaSpoiler.viewedReaction])
+            } catch {
+                // Keep pendingIncoming and the local message so the next sweep retries sending the acknowledgement.
+                return
+            }
+        }
+        do {
+            try await client.deleteMessages(accountId: accountId, messageIds: [message.id])
+            clearPendingIncoming(for: key)
+        } catch {
+            // Keep pendingIncoming so the next sweep retries local deletion.
+        }
+    }
+
+    private func isMessageConfirmedAbsent(accountId: Int, messageId: Int, client: any CoreClient) async -> Bool {
+        guard
+            let existing = try? await client.request(
+                "get_existing_msg_ids", [accountId, [messageId]], as: [Int].self)
+        else { return false }
+        return !existing.contains(messageId)
+    }
+
+    private func deleteForAllOrLocal(
+        accountId: Int, message: ChatMessage, canSend: Bool, client: any CoreClient
+    ) async {
+        let key = storageKey(accountId: accountId, messageId: message.id)
+        guard inFlightDeletes.insert(key).inserted else { return }
+        defer { inFlightDeletes.remove(key) }
+        purgeCaches(for: message.file)
+        if canSend {
+            do {
+                try await client.deleteMessagesForAll(accountId: accountId, messageIds: [message.id])
+                clearPendingOutgoing(for: key)
+                return
+            } catch {
+                // Unencrypted messages cannot be deleted for all; fall back to local deletion below.
+            }
+        }
+        if (try? await client.deleteMessages(accountId: accountId, messageIds: [message.id])) != nil {
+            clearPendingOutgoing(for: key)
+        }
+    }
+
+    private func deleteLocal(accountId: Int, message: ChatMessage, client: any CoreClient) async {
+        let key = storageKey(accountId: accountId, messageId: message.id)
+        guard inFlightDeletes.insert(key).inserted else { return }
+        defer { inFlightDeletes.remove(key) }
+        purgeCaches(for: message.file)
+        if (try? await client.deleteMessages(accountId: accountId, messageIds: [message.id])) != nil {
+            clearPendingOutgoing(for: key)
+        }
+    }
+
+    private func purgeCaches(for file: String?) {
+        guard let file else { return }
+        BubbleImageCache.remove(file)
+        SpoilerCoverCache.remove(file)
+    }
+
+    private func storageKey(accountId: Int, messageId: Int) -> String {
+        "\(accountId):\(messageId)"
+    }
+
+    private func clearPendingOutgoing(for key: String) {
+        guard pendingOutgoing.removeValue(forKey: key) != nil else { return }
+        persistOutgoing()
+    }
+
+    private func clearPendingIncoming(for key: String) {
+        guard pendingIncoming.removeValue(forKey: key) != nil else { return }
+        persistIncoming()
+    }
+
+    private func persistOutgoing() {
+        if let data = try? JSONEncoder().encode(pendingOutgoing) {
+            defaults.set(data, forKey: Self.pendingOutgoingKey)
+        }
+    }
+
+    private func persistIncoming() {
+        if let data = try? JSONEncoder().encode(pendingIncoming) {
+            defaults.set(data, forKey: Self.pendingIncomingKey)
+        }
+    }
+
+    private static func loadMap<T: Decodable>(from defaults: UserDefaults, key: String) -> [String: T] {
+        guard let data = defaults.data(forKey: key),
+            let decoded = try? JSONDecoder().decode([String: T].self, from: data)
+        else { return [:] }
+        return decoded
     }
 }

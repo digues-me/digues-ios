@@ -77,32 +77,37 @@ final class HistoryMessageMenu: UIViewController {
         smallDrop.cornerConfiguration = .capsule()
         smallDropContainer.contentView.addSubview(smallDrop)
         smallDropContainer.isUserInteractionEnabled = false
-        strip.contentView.addSubview(emojiStack)
-        emojiStack.distribution = .fillEqually
-        for emoji in reactions.quick {
-            let button = UIButton(type: .system)
-            button.setTitle(emoji, for: .normal)
-            button.titleLabel?.font = .systemFont(ofSize: 30)
-            button.accessibilityLabel = emoji
-            button.accessibilityIdentifier = "reaction-" + emoji
-            if reactions.isOwn(emoji) {
-                button.backgroundColor = .tintColor.withAlphaComponent(0.22)
-                button.layer.cornerRadius = 19
-                button.accessibilityTraits.insert(.selected)
+        let showsReactions = !message.isViewOnce
+        stripContainer.isHidden = !showsReactions
+        smallDropContainer.isHidden = !showsReactions
+        if showsReactions {
+            strip.contentView.addSubview(emojiStack)
+            emojiStack.distribution = .fillEqually
+            for emoji in reactions.quick {
+                let button = UIButton(type: .system)
+                button.setTitle(emoji, for: .normal)
+                button.titleLabel?.font = .systemFont(ofSize: 30)
+                button.accessibilityLabel = emoji
+                button.accessibilityIdentifier = "reaction-" + emoji
+                if reactions.isOwn(emoji) {
+                    button.backgroundColor = .tintColor.withAlphaComponent(0.22)
+                    button.layer.cornerRadius = 19
+                    button.accessibilityTraits.insert(.selected)
+                }
+                button.addAction(UIAction { [weak self] _ in self?.choose(emoji) }, for: .touchUpInside)
+                buttons.append(button)
+                emojiStack.addArrangedSubview(button)
             }
-            button.addAction(UIAction { [weak self] _ in self?.choose(emoji) }, for: .touchUpInside)
-            buttons.append(button)
-            emojiStack.addArrangedSubview(button)
+            let more = UIButton(type: .system)
+            more.setImage(
+                UIImage(systemName: "chevron.down.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 25)),
+                for: .normal)
+            more.tintColor = .secondaryLabel
+            more.accessibilityLabel = String(localized: "More reactions")
+            more.addAction(UIAction { [weak self] _ in self?.expand() }, for: .touchUpInside)
+            emojiStack.addArrangedSubview(more)
+            strip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(scrub(_:))))
         }
-        let more = UIButton(type: .system)
-        more.setImage(
-            UIImage(systemName: "chevron.down.circle.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 25)),
-            for: .normal)
-        more.tintColor = .secondaryLabel
-        more.accessibilityLabel = String(localized: "More reactions")
-        more.addAction(UIAction { [weak self] _ in self?.expand() }, for: .touchUpInside)
-        emojiStack.addArrangedSubview(more)
-        strip.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(scrub(_:))))
 
         view.addSubview(card)
         card.cornerConfiguration = .corners(radius: .fixed(30))
@@ -172,7 +177,7 @@ final class HistoryMessageMenu: UIViewController {
         addRow(pinned ? String(localized: "Unpin") : String(localized: "Pin"), icon: pinned ? "pin.slash" : "pin") {
             [actions, message] in actions.pin(message, !pinned)
         }
-        if !actions.isSelfTalk(), !message.isInfo, message.id > 0 {
+        if !actions.isSelfTalk(), !message.isInfo, !message.isViewOnce, message.id > 0 {
             let saved = actions.saveLink(message)?.savedMessageId != nil
             addRow(
                 saved
@@ -218,7 +223,11 @@ final class HistoryMessageMenu: UIViewController {
         {
             addRow(String(localized: "Open as App"), icon: "app") { [actions, message] in actions.openWebxdc(message) }
         }
-        addRow(String(localized: "Forward"), icon: "arrowshape.turn.up.right") { [actions, message] in actions.forward(message) }
+        if !message.isViewOnce {
+            addRow(String(localized: "Forward"), icon: "arrowshape.turn.up.right") { [actions, message] in
+                actions.forward(message)
+            }
+        }
         if BubbleContentKind(message) == .sticker {
             addRow(String(localized: "Add to Stickers"), icon: "face.smiling") { [actions, message] in actions.addSticker(message)
             }

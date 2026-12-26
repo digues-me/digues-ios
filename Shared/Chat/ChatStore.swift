@@ -511,11 +511,16 @@ final class ChatStore {
                         for: item.viewtype, sourceFilename: item.filename, concealment: item.concealment,
                         recodedToJPEG: resized != nil)
                     : item.filename
-                _ = try await sendMessage(
+                let sentId = try await sendMessage(
                     fragment: index == 0 ? fragment : nil,
                     data: MessageData(
                         text: isLast ? caption : nil, viewtype: wireViewtype, file: (resized ?? clean ?? item.url).path,
                         filename: wireFilename, quotedMessageId: index == 0 ? quoting?.id : nil))
+                if item.concealment == .viewOnce, let chat, !chat.isSelfTalk, !chat.isDeviceChat {
+                    let recipients = chat.chatType == "Group" ? chat.contactIds?.filter { $0 != 1 } : nil
+                    ViewOnceReaper.shared.trackOutgoing(
+                        accountId: accountId, messageId: sentId, recipientIds: recipients)
+                }
                 sent += 1
             }
         }
@@ -749,11 +754,12 @@ final class ChatStore {
     }
 
     func canReact(_ message: ChatMessage, _ emoji: String?) -> Bool {
-        guard let chat else { return false }
+        guard let chat, !message.isViewOnce else { return false }
         return Self.canReact(chat: chat, messageId: message.id, emoji: emoji)
     }
 
     func react(_ message: ChatMessage, _ emoji: String?) async {
+        guard !message.isViewOnce else { return }
         _ = await perform {
             _ = try await client.sendReaction(
                 accountId: accountId, messageId: message.id,
@@ -780,6 +786,11 @@ final class ChatStore {
                 try await client.deleteMessages(accountId: accountId, messageIds: realIds)
             }
         }
+    }
+
+    /// Sends the viewed signal (for incoming View Once) and deletes the local copy after closing the viewer.
+    func consumeViewOnce(_ message: ChatMessage) async {
+        await ViewOnceReaper.shared.consumeViewOnce(accountId: accountId, message: message, client: client)
     }
 
     /// Deletes eligible outgoing encrypted messages for everyone and the rest locally in one batch.
@@ -812,6 +823,7 @@ final class ChatStore {
     }
 
     func save(_ message: ChatMessage) async {
+        guard !message.isViewOnce else { return }
         _ = await perform {
             _ = try await client.request("save_msgs", [accountId, [message.id]], as: CoreNull.self)
         }
@@ -852,12 +864,15 @@ final class ChatStore {
 
     /// Forwards to `chatId` in `targetAccountId`, this profile unless given; core copies messages across profiles.
     @discardableResult func forward(_ messageIds: [Int], to chatId: Int, in targetAccountId: Int? = nil) async -> Bool {
-        await perform {
+        let viewOnceIds = Set(messages.filter(\.isViewOnce).map(\.id))
+        let allowedIds = messageIds.filter { !viewOnceIds.contains($0) }
+        guard !allowedIds.isEmpty else { return false }
+        return await perform {
             if let targetAccountId, targetAccountId != accountId {
                 _ = try await client.request(
-                    "forward_messages_to_account", [accountId, messageIds, targetAccountId, chatId], as: CoreNull.self)
+                    "forward_messages_to_account", [accountId, allowedIds, targetAccountId, chatId], as: CoreNull.self)
             } else {
-                try await client.forwardMessages(accountId: accountId, messageIds: messageIds, chatId: chatId)
+                try await client.forwardMessages(accountId: accountId, messageIds: allowedIds, chatId: chatId)
             }
         }
     }
@@ -1327,6 +1342,9 @@ final class ChatStore {
             messages = loaded + sending
             historyReadError = nil
             error = nil
+            if loaded.contains(where: \.isViewOnce) {
+                Task { await ViewOnceReaper.shared.reconcile(messages: loaded, chat: chat, accountId: accountId, client: client) }
+            }
             if isVisible {
                 // Noticed only clears the badge; seen sends the read receipt and syncs the read state to other devices.
                 let unseen = messages.filter { !$0.isOutgoing && $0.state < 16 }.map(\.id)  // 16: DC_STATE_IN_SEEN

@@ -78,8 +78,12 @@ struct DiguesAlertModel {
     let message: String?
     let layout: DiguesAlertLayout
     let actions: [DiguesAlertAction]
+    /// Extra content above the title, laid out across the full content width.
+    var header: AnyView? = nil
     /// Extra content under the message, laid out across the full content width.
     var accessory: AnyView? = nil
+    /// Centers header, title, message, and accessory horizontally.
+    var centered: Bool = false
 }
 
 extension View {
@@ -124,6 +128,7 @@ extension View {
 
     func diguesAlert<Item>(
         item: Binding<Item?>,
+        onCancel: (() -> Void)? = nil,
         content: @escaping (Item) -> DiguesAlertModel
     ) -> some View {
         let presented = Binding(
@@ -131,7 +136,7 @@ extension View {
             set: { if !$0 { item.wrappedValue = nil } }
         )
         return modifier(
-            DiguesAlertModifier(isPresented: presented) {
+            DiguesAlertModifier(isPresented: presented, onCancel: onCancel) {
                 item.wrappedValue.map(content)
             }
         )
@@ -384,14 +389,18 @@ private struct DiguesAlertOverlay: View {
                     .onTapGesture { onCancel() }
                     .accessibilityHidden(true)
 
-                card(width: width, maxActionsHeight: proxy.size.height * 0.55)
-                    .opacity(state.visible ? 1 : 0)
-                    .animation(.linear(duration: 0.2), value: state.visible)
-                    .scaleEffect(state.visible ? 1 : 1.15)
-                    .animation(
-                        state.visible ? .spring(duration: 0.4, bounce: 0.12) : .easeOut(duration: 0.2),
-                        value: state.visible
-                    )
+                card(
+                    width: width,
+                    maxHeaderHeight: max(120, proxy.size.height - 160),
+                    maxActionsHeight: proxy.size.height * 0.55
+                )
+                .opacity(state.visible ? 1 : 0)
+                .animation(.linear(duration: 0.2), value: state.visible)
+                .scaleEffect(state.visible ? 1 : 1.15)
+                .animation(
+                    state.visible ? .spring(duration: 0.4, bounce: 0.12) : .easeOut(duration: 0.2),
+                    value: state.visible
+                )
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityAction(.escape) { onCancel() }
@@ -403,18 +412,27 @@ private struct DiguesAlertOverlay: View {
     private var hasHeader: Bool {
         let hasTitle = model.title.map { !$0.isEmpty } ?? false
         let hasMessage = model.message.map { !$0.isEmpty } ?? false
-        return hasTitle || hasMessage || model.accessory != nil
+        return model.header != nil || hasTitle || hasMessage || model.accessory != nil
     }
 
-    private func card(width: CGFloat, maxActionsHeight: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+    private func card(width: CGFloat, maxHeaderHeight: CGFloat, maxActionsHeight: CGFloat) -> some View {
+        let hAlign: HorizontalAlignment = model.centered ? .center : .leading
+        let frameAlign: Alignment = model.centered ? .center : .leading
+        let textAlign: TextAlignment = model.centered ? .center : .leading
+
+        return VStack(alignment: hAlign, spacing: 0) {
             if hasHeader {
-                VStack(alignment: .leading, spacing: Self.contentSpacing) {
+                let headerBody = VStack(alignment: hAlign, spacing: Self.contentSpacing) {
+                    if let header = model.header {
+                        header
+                            .frame(maxWidth: .infinity, alignment: frameAlign)
+                            .padding(.bottom, 4)
+                    }
                     if let title = model.title, !title.isEmpty {
                         Text(verbatim: title)
                             .font(Self.titleFont)
                             .foregroundStyle(theme.list.primaryText)
-                            .multilineTextAlignment(.leading)
+                            .multilineTextAlignment(textAlign)
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                     }
@@ -422,19 +440,28 @@ private struct DiguesAlertOverlay: View {
                         Text(verbatim: message)
                             .font(Self.messageFont)
                             .foregroundStyle(theme.list.primaryText)
-                            .multilineTextAlignment(.leading)
+                            .multilineTextAlignment(textAlign)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     if let accessory = model.accessory {
                         accessory
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .frame(maxWidth: .infinity, alignment: frameAlign)
                             .padding(.top, Self.contentSpacing)
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: frameAlign)
                 .padding(.top, Self.contentTopInset)
                 .padding(.bottom, Self.contentBottomInset)
                 .padding(.horizontal, Self.contentSideInset)
+
+                ViewThatFits(in: .vertical) {
+                    headerBody
+                    ScrollView {
+                        headerBody
+                    }
+                    .scrollIndicators(.hidden)
+                    .frame(maxHeight: maxHeaderHeight)
+                }
             }
 
             actionsView(cardWidth: width, maxHeight: maxActionsHeight)

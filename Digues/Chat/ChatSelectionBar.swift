@@ -61,14 +61,19 @@ enum MessageSelection {
     }
 
     @MainActor static func shareItems(for messages: [ChatMessage], cleansReceivedLinks: Bool) -> [Any] {
-        var items: [Any] = messages.compactMap { message in
+        let shareable = messages.filter { !$0.isViewOnce }
+        var items: [Any] = shareable.compactMap { message in
             guard let path = message.file, !path.isEmpty, FileManager.default.fileExists(atPath: path) else { return nil }
             return URL(fileURLWithPath: path)
         }
-        if let text = copyText(for: messages, cleansReceivedLinks: cleansReceivedLinks) {
+        if let text = copyText(for: shareable, cleansReceivedLinks: cleansReceivedLinks) {
             items.append(text)
         }
         return items
+    }
+
+    static func forwardableIds(for messages: [ChatMessage]) -> [Int] {
+        messages.filter { !$0.isViewOnce }.map(\.id)
     }
 }
 

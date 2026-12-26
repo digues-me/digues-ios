@@ -53,6 +53,9 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
     private var isViewOnceViewed: Bool {
         concealment == .viewOnce && actions.mediaSpoilers.isViewed(accountId: actions.accountId, messageId: message.id)
     }
+    private var isViewOnceLockedOutgoing: Bool {
+        MediaSpoiler.isLockedOutgoing(message, isSelfTalk: actions.isSelfTalk())
+    }
     private var isCovered: Bool {
         switch concealment {
         case .none: false
@@ -136,6 +139,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         let drawnWidth = size.width + (clip.tail == nil ? 0 : MediaClipShape.flareWidth)
         let covered = isCovered
         let viewed = isViewOnceViewed
+        let lockedOutgoing = isViewOnceLockedOutgoing
         return ZStack {
             theme.bubbles.mediaOverlayPillBackground.opacity(0.4)
             if !covered, let image = picture?.image {
@@ -152,7 +156,8 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
             if concealment.isHidden {
                 MediaSpoilerCover(
                     file: message.file, isVideo: isVideo, concealment: concealment,
-                    isRevealed: isSpoilerRevealed, isViewed: viewed, needsDownload: needsDownload
+                    isRevealed: isSpoilerRevealed, isViewed: viewed, isLockedOutgoing: lockedOutgoing,
+                    needsDownload: needsDownload
                 )
                 .frame(width: drawnWidth, height: size.height)
                 .clipped()
@@ -201,7 +206,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
                 DiguesHaptics.impact(.soft)
                 actions.mediaSpoilers.reveal(accountId: actions.accountId, messageId: message.id)
             } else if concealment == .viewOnce {
-                guard !viewed else { return }
+                guard !viewed && !lockedOutgoing else { return }
                 actions.revealSpoiler(message)
             } else {
                 actions.openMedia(message)
@@ -214,9 +219,9 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
                 ? (viewed ? String(localized: "Viewed") : String(localized: "View Once"))
                 : (concealment == .spoiler && !isSpoilerRevealed ? String(localized: "Spoiler") : "")
         )
-        .accessibilityAddTraits(viewed ? [] : .isButton)
-        .accessibilityAction(named: covered && !viewed ? String(localized: "Reveal Spoiler") : "") {
-            guard covered && !viewed else { return }
+        .accessibilityAddTraits(viewed || lockedOutgoing ? [] : .isButton)
+        .accessibilityAction(named: covered && !viewed && !lockedOutgoing ? String(localized: "Reveal Spoiler") : "") {
+            guard covered && !viewed && !lockedOutgoing else { return }
             if concealment == .spoiler {
                 DiguesHaptics.impact(.soft)
                 actions.mediaSpoilers.reveal(accountId: actions.accountId, messageId: message.id)

@@ -142,6 +142,8 @@ final class AppModel {
                 let events = session.events
             #endif
             events.register { [weak self] in self?.notifyIfInactive($0) }
+            ViewOnceReaper.shared.attach(session.client)
+            events.register { ViewOnceReaper.shared.handle($0) }
             profiles.attach(session.client)
             events.register { [profiles] in profiles.handle($0) }
             calls.attach(session.client, events: events)
@@ -167,6 +169,7 @@ final class AppModel {
                 await profiles.reload().value
                 phase = .ready(accountId: accountId)
                 reconcileIO()
+                ViewOnceReaper.shared.scheduleSweep()
                 #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-DiguesSeedOutgoing") {
                         try await seedOutgoing(session.client, accountId: accountId)
@@ -679,6 +682,7 @@ final class AppModel {
         #endif
         if scenePhase == .active, case .ready = phase {
             scheduleICloudRefresh(delay: .seconds(5))
+            ViewOnceReaper.shared.scheduleSweep()
         }
         reconcileIO()
     }

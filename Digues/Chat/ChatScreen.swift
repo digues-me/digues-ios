@@ -501,6 +501,9 @@ private struct ChatScreenContent: View {
         private var replyTarget: ChatMessage? {
             if case .reply(let message) = composerMode { message } else { nil }
         }
+        private var allowsViewOnce: Bool {
+            store.chat?.chatType != "OutBroadcast" && store.chat?.chatType != "InBroadcast"
+        }
 
         func body(content: Content) -> some View {
             content
@@ -536,7 +539,8 @@ private struct ChatScreenContent: View {
                             if sent { composerMode = nil }
                             return sent
                         },
-                        confirmSpoilerSend: { await actions.confirmSpoilerSend() }
+                        allowsViewOnce: allowsViewOnce,
+                        confirmSpoilerSend: { await actions.confirmSpoilerSend($0) }
                     ) { items, caption in
                         let unsent = await store.send(items, caption: caption, quoting: replyTarget)
                         // The reply went with the first attachment; keep it while nothing was sent.
@@ -565,7 +569,7 @@ private struct ChatScreenContent: View {
                 .fullScreenCover(item: $preparedPhoto) { review in
                     PastedMediaSheet(
                         prepared: review.items, caption: review.caption, fromCamera: review.fromCamera,
-                        confirmSpoilerSend: { await actions.confirmSpoilerSend() }
+                        allowsViewOnce: allowsViewOnce, confirmSpoilerSend: { await actions.confirmSpoilerSend($0) }
                     ) {
                         items, caption in
                         let unsent = await store.send(items, caption: caption, quoting: replyTarget)
@@ -586,8 +590,8 @@ private struct ChatScreenContent: View {
                 }
                 .fullScreenCover(item: $pasted) { media in
                     PastedMediaSheet(
-                        providers: media.providers, caption: media.caption,
-                        confirmSpoilerSend: { await actions.confirmSpoilerSend() }
+                        providers: media.providers, caption: media.caption, allowsViewOnce: allowsViewOnce,
+                        confirmSpoilerSend: { await actions.confirmSpoilerSend($0) }
                     ) { items, caption in
                         let unsent = await store.send(items, caption: caption, quoting: replyTarget)
                         if unsent.count < items.count {
@@ -1246,10 +1250,12 @@ private struct ChatScreenContent: View {
             }
         }
         actions.revealSpoiler = { [weak store, actions] message in
-            guard let store else { return }
+            guard let store, let chat = store.chat, !chat.isContactRequest else { return }
             let accountId = store.accountId
             Task {
-                if await actions.mediaSpoilers.requestReveal(message, accountId: accountId) {
+                if await actions.mediaSpoilers.requestReveal(message, accountId: accountId),
+                    let latestChat = store.chat, !latestChat.isContactRequest
+                {
                     actions.spoilerPrompt.pending = message
                 }
             }
@@ -1257,6 +1263,7 @@ private struct ChatScreenContent: View {
         actions.openViewedSpoiler = { [weak store, actions, theme] message in
             guard let store else { return }
             actions.mediaSpoilers.markViewed(accountId: store.accountId, messageId: message.id)
+            ViewOnceReaper.shared.beginViewing(accountId: store.accountId, messageId: message.id)
             DiguesHaptics.impact(.soft)
             MediaViewerPresenter.present { close in
                 MediaViewer(
@@ -1264,20 +1271,23 @@ private struct ChatScreenContent: View {
                     source: .history,
                     onClose: {
                         close()
-                        MediaSpoilerState.purgeLocalCaches(for: message.file)
-                        Task { await store.delete([message.id], forAll: false) }
+                        Task { await store.consumeViewOnce(message) }
                     }
                 )
+                .onDisappear {
+                    Task { await store.consumeViewOnce(message) }
+                }
                 .environment(\.diguesTheme, theme)
             }
         }
-        actions.confirmSpoilerSend = { [weak store, actions] in
+        actions.confirmSpoilerSend = { [weak store, seed, actions] summary in
             guard let store else { return false }
-            guard store.chat?.isSelfTalk != true,
-                !actions.mediaSpoilers.hasWarnedSend(accountId: store.accountId, chatId: store.chatId)
-            else { return true }
-            let confirmed = await actions.spoilerPrompt.confirmSendWarning()
-            if confirmed {
+            guard store.chat?.isSelfTalk != true, seed?.isSelfTalk != true, summary.hasHidden else { return true }
+            let isFirst = !actions.mediaSpoilers.hasWarnedSend(accountId: store.accountId, chatId: store.chatId)
+            let confirmation = SpoilerSendConfirmation(
+                chat: store.chat, seed: seed, summary: summary, isFirstHiddenSend: isFirst)
+            let confirmed = await actions.spoilerPrompt.confirmSendWarning(confirmation)
+            if confirmed && isFirst {
                 actions.mediaSpoilers.markSendWarned(accountId: store.accountId, chatId: store.chatId)
             }
             return confirmed
@@ -2021,6 +2031,7 @@ private struct ChatBottomBarView: View {
             let messages = MessageSelection.orderedMessages(ids: selected, in: store.messages)
             let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
             let shareItems = MessageSelection.shareItems(for: messages, cleansReceivedLinks: cleans)
+            let forwardableIds = MessageSelection.forwardableIds(for: messages)
             let count = selected.count
             let deleteTitle =
                 count == 1 ? String(localized: "Delete Message?") : String(localized: "Delete \(count) Messages?")
@@ -2032,14 +2043,13 @@ private struct ChatBottomBarView: View {
                 deleteScope: deleteScope,
                 deleteTitle: deleteTitle,
                 canShare: !shareItems.isEmpty,
-                canForward: !selected.isEmpty,
+                canForward: !forwardableIds.isEmpty,
                 aboveMinimizedApp: aboveMinimizedApp,
                 onDeleteForMe: { onDeleteSelected(.me) },
                 onDeleteForAll: { onDeleteSelected(deleteScope == .mixed ? .mixed : .everyone) },
                 onShare: { onShareSelected(shareItems) },
                 onForward: {
-                    let ids = messages.isEmpty ? Array(selected).sorted() : messages.map(\.id)
-                    forwarding = ChatScreenForwardBatch(messageIds: ids)
+                    forwarding = ChatScreenForwardBatch(messageIds: forwardableIds)
                 })
         } else {
             switch ChatBottomBar.kind(

@@ -256981,10 +256981,22 @@
     },
     "Completed": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مكتمل"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Completat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigt"
           }
         },
         "es": {
@@ -256999,16 +257011,10 @@
             "value": "Osatuta"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completado"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Completat"
+            "value": "انجام‌شده"
           }
         },
         "fr": {
@@ -257017,46 +257023,16 @@
             "value": "Terminé"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completato"
+            "value": "Completado"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finalizat"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Concluído"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erledigt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Voltooid"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ukończone"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamamlandı"
+            "value": "पूर्ण"
           }
         },
         "id": {
@@ -257065,16 +257041,76 @@
             "value": "Selesai"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료됨"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Voltooid"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ukończone"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Concluído"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finalizat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выполнено"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamamlandı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Виконано"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đã hoàn thành"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पूर्ण"
           }
         },
         "zh-Hans": {
@@ -257088,51 +257124,27 @@
             "state": "translated",
             "value": "已完成"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "完了"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Виконано"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Выполнено"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "완료됨"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مكتمل"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انجام‌شده"
-          }
         }
       }
     },
     "Copy Markdown": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ Markdown"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Copia el Markdown"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown kopieren"
           }
         },
         "es": {
@@ -257147,16 +257159,10 @@
             "value": "Kopiatu Markdown"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copiar Markdown"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar eth Markdown"
+            "value": "کپی Markdown"
           }
         },
         "fr": {
@@ -257165,46 +257171,16 @@
             "value": "Copier le Markdown"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia Markdown"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiază Markdown"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Copiar Markdown"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markdown kopieren"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopieer Markdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiuj Markdown"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markdown’ı Kopyala"
+            "value": "Markdown कॉपी करें"
           }
         },
         "id": {
@@ -257213,16 +257189,76 @@
             "value": "Salin Markdown"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia Markdown"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdownをコピー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown 복사"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer Markdown"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar eth Markdown"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj Markdown"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar Markdown"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiază Markdown"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать Markdown"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown’ı Kopyala"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копіювати Markdown"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sao chép Markdown"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markdown कॉपी करें"
           }
         },
         "zh-Hans": {
@@ -257236,51 +257272,27 @@
             "state": "translated",
             "value": "拷貝 Markdown"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markdownをコピー"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копіювати Markdown"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать Markdown"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markdown 복사"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نسخ Markdown"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "کپی Markdown"
-          }
         }
       }
     },
     "Copy Plain Text": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ النص العادي"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Copia el text net"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reintext kopieren"
           }
         },
         "es": {
@@ -257295,16 +257307,10 @@
             "value": "Kopiatu testu soila"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copiar texto plano"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar eth tèxte simple"
+            "value": "کپی متن ساده"
           }
         },
         "fr": {
@@ -257313,46 +257319,16 @@
             "value": "Copier le texte brut"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia testo semplice"
+            "value": "Copiar texto plano"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copiază textul simplu"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copiar texto simples"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reintext kopieren"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopieer platte tekst"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiuj zwykły tekst"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Düz Metni Kopyala"
+            "value": "सादा टेक्स्ट कॉपी करें"
           }
         },
         "id": {
@@ -257361,16 +257337,76 @@
             "value": "Salin teks biasa"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia testo semplice"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プレーンテキストをコピー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일반 텍스트 복사"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieer platte tekst"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar eth tèxte simple"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuj zwykły tekst"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar texto simples"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiază textul simplu"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать обычный текст"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düz Metni Kopyala"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копіювати простий текст"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sao chép văn bản thuần"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सादा टेक्स्ट कॉपी करें"
           }
         },
         "zh-Hans": {
@@ -257384,51 +257420,27 @@
             "state": "translated",
             "value": "拷貝純文字"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プレーンテキストをコピー"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копіювати простий текст"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Скопировать обычный текст"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "일반 텍스트 복사"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نسخ النص العادي"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "کپی متن ساده"
-          }
         }
       }
     },
     "Document": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستند"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Document"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokument"
           }
         },
         "es": {
@@ -257443,16 +257455,10 @@
             "value": "Dokumentua"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Documento"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Document"
+            "value": "سند"
           }
         },
         "fr": {
@@ -257461,31 +257467,49 @@
             "value": "Document"
           }
         },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documento"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दस्तावेज़"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumen"
+          }
+        },
         "it": {
           "stringUnit": {
             "state": "translated",
             "value": "Documento"
           }
         },
-        "ro": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書類"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문서"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Document"
           }
         },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Documento"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dokument"
-          }
-        },
-        "nl": {
+        "oc": {
           "stringUnit": {
             "state": "translated",
             "value": "Document"
@@ -257497,28 +257521,40 @@
             "value": "Dokument"
           }
         },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documento"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Document"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документ"
+          }
+        },
         "tr": {
           "stringUnit": {
             "state": "translated",
             "value": "Belge"
           }
         },
-        "id": {
+        "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dokumen"
+            "value": "Документ"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Tài liệu"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "दस्तावेज़"
           }
         },
         "zh-Hans": {
@@ -257532,51 +257568,27 @@
             "state": "translated",
             "value": "文件"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "書類"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Документ"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Документ"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "문서"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مستند"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سند"
-          }
         }
       }
     },
     "Find in Document": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "البحث في المستند"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Cerca al document"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Dokument suchen"
           }
         },
         "es": {
@@ -257591,16 +257603,10 @@
             "value": "Bilatu dokumentuan"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar no documento"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cercar en document"
+            "value": "جستجو در سند"
           }
         },
         "fr": {
@@ -257609,46 +257615,16 @@
             "value": "Rechercher dans le document"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cerca nel documento"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caută în document"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Buscar no documento"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Im Dokument suchen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoek in document"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Szukaj w dokumencie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Belgede Ara"
+            "value": "दस्तावेज़ में खोजें"
           }
         },
         "id": {
@@ -257657,16 +257633,76 @@
             "value": "Cari di dokumen"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca nel documento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書類内を検索"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문서에서 찾기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek in document"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cercar en document"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Szukaj w dokumencie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscar no documento"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caută în document"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Найти в документе"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belgede Ara"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Знайти в документі"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Tìm trong tài liệu"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "दस्तावेज़ में खोजें"
           }
         },
         "zh-Hans": {
@@ -257680,51 +257716,27 @@
             "state": "translated",
             "value": "在文件中尋找"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "書類内を検索"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Знайти в документі"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Найти в документе"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "문서에서 찾기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "البحث في المستند"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جستجو در سند"
-          }
         }
       }
     },
     "More Options": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خيارات إضافية"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Més opcions"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Optionen"
           }
         },
         "es": {
@@ -257739,16 +257751,10 @@
             "value": "Aukera gehiago"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Máis opcións"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mès opcions"
+            "value": "گزینه‌های بیشتر"
           }
         },
         "fr": {
@@ -257757,46 +257763,16 @@
             "value": "Plus d’options"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Altre opzioni"
+            "value": "Máis opcións"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mai multe opțiuni"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mais opções"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Weitere Optionen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meer opties"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Więcej opcji"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Diğer Seçenekler"
+            "value": "अधिक विकल्प"
           }
         },
         "id": {
@@ -257805,16 +257781,76 @@
             "value": "Opsi lainnya"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Altre opzioni"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他のオプション"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가 옵션"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meer opties"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mès opcions"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Więcej opcji"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais opções"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mai multe opțiuni"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ещё"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diğer Seçenekler"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Більше опцій"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Tùy chọn khác"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अधिक विकल्प"
           }
         },
         "zh-Hans": {
@@ -257828,51 +257864,27 @@
             "state": "translated",
             "value": "更多選項"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "その他のオプション"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Більше опцій"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ещё"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "추가 옵션"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خيارات إضافية"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گزینه‌های بیشتر"
-          }
         }
       }
     },
     "Not completed": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير مكتمل"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "No completat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht erledigt"
           }
         },
         "es": {
@@ -257887,16 +257899,10 @@
             "value": "Osatu gabe"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sen completar"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non completat"
+            "value": "انجام‌نشده"
           }
         },
         "fr": {
@@ -257905,46 +257911,16 @@
             "value": "Non terminé"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non completato"
+            "value": "Sen completar"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nefinalizat"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não concluído"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nicht erledigt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Niet voltooid"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nieukończone"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tamamlanmadı"
+            "value": "अपूर्ण"
           }
         },
         "id": {
@@ -257953,16 +257929,76 @@
             "value": "Belum selesai"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non completato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료되지 않음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niet voltooid"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non completat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nieukończone"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não concluído"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nefinalizat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не выполнено"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tamamlanmadı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не виконано"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Chưa hoàn thành"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अपूर्ण"
           }
         },
         "zh-Hans": {
@@ -257976,51 +258012,27 @@
             "state": "translated",
             "value": "未完成"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未完了"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не виконано"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Не выполнено"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "완료되지 않음"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "غير مكتمل"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انجام‌نشده"
-          }
         }
       }
     },
     "Open in Quick Look": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح في المعاينة السريعة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Obre amb Vista ràpida"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Übersicht öffnen"
           }
         },
         "es": {
@@ -258035,16 +258047,10 @@
             "value": "Ireki Aurrebista azkarrean"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir en Vista rápida"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daubrir damb Vista rapida"
+            "value": "باز کردن در نمای سریع"
           }
         },
         "fr": {
@@ -258053,46 +258059,16 @@
             "value": "Ouvrir dans Coup d’œil"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri con Visualizzazione rapida"
+            "value": "Abrir en Vista rápida"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deschide în Privire rapidă"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir com Visualização Rápida"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Übersicht öffnen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open in Snelle weergave"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwórz w Szybkim podglądzie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Göz At ile Aç"
+            "value": "Quick Look में खोलें"
           }
         },
         "id": {
@@ -258101,16 +258077,76 @@
             "value": "Buka di Lihat Cepat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri con Visualizzazione rapida"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "クイックルックで開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "훑어보기로 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open in Snelle weergave"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daubrir damb Vista rapida"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz w Szybkim podglądzie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir com Visualização Rápida"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deschide în Privire rapidă"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть в Быстром просмотре"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Göz At ile Aç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити у Швидкому перегляді"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Mở bằng Xem nhanh"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick Look में खोलें"
           }
         },
         "zh-Hans": {
@@ -258124,51 +258160,27 @@
             "state": "translated",
             "value": "使用快速查看開啟"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "クイックルックで開く"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкрити у Швидкому перегляді"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть в Быстром просмотре"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "훑어보기로 열기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فتح في المعاينة السريعة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "باز کردن در نمای سریع"
-          }
         }
       }
     },
     "Outline": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المخطط التفصيلي"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Índex"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gliederung"
           }
         },
         "es": {
@@ -258183,16 +258195,10 @@
             "value": "Eskema"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Índice"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Índex"
+            "value": "فهرست مطالب"
           }
         },
         "fr": {
@@ -258201,46 +258207,16 @@
             "value": "Plan"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Indice"
+            "value": "Índice"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuprins"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sumário"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gliederung"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Overzicht"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spis treści"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Anahat"
+            "value": "रूपरेखा"
           }
         },
         "id": {
@@ -258249,16 +258225,76 @@
             "value": "Kerangka"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indice"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アウトライン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overzicht"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Índex"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spis treści"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sumário"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cuprins"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Структура"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anahat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Структура"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Mục lục"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रूपरेखा"
           }
         },
         "zh-Hans": {
@@ -258272,51 +258308,27 @@
             "state": "translated",
             "value": "大綱"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アウトライン"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Структура"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Структура"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개요"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المخطط التفصيلي"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فهرست مطالب"
-          }
         }
       }
     },
     "Show Formatted": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار بالتنسيق"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostra amb format"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formatiert anzeigen"
           }
         },
         "es": {
@@ -258331,16 +258343,10 @@
             "value": "Erakutsi formatuarekin"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostrar con formato"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar damb format"
+            "value": "نمایش قالب‌بندی‌شده"
           }
         },
         "fr": {
@@ -258349,46 +258355,16 @@
             "value": "Afficher mis en forme"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra formattato"
+            "value": "Mostrar con formato"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afișează formatat"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar formatado"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formatiert anzeigen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toon opgemaakt"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaż sformatowane"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Biçimlendirilmiş Göster"
+            "value": "फ़ॉर्मेट किया हुआ दिखाएं"
           }
         },
         "id": {
@@ -258397,16 +258373,76 @@
             "value": "Tampilkan terformat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra formattato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォーマット済みで表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "서식 적용하여 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon opgemaakt"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar damb format"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż sformatowane"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar formatado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afișează formatat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать с форматированием"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Biçimlendirilmiş Göster"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати з форматуванням"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Hiển thị có định dạng"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ॉर्मेट किया हुआ दिखाएं"
           }
         },
         "zh-Hans": {
@@ -258420,51 +258456,27 @@
             "state": "translated",
             "value": "顯示排版檢視"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フォーマット済みで表示"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показати з форматуванням"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Показать с форматированием"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "서식 적용하여 보기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إظهار بالتنسيق"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نمایش قالب‌بندی‌شده"
-          }
         }
       }
     },
     "Show Raw Markdown": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إظهار Markdown الأصلي"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Mostra el Markdown original"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown-Quelltext anzeigen"
           }
         },
         "es": {
@@ -258479,16 +258491,10 @@
             "value": "Erakutsi Markdown gordina"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostrar Markdown sen formato"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar eth Markdown originau"
+            "value": "نمایش Markdown خام"
           }
         },
         "fr": {
@@ -258497,46 +258503,16 @@
             "value": "Afficher le Markdown brut"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostra Markdown originale"
+            "value": "Mostrar Markdown sen formato"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Afișează Markdown brut"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mostrar Markdown bruto"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markdown-Quelltext anzeigen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toon onbewerkte Markdown"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pokaż źródło Markdown"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ham Markdown’ı Göster"
+            "value": "रॉ Markdown दिखाएं"
           }
         },
         "id": {
@@ -258545,16 +258521,76 @@
             "value": "Tampilkan Markdown mentah"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra Markdown originale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdownソースを表示"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown 원본 보기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toon onbewerkte Markdown"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar eth Markdown originau"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokaż źródło Markdown"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostrar Markdown bruto"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afișează Markdown brut"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показать исходный Markdown"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ham Markdown’ı Göster"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показати вихідний Markdown"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Hiển thị mã Markdown gốc"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "रॉ Markdown दिखाएं"
           }
         },
         "zh-Hans": {
@@ -258568,41 +258604,2433 @@
             "state": "translated",
             "value": "顯示 Markdown 原文"
           }
+        }
+      }
+    },
+    "Only Digues hides this media. Other apps show it normally.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Només Digues amaga aquest contingut. Altres aplicacions el mostraran amb normalitat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo Digues oculta este contenido. Otras apps lo mostrarán con normalidad."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diguesek soilik ezkutatzen du multimedia hau. Beste aplikazioek normal erakutsiko dute."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só Digues oculta este contido. Outras apps mostraranllo con normalidade."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonque Digues amaga aguest contengut. Autes aplicacions ac mostraràn normalament."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seul Digues masque ce média. Les autres apps l'affichent normalement."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo Digues nasconde questi contenuti. Le altre app li mostrano normalmente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doar Digues ascunde acest conținut media. Celelalte aplicații îl afișează normal."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apenas o Digues oculta esta mídia. Outros apps a mostram normalmente."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Digues verbirgt diese Medien. Andere Apps zeigen sie normal an."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen Digues verbergt deze media. Andere apps tonen deze normaal."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko Digues ukrywa te multimedia. Inne aplikacje wyświetlają je normalnie."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu medyayı yalnızca Digues gizler. Diğer uygulamalar normal şekilde gösterir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hanya Digues yang menyembunyikan media ini. Aplikasi lain menampilkannya secara normal."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ Digues mới ẩn nội dung này. Các ứng dụng khác sẽ hiển thị bình thường."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "केवल Digues इस मीडिया को छिपाता है। अन्य ऐप्स इसे सामान्य रूप से दिखाते हैं।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅 Digues 会隐藏此媒体。其他应用会正常显示。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "僅 Digues 會隱藏此媒體。其他 App 會正常顯示。"
+          }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markdownソースを表示"
+            "value": "このメディアを隠せるのはDiguesだけです。ほかのアプリではそのまま表示されます。"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показати вихідний Markdown"
+            "value": "Лише Digues приховує цей медіафайл. Інші додатки показують його як зазвичай."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показать исходный Markdown"
+            "value": "Только Digues скрывает этот медиафайл. Другие приложения показывают его как обычно."
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Markdown 원본 보기"
+            "value": "이 미디어는 Digues에서만 가려집니다. 다른 앱에서는 그대로 표시됩니다."
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "إظهار Markdown الأصلي"
+            "value": "تطبيق Digues فقط يخفي هذه الوسائط. التطبيقات الأخرى تعرضها بشكل عادي."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "نمایش Markdown خام"
+            "value": "فقط Digues این رسانه را پنهان می‌کند. برنامه‌های دیگر آن را به‌طور عادی نشان می‌دهند."
+          }
+        }
+      }
+    },
+    "Send to %@?": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vols enviar-ho a %@?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar a %@?"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(r)i bidali?"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a %@?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer à %@ ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviare a %@?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimiți către %@?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar para %@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An %@ senden?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versturen naar %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłać do %@?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kişisine gönderilsin mi?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim ke %@?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cho %@?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ को भेजें?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送给 %@？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送給 %@？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に送信しますか？"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати в чат «%@»?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить в чат «%@»?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에게 보낼까요?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال إلى %@؟"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال به %@؟"
+          }
+        }
+      }
+    },
+    "Send to everyone in %@?": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vols enviar-ho a tothom de %@?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar a todos en %@?"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(e)ko guztiei bidali?"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a todos en %@?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a toti en %@?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer à tout le monde dans %@ ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviare a tutti in %@?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimiți tuturor din %@?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar para todos em %@?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An alle in %@ senden?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versturen naar iedereen in %@?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłać do wszystkich w %@?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ grubundaki herkese gönderilsin mi?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim ke semua orang di %@?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi cho mọi người trong %@?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ में सभी को भेजें?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送给 %@ 中的所有人？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送給 %@ 中的所有人？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の全員に送信しますか？"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати всім у %@?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить всем в %@?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 모든 사람에게 보낼까요?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال إلى الجميع في %@؟"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال به همه در %@؟"
+          }
+        }
+      }
+    },
+    "You're about to send %lld items as View Once. Each can be opened once in Digues, then it's deleted.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar %lld elements per mostrar-los una sola vegada. Cadascun es podrà obrir un cop a Digues i després se suprimirà."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar %lld elementos para ver una sola vez. Cada uno se podrá abrir una vez en Digues y luego se eliminará."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld elementu behin bakarrik ikusteko bidaltzear zaude. Bakoitza behin ireki ahal izango da Diguesen, eta gero ezabatu egingo da."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar %lld elementos para ver unha soa vez. Cada un poderase abrir unha vez en Digues e despois eliminarase."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar %lld elements entà veire un còp. Cadun se poderà daurir un còp en Digues e dempús se suprimirà."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer %lld éléments en vue unique. Chacun pourra être ouvert une fois dans Digues, puis sera supprimé."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare %lld elementi con visualizzazione unica. Ognuno potrà essere aperto una volta in Digues, poi verrà eliminato."
+          }
+        },
+        "ro": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld element pentru vizualizare unică. Poate fi deschis o singură dată în Digues, apoi este șters."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld elemente pentru vizualizare unică. Fiecare poate fi deschis o singură dată în Digues, apoi este șters."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld de elemente pentru vizualizare unică. Fiecare poate fi deschis o singură dată în Digues, apoi este șters."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar %lld itens para ver uma vez. Cada um pode ser aberto uma vez no Digues e depois é apagado."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, %lld Objekte zum einmaligen Ansehen zu senden. Jedes kann in Digues einmal geöffnet werden und wird danach gelöscht."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt %lld items voor eenmalig bekijken te versturen. Elk item kan één keer in Digues worden geopend en wordt daarna verwijderd."
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld element do jednorazowego podglądu. Można go otworzyć raz w Digues, po czym zostanie usunięty."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementy do jednorazowego podglądu. Każdy można otworzyć raz w Digues, po czym zostanie usunięty."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementów do jednorazowego podglądu. Każdy można otworzyć raz w Digues, po czym zostanie usunięty."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementu do jednorazowego podglądu. Każdy można otworzyć raz w Digues, po czym zostanie usunięty."
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld öğeyi Bir Kez Görüntüle olarak göndermek üzeresiniz. Her biri Digues uygulamasında bir kez açıldıktan sonra silinir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim %lld item sebagai Lihat Sekali. Masing-masing hanya dapat dibuka sekali di Digues, lalu dihapus."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi %lld mục ở chế độ Xem một lần. Mỗi mục chỉ có thể mở một lần trong Digues rồi sẽ bị xóa."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप %lld आइटम 'एक बार देखें' के रूप में भेजने वाले हैं। हर आइटम Digues में एक बार खोला जा सकता है, फिर हट जाता है।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以「仅可查看一次」发送 %lld 个项目。每个项目在 Digues 中打开一次后将被删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以「僅限檢視一次」傳送 %lld 個項目。每個項目在 Digues 中開啟一次後就會刪除。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目を1回のみ表示として送信しようとしています。Diguesでそれぞれ1度開くと削除されます。"
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файл для одноразового перегляду. Його можна відкрити один раз у Digues, після чого його буде видалено."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файли для одноразового перегляду. Кожен можна відкрити один раз у Digues, після чого його буде видалено."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлів для одноразового перегляду. Кожен можна відкрити один раз у Digues, після чого його буде видалено."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлу для одноразового перегляду. Кожен можна відкрити один раз у Digues, після чого його буде видалено."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файл для однократного просмотра. Его можно открыть один раз в Digues, после чего он будет удалён."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла для однократного просмотра. Каждый можно открыть один раз в Digues, после чего он будет удалён."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файлов для однократного просмотра. Каждый можно открыть один раз в Digues, после чего он будет удалён."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла для однократного просмотра. Каждый можно открыть один раз в Digues, после чего он будет удалён."
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 항목을 한 번만 보기로 보내려고 합니다. 각 항목은 Digues에서 한 번 열면 삭제됩니다."
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر للعرض لمرة واحدة. يمكن فتح كل منها مرة واحدة في Digues، ثم يُحذف."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصر واحد للعرض لمرة واحدة. يمكن فتحه مرة واحدة في Digues، ثم يُحذف."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصرين للعرض لمرة واحدة. يمكن فتح كل منهما مرة واحدة في Digues، ثم يُحذف."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر للعرض لمرة واحدة. يمكن فتح كل منها مرة واحدة في Digues، ثم يُحذف."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصرًا للعرض لمرة واحدة. يمكن فتح كل منها مرة واحدة في Digues، ثم يُحذف."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصر للعرض لمرة واحدة. يمكن فتح كل منها مرة واحدة في Digues، ثم يُحذف."
+                }
+              }
+            }
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال %lld مورد به‌صورت مشاهده یک‌باره هستید. هر مورد در Digues فقط یک بار قابل باز کردن است و سپس حذف می‌شود."
+          }
+        }
+      }
+    },
+    "You're about to send %lld items as spoilers. They stay hidden until they're tapped.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar %lld elements com a espòilers. Quedaran amagats fins que es toquin."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar %lld elementos como spoilers. Permanecerán ocultos hasta que se toquen."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld elementu spoiler gisa bidaltzear zaude. Ezkutatuta egongo dira ukitu arte."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar %lld elementos como spoilers. Permanecerán ocultos ata que se toquen."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar %lld elements coma espòilers. Demoraràn amagats enquia que se tòquen."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer %lld éléments comme spoilers. Ils resteront masqués jusqu'à ce qu'on les touche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare %lld elementi come spoiler. Rimarranno nascosti finché non vengono toccati."
+          }
+        },
+        "ro": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld element ca spoiler. Rămâne ascuns până când este atins."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld elemente ca spoilere. Rămân ascunse până când sunt atinse."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld de elemente ca spoilere. Rămân ascunse până când sunt atinse."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar %lld itens como spoilers. Eles ficam ocultos até serem tocados."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, %lld Objekte als Spoiler zu senden. Sie bleiben verborgen, bis sie angetippt werden."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt %lld items als spoiler te versturen. Ze blijven verborgen totdat erop wordt getikt."
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld element jako spoiler. Pozostanie ukryty do czasu stuknięcia."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementy jako spoilery. Pozostaną ukryte do czasu stuknięcia."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementów jako spoilery. Pozostaną ukryte do czasu stuknięcia."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementu jako spoilery. Pozostaną ukryte do czasu stuknięcia."
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld öğeyi spoiler olarak göndermek üzeresiniz. Dokunulana kadar gizli kalırlar."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim %lld item sebagai spoiler. Item tetap tersembunyi hingga diketuk."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi %lld mục dưới dạng nội dung ẩn. Chúng sẽ bị che cho đến khi được chạm vào."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप %lld आइटम स्पॉइलर के रूप में भेजने वाले हैं। टैप किए जाने तक वे छिपे रहेंगे।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以隐藏内容发送 %lld 个项目。在点击之前它们会保持隐藏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以防雷效果傳送 %lld 個項目。點一下前會保持隱藏。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目をネタバレとして送信しようとしています。タップするまで隠されたままになります。"
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файл під спойлером. Він залишатиметься прихованим, доки його не торкнуться."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файли під спойлером. Вони залишатимуться прихованими, доки їх не торкнуться."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлів під спойлером. Вони залишатимуться прихованими, доки їх не торкнуться."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлу під спойлером. Вони залишатимуться прихованими, доки їх не торкнуться."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файл под спойлером. Он останется скрытым, пока на него не нажмут."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла под спойлером. Они останутся скрытыми, пока на них не нажмут."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файлов под спойлером. Они останутся скрытыми, пока на них не нажмут."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла под спойлером. Они останутся скрытыми, пока на них не нажмут."
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 항목을 스포일러로 보내려고 합니다. 탭하기 전까지 가려져 있습니다."
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر كمحتوى مخفي. ستبقى مخفية حتى يتم النقر عليها."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصر واحد كمحتوى مخفي. سيبقى مخفيًا حتى يتم النقر عليه."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصرين كمحتوى مخفي. سيبقيان مخفيين حتى يتم النقر عليهما."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر كمحتوى مخفي. ستبقى مخفية حتى يتم النقر عليها."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصرًا كمحتوى مخفي. ستبقى مخفية حتى يتم النقر عليها."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصر كمحتوى مخفي. ستبقى مخفية حتى يتم النقر عليها."
+                }
+              }
+            }
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال %lld مورد به‌صورت اسپویلر هستید. تا زمانی که روی آن‌ها ضربه زده نشود پنهان می‌مانند."
+          }
+        }
+      }
+    },
+    "You're about to send %lld items, some as spoilers and some as View Once.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar %lld elements, alguns com a espòilers i d'altres per mostrar una sola vegada."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar %lld elementos, algunos como spoilers y otros para ver una sola vez."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld elementu bidaltzear zaude, batzuk spoiler gisa eta beste batzuk behin bakarrik ikusteko."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar %lld elementos, algúns como spoilers e outros para ver unha soa vez."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar %lld elements, bèri uns coma espòilers e d'auti entà veire un còp."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer %lld éléments, certains comme spoilers et d'autres en vue unique."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare %lld elementi, alcuni come spoiler e altri con visualizzazione unica."
+          }
+        },
+        "ro": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld element, ca spoiler sau pentru vizualizare unică."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld elemente, unele ca spoilere și altele pentru vizualizare unică."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld de elemente, unele ca spoilere și altele pentru vizualizare unică."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar %lld itens, alguns como spoilers e outros para ver uma vez."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, %lld Objekte zu senden, einige als Spoiler und andere zum einmaligen Ansehen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt %lld items te versturen, sommige als spoiler en andere voor eenmalig bekijken."
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld element jako spoiler lub do jednorazowego podglądu."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementy, część jako spoilery, a część do jednorazowego podglądu."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementów, część jako spoilery, a część do jednorazowego podglądu."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementu, część jako spoilery, a część do jednorazowego podglądu."
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bazıları spoiler, bazıları Bir Kez Görüntüle olmak üzere %lld öğe göndermek üzeresiniz."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim %lld item, sebagian sebagai spoiler dan sebagian sebagai Lihat Sekali."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi %lld mục, một số ở dạng nội dung ẩn và một số ở chế độ Xem một lần."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप %lld आइटम भेजने वाले हैं, जिनमें से कुछ स्पॉइलर और कुछ 'एक बार देखें' के रूप में हैं।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将发送 %lld 个项目，其中部分为隐藏内容，部分为仅可查看一次。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將傳送 %lld 個項目，部分以防雷效果隱藏，部分為僅限檢視一次。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目を送信しようとしています（一部はネタバレ、一部は1回のみ表示）。"
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файл під спойлером або для одноразового перегляду."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файли: частину під спойлером, а частину для одноразового перегляду."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлів: частину під спойлером, а частину для одноразового перегляду."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлу: частину під спойлером, а частину для одноразового перегляду."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файл под спойлером или для однократного просмотра."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла: часть под спойлером, а часть для однократного просмотра."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файлов: часть под спойлером, а часть для однократного просмотра."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла: часть под спойлером, а часть для однократного просмотра."
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 항목을 보내려고 합니다. 일부는 스포일러, 일부는 한 번만 보기로 설정되었습니다."
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر، بعضها كمحتوى مخفي وبعضها للعرض لمرة واحدة."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصر واحد، كمحتوى مخفي أو للعرض لمرة واحدة."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصرين، أحدهما كمحتوى مخفي والآخر للعرض لمرة واحدة."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر، بعضها كمحتوى مخفي وبعضها للعرض لمرة واحدة."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصرًا، بعضها كمحتوى مخفي وبعضها للعرض لمرة واحدة."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصر، بعضها كمحتوى مخفي وبعضها للعرض لمرة واحدة."
+                }
+              }
+            }
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال %lld مورد هستید؛ برخی به‌صورت اسپویلر و برخی به‌صورت مشاهده یک‌باره."
+          }
+        }
+      }
+    },
+    "You're about to send %lld items. Only the ones you marked are hidden.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar %lld elements. Només els que has marcat s'enviaran amagats."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar %lld elementos. Solo los que has marcado irán ocultos."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld elementu bidaltzear zaude. Markatu dituzunak soilik joango dira ezkutatuta."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar %lld elementos. Só os que marcaches irán ocultos."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar %lld elements. Sonque es qu'as marcat s'enviaràn amagats."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer %lld éléments. Seuls ceux que vous avez marqués sont masqués."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare %lld elementi. Solo quelli che hai contrassegnato sono nascosti."
+          }
+        },
+        "ro": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld element. Doar ce ai marcat este ascuns."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld elemente. Doar cele pe care le-ai marcat sunt ascunse."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ești pe cale să trimiți %lld de elemente. Doar cele pe care le-ai marcat sunt ascunse."
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar %lld itens. Apenas os que você marcou ficam ocultos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, %lld Objekte zu senden. Nur die von dir markierten sind verborgen."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt %lld items te versturen. Alleen de items die je hebt gemarkeerd zijn verborgen."
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld element. Ukryte są tylko te oznaczone przez Ciebie."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementy. Tylko te oznaczone przez Ciebie są ukryte."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementów. Tylko te oznaczone przez Ciebie są ukryte."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Zamierzasz wysłać %lld elementu. Tylko te oznaczone przez Ciebie są ukryte."
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld öğe göndermek üzeresiniz. Yalnızca işaretledikleriniz gizli gönderilir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim %lld item. Hanya item yang Anda tandai yang disembunyikan."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi %lld mục. Chỉ những mục bạn đã đánh dấu mới bị ẩn."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप %lld आइटम भेजने वाले हैं। केवल आपके द्वारा चिह्नित आइटम ही छिपे रहेंगे।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将发送 %lld 个项目。仅你标记的项目会被隐藏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將傳送 %lld 個項目。只有你標記的項目會保持隱藏。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の項目を送信しようとしています。選択した項目のみが隠されます。"
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файл. Прихованими будуть лише позначені вами."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файли. Прихованими будуть лише ті, які ви позначили."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлів. Прихованими будуть лише ті, які ви позначили."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Ви збираєтеся надіслати %lld файлу. Прихованими будуть лише ті, які ви позначили."
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файл. Скрытыми будут только отмеченные вами."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла. Скрытыми будут только те, которые вы отметили."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файлов. Скрытыми будут только те, которые вы отметили."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Вы собираетесь отправить %lld файла. Скрытыми будут только те, которые вы отметили."
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 항목을 보내려고 합니다. 표시한 항목만 가려집니다."
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر. العناصر التي حددتها فقط ستكون مخفية."
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصر واحد. العنصر الذي حددته فقط سيكون مخفيًا."
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال عنصرين. العنصر الذي حددته فقط سيكون مخفيًا."
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عناصر. العناصر التي حددتها فقط ستكون مخفية."
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصرًا. العناصر التي حددتها فقط ستكون مخفية."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أنت على وشك إرسال %lld عنصر. العناصر التي حددتها فقط ستكون مخفية."
+                }
+              }
+            }
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال %lld مورد هستید. فقط مواردی که علامت زده‌اید پنهان می‌شوند."
+          }
+        }
+      }
+    },
+    "You're about to send this photo as View Once. It can be opened once in Digues, then it's deleted.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar aquesta foto per mostrar-la una sola vegada. Es podrà obrir un cop a Digues i després se suprimirà."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar esta foto para ver una sola vez. Se podrá abrir una vez en Digues y luego se eliminará."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argazki hau behin bakarrik ikusteko bidaltzear zaude. Behin ireki ahal izango da Diguesen, eta gero ezabatu egingo da."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar esta foto para ver unha soa vez. Poderase abrir unha vez en Digues e despois eliminarase."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar aguesta fòto entà veire un còp. Se poderà daurir un còp en Digues e dempús se suprimirà."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer cette photo en vue unique. Elle pourra être ouverte une fois dans Digues, puis sera supprimée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare questa foto con visualizzazione unica. Potrà essere aperta una volta in Digues, poi verrà eliminata."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ești pe cale să trimiți această fotografie pentru vizualizare unică. Poate fi deschisă o singură dată în Digues, apoi este ștearsă."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar esta foto para ver uma vez. Ela pode ser aberta uma vez no Digues e depois é apagada."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, dieses Foto zum einmaligen Ansehen zu senden. Es kann in Digues einmal geöffnet werden und wird danach gelöscht."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt deze foto voor eenmalig bekijken te versturen. Deze kan één keer in Digues worden geopend en wordt daarna verwijderd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamierzasz wysłać to zdjęcie do jednorazowego podglądu. Można je otworzyć raz w Digues, po czym zostanie usunięte."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu fotoğrafı Bir Kez Görüntüle olarak göndermek üzeresiniz. Digues uygulamasında bir kez açıldıktan sonra silinir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim foto ini sebagai Lihat Sekali. Foto ini hanya dapat dibuka sekali di Digues, lalu dihapus."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi ảnh này ở chế độ Xem một lần. Ảnh chỉ có thể mở một lần trong Digues rồi sẽ bị xóa."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप यह फ़ोटो 'एक बार देखें' के रूप में भेजने वाले हैं। इसे Digues में एक बार खोला जा सकता है, फिर यह हट जाती है।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以「仅可查看一次」发送此照片。在 Digues 中打开一次后将被删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以「僅限檢視一次」傳送這張照片。在 Digues 中開啟一次後就會刪除。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真を1回のみ表示として送信しようとしています。Diguesで1度開くと削除されます。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви збираєтеся надіслати це фото для одноразового перегляду. Його можна відкрити один раз у Digues, після чого воно буде видалено."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы собираетесь отправить это фото для однократного просмотра. Его можно открыть один раз в Digues, после чего оно будет удалено."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사진을 한 번만 보기로 보내려고 합니다. Digues에서 한 번 열면 삭제됩니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت على وشك إرسال هذه الصورة للعرض لمرة واحدة. يمكن فتحها مرة واحدة في Digues، ثم تُحذف."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال این عکس به‌صورت مشاهده یک‌باره هستید. در Digues فقط یک بار قابل باز کردن است و سپس حذف می‌شود."
+          }
+        }
+      }
+    },
+    "You're about to send this photo as a spoiler. It stays hidden until it's tapped.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar aquesta foto com a espòiler. Quedarà amagada fins que es toqui."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar esta foto como spoiler. Permanecerá oculta hasta que se toque."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Argazki hau spoiler gisa bidaltzear zaude. Ezkutatuta egongo da ukitu arte."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar esta foto como spoiler. Permanecerá oculta ata que se toque."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar aguesta fòto coma espòiler. Demorarà amagada enquia que se tòque."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer cette photo comme spoiler. Elle restera masquée jusqu'à ce qu'on la touche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare questa foto come spoiler. Rimarrà nascosta finché non viene toccata."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ești pe cale să trimiți această fotografie ca spoiler. Rămâne ascunsă până când este atinsă."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar esta foto como spoiler. Ela fica oculta até ser tocada."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, dieses Foto als Spoiler zu senden. Es bleibt verborgen, bis es angetippt wird."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt deze foto als spoiler te versturen. Deze blijft verborgen totdat erop wordt getikt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamierzasz wysłać to zdjęcie jako spoiler. Pozostanie ukryte do czasu stuknięcia."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu fotoğrafı spoiler olarak göndermek üzeresiniz. Dokunulana kadar gizli kalır."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim foto ini sebagai spoiler. Foto tetap tersembunyi hingga diketuk."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi ảnh này dưới dạng nội dung ẩn. Ảnh sẽ bị che cho đến khi được chạm vào."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप यह फ़ोटो स्पॉइलर के रूप में भेजने वाले हैं। टैप किए जाने तक यह छिपी रहेगी।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以隐藏内容发送此照片。在点击之前它会保持隐藏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以防雷效果傳送這張照片。點一下前會保持隱藏。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この写真をネタバレとして送信しようとしています。タップするまで隠されたままになります。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви збираєтеся надіслати це фото під спойлером. Воно залишатиметься прихованим, доки його не торкнуться."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы собираетесь отправить это фото под спойлером. Оно останется скрытым, пока на него не нажмут."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 사진을 스포일러로 보내려고 합니다. 탭하기 전까지 가려져 있습니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت على وشك إرسال هذه الصورة كمحتوى مخفي. ستبقى مخفية حتى يتم النقر عليها."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال این عکس به‌صورت اسپویلر هستید. تا زمانی که روی آن ضربه زده نشود پنهان می‌ماند."
+          }
+        }
+      }
+    },
+    "You're about to send this video as View Once. It can be opened once in Digues, then it's deleted.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar aquest vídeo per mostrar-lo una sola vegada. Es podrà obrir un cop a Digues i després se suprimirà."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar este vídeo para ver una sola vez. Se podrá abrir una vez en Digues y luego se eliminará."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bideo hau behin bakarrik ikusteko bidaltzear zaude. Behin ireki ahal izango da Diguesen, eta gero ezabatu egingo da."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar este vídeo para ver unha soa vez. Poderase abrir unha vez en Digues e despois eliminarase."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar aguest vidèo entà veire un còp. Se poderà daurir un còp en Digues e dempús se suprimirà."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer cette vidéo en vue unique. Elle pourra être ouverte une fois dans Digues, puis sera supprimée."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare questo video con visualizzazione unica. Potrà essere aperto una volta in Digues, poi verrà eliminato."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ești pe cale să trimiți acest videoclip pentru vizualizare unică. Poate fi deschis o singură dată în Digues, apoi este șters."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar este vídeo para ver uma vez. Ele pode ser aberto uma vez no Digues e depois é apagado."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, dieses Video zum einmaligen Ansehen zu senden. Es kann in Digues einmal geöffnet werden und wird danach gelöscht."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt deze video voor eenmalig bekijken te versturen. Deze kan één keer in Digues worden geopend en wordt daarna verwijderd."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamierzasz wysłać to wideo do jednorazowego podglądu. Można je otworzyć raz w Digues, po czym zostanie usunięte."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu videoyu Bir Kez Görüntüle olarak göndermek üzeresiniz. Digues uygulamasında bir kez açıldıktan sonra silinir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim video ini sebagai Lihat Sekali. Video ini hanya dapat dibuka sekali di Digues, lalu dihapus."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi video này ở chế độ Xem một lần. Video chỉ có thể mở một lần trong Digues rồi sẽ bị xóa."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप यह वीडियो 'एक बार देखें' के रूप में भेजने वाले हैं। इसे Digues में एक बार खोला जा सकता है, फिर यह हट जाता है।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以「仅可查看一次」发送此视频。在 Digues 中打开一次后将被删除。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以「僅限檢視一次」傳送這部影片。在 Digues 中開啟一次後就會刪除。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビデオを1回のみ表示として送信しようとしています。Diguesで1度開くと削除されます。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви збираєтеся надіслати це відео для одноразового перегляду. Його можна відкрити один раз у Digues, після чого воно буде видалено."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы собираетесь отправить это видео для однократного просмотра. Его можно открыть один раз в Digues, после чего оно будет удалено."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 동영상을 한 번만 보기로 보내려고 합니다. Digues에서 한 번 열면 삭제됩니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت على وشك إرسال هذا الفيديو للعرض لمرة واحدة. يمكن فتحه مرة واحدة في Digues، ثم يُحذف."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال این ویدیو به‌صورت مشاهده یک‌باره هستید. در Digues فقط یک بار قابل باز کردن است و سپس حذف می‌شود."
+          }
+        }
+      }
+    },
+    "You're about to send this video as a spoiler. It stays hidden until it's tapped.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estàs a punt d'enviar aquest vídeo com a espòiler. Quedarà amagat fins que es toqui."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a punto de enviar este vídeo como spoiler. Permanecerá oculto hasta que se toque."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bideo hau spoiler gisa bidaltzear zaude. Ezkutatuta egongo da ukitu arte."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estás a piques de enviar este vídeo como spoiler. Permanecerá oculto ata que se toque."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ès a punt d'enviar aguest vidèo coma espòiler. Demorarà amagat enquia que se tòque."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous êtes sur le point d'envoyer cette vidéo comme spoiler. Elle restera masquée jusqu'à ce qu'on la touche."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stai per inviare questo video come spoiler. Rimarrà nascosto finché non viene toccato."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ești pe cale să trimiți acest videoclip ca spoiler. Rămâne ascuns până când este atins."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você está prestes a enviar este vídeo como spoiler. Ele fica oculto até ser tocado."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bist dabei, dieses Video als Spoiler zu senden. Es bleibt verborgen, bis es angetippt wird."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je staat op het punt deze video als spoiler te versturen. Deze blijft verborgen totdat erop wordt getikt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamierzasz wysłać to wideo jako spoiler. Pozostanie ukryte do czasu stuknięcia."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu videoyu spoiler olarak göndermek üzeresiniz. Dokunulana kadar gizli kalır."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda akan mengirim video ini sebagai spoiler. Video tetap tersembunyi hingga diketuk."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sắp gửi video này dưới dạng nội dung ẩn. Video sẽ bị che cho đến khi được chạm vào."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आप यह वीडियो स्पॉइलर के रूप में भेजने वाले हैं। टैप किए जाने तक यह छिपा रहेगा।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即将以隐藏内容发送此视频。在点击之前它会保持隐藏。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你即將以防雷效果傳送這部影片。點一下前會保持隱藏。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビデオをネタバレとして送信しようとしています。タップするまで隠されたままになります。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви збираєтеся надіслати це відео під спойлером. Воно залишатиметься прихованим, доки його не торкнуться."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы собираетесь отправить это видео под спойлером. Оно останется скрытым, пока на него не нажмут."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 동영상을 스포일러로 보내려고 합니다. 탭하기 전까지 가려져 있습니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أنت على وشك إرسال هذا الفيديو كمحتوى مخفي. سيبقى مخفيًا حتى يتم النقر عليه."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "در حال ارسال این ویدیو به‌صورت اسپویلر هستید. تا زمانی که روی آن ضربه زده نشود پنهان می‌ماند."
+          }
+        }
+      }
+    },
+    "this chat": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aquest xat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "este chat"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "txat honetara"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "este chat"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "aguest xat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cette discussion"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "questa chat"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "această conversație"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "esta conversa"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "diesen Chat"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "deze chat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "tego czatu"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "bu sohbet"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "obrolan ini"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cuộc trò chuyện này"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस चैट"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此聊天"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此聊天室"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このチャット"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "цього чату"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "этот чат"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 채팅"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هذه الدردشة"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "این گفتگو"
+          }
+        }
+      }
+    },
+    "Send to this chat?": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vols enviar-ho a aquest xat?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Enviar a este chat?"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Txat honetara bidali?"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a este chat?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar a aguest xat?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Envoyer dans cette discussion ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviare in questa chat?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimiți în această conversație?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar para esta conversa?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An diesen Chat senden?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Versturen naar deze chat?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłać na ten czat?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu sohbete gönderilsin mi?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kirim ke obrolan ini?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi vào cuộc trò chuyện này?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इस चैट में भेजें?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送到此聊天？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "傳送到此聊天室？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このチャットに送信しますか？"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслати в цей чат?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправить в этот чат?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 채팅으로 보낼까요?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال إلى هذه الدردشة؟"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ارسال به این گفتگو؟"
           }
         }
       }

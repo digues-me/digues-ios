@@ -364,7 +364,7 @@ struct MediaViewer: View {
                 ZStack {
                     if let playback { playPauseButton(playback) }
                     HStack {
-                        if let file = current.file {
+                        if !current.isViewOnce, let file = current.file {
                             ShareLink(item: URL(fileURLWithPath: file)) { circleIcon("square.and.arrow.up") }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Share")

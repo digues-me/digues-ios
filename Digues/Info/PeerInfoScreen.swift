@@ -247,13 +247,17 @@ struct PeerInfoScreen: View {
                 messages: [message], initialId: message.id,
                 onClose: {
                     spoilerViewerMessage = nil
-                    MediaSpoilerState.purgeLocalCaches(for: message.file)
-                    Task { await chatStore.delete([message.id], forAll: false) }
-                })
+                    Task { await chatStore.consumeViewOnce(message) }
+                }
+            )
+            .onDisappear {
+                Task { await chatStore.consumeViewOnce(message) }
+            }
         }
         .modifier(
             SpoilerRevealAlertModifier(prompt: spoilerPrompt) { message in
                 MediaSpoilerState.shared.markViewed(accountId: chatStore.accountId, messageId: message.id)
+                ViewOnceReaper.shared.beginViewing(accountId: chatStore.accountId, messageId: message.id)
                 DiguesHaptics.impact(.soft)
                 spoilerViewerMessage = message
             }
@@ -1156,28 +1160,33 @@ struct PeerInfoScreen: View {
                 let isViewed =
                     concealment == .viewOnce
                     && MediaSpoilerState.shared.isViewed(accountId: chatStore.accountId, messageId: message.id)
-                PeerInfoMediaCell(message: message, isRevealed: isRevealed, isViewed: isViewed)
-                    .onTapGesture {
-                        switch concealment {
-                        case .none:
+                let isLockedOutgoing = MediaSpoiler.isLockedOutgoing(message, isSelfTalk: chat?.isSelfTalk == true)
+                PeerInfoMediaCell(
+                    message: message, isRevealed: isRevealed, isViewed: isViewed, isLockedOutgoing: isLockedOutgoing
+                )
+                .onTapGesture {
+                    switch concealment {
+                    case .none:
+                        viewerMessage = message
+                    case .spoiler:
+                        if !isRevealed {
+                            DiguesHaptics.impact(.soft)
+                            MediaSpoilerState.shared.reveal(accountId: chatStore.accountId, messageId: message.id)
+                        } else {
                             viewerMessage = message
-                        case .spoiler:
-                            if !isRevealed {
-                                DiguesHaptics.impact(.soft)
-                                MediaSpoilerState.shared.reveal(accountId: chatStore.accountId, messageId: message.id)
-                            } else {
-                                viewerMessage = message
-                            }
-                        case .viewOnce:
-                            guard !isViewed else { return }
-                            let accountId = chatStore.accountId
-                            Task {
-                                if await MediaSpoilerState.shared.requestReveal(message, accountId: accountId) {
-                                    spoilerPrompt.pending = message
-                                }
+                        }
+                    case .viewOnce:
+                        guard !isViewed, !isLockedOutgoing, let chat, !chat.isContactRequest else { return }
+                        let accountId = chatStore.accountId
+                        Task {
+                            if await MediaSpoilerState.shared.requestReveal(message, accountId: accountId),
+                                let latestChat = self.chat, !latestChat.isContactRequest
+                            {
+                                spoilerPrompt.pending = message
                             }
                         }
                     }
+                }
             }
         }
     }
@@ -1609,14 +1618,16 @@ private struct PeerInfoMediaCell: View {
     let message: ChatMessage
     let isRevealed: Bool
     let isViewed: Bool
+    let isLockedOutgoing: Bool
     @State private var entry: BubbleImageCache.Entry?
     /// The file `entry` shows; the old picture stays until a replacement has decoded.
     @State private var entryFile: String?
 
-    init(message: ChatMessage, isRevealed: Bool, isViewed: Bool) {
+    init(message: ChatMessage, isRevealed: Bool, isViewed: Bool, isLockedOutgoing: Bool = false) {
         self.message = message
         self.isRevealed = isRevealed
         self.isViewed = isViewed
+        self.isLockedOutgoing = isLockedOutgoing
         let cached = message.file.flatMap(BubbleImageCache.cached)
         _entry = State(initialValue: cached)
         _entryFile = State(initialValue: cached == nil ? nil : message.file)
@@ -1635,8 +1646,8 @@ private struct PeerInfoMediaCell: View {
                     MediaSpoilerCover(
                         file: message.file, isVideo: message.viewType == "Video",
                         concealment: concealment, isRevealed: isRevealed, isViewed: isViewed,
-                        needsDownload: false, showsViewedPill: false, animatesDust: false,
-                        iconSize: 32, symbolSize: 15
+                        isLockedOutgoing: isLockedOutgoing, needsDownload: false, showsViewedPill: false,
+                        animatesDust: false, iconSize: 32, symbolSize: 15
                     )
                     .id(message.id)
                 }
@@ -1666,7 +1677,7 @@ private struct PeerInfoMediaCell: View {
                     ? (isViewed ? String(localized: "Viewed") : String(localized: "View Once"))
                     : (covered ? String(localized: "Spoiler") : "")
             )
-            .accessibilityAddTraits(isViewed ? [] : .isButton)
+            .accessibilityAddTraits(isViewed || isLockedOutgoing ? [] : .isButton)
     }
 }
 

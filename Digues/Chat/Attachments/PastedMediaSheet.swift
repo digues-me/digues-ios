@@ -8,7 +8,8 @@ struct PastedMediaSheet: View {
     let providers: [NSItemProvider]
     let prepared: [OutgoingAttachment]
     let fromCamera: Bool
-    let confirmSpoilerSend: () async -> Bool
+    let allowsViewOnce: Bool
+    let confirmSpoilerSend: (HiddenMediaSendSummary) async -> Bool
     /// Returns the attachments not sent; empty means all went out.
     let onSend: ([OutgoingAttachment], String?) async -> [OutgoingAttachment]
 
@@ -40,12 +41,14 @@ struct PastedMediaSheet: View {
 
     init(
         providers: [NSItemProvider] = [], prepared: [OutgoingAttachment] = [], caption: String = "",
-        fromCamera: Bool = false, confirmSpoilerSend: @escaping () async -> Bool = { true },
+        fromCamera: Bool = false, allowsViewOnce: Bool = true,
+        confirmSpoilerSend: @escaping (HiddenMediaSendSummary) async -> Bool = { _ in true },
         onSend: @escaping ([OutgoingAttachment], String?) async -> [OutgoingAttachment]
     ) {
         self.providers = providers
         self.prepared = prepared
         self.fromCamera = fromCamera
+        self.allowsViewOnce = allowsViewOnce
         self.confirmSpoilerSend = confirmSpoilerSend
         self.onSend = onSend
         _caption = State(initialValue: caption)
@@ -108,15 +111,17 @@ struct PastedMediaSheet: View {
                             }
                             .accessibilityLabel(mode == .spoiler ? "Remove Spoiler" : "Hide with Spoiler")
                             .accessibilityAddTraits(mode == .spoiler ? .isSelected : [])
-                            Button {
-                                toggleConcealment(.viewOnce, for: current)
-                            } label: {
-                                Image(systemName: mode == .viewOnce ? "1.circle.fill" : "1.circle")
-                                    .contentTransition(.symbolEffect(.replace))
-                                    .frame(width: 46, height: 44)
+                            if allowsViewOnce {
+                                Button {
+                                    toggleConcealment(.viewOnce, for: current)
+                                } label: {
+                                    Image(systemName: mode == .viewOnce ? "1.circle.fill" : "1.circle")
+                                        .contentTransition(.symbolEffect(.replace))
+                                        .frame(width: 46, height: 44)
+                                }
+                                .accessibilityLabel(mode == .viewOnce ? "Remove View Once" : "View Once")
+                                .accessibilityAddTraits(mode == .viewOnce ? .isSelected : [])
                             }
-                            .accessibilityLabel(mode == .viewOnce ? "Remove View Once" : "View Once")
-                            .accessibilityAddTraits(mode == .viewOnce ? .isSelected : [])
                         }.glassEffect(.regular.interactive(), in: Capsule())
                     }
                     Spacer(minLength: 4)
@@ -348,13 +353,14 @@ struct PastedMediaSheet: View {
         let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         let map = concealments
         Task {
-            if items.contains(where: { (map[$0.id] ?? .none).isHidden }) {
-                guard await confirmSpoilerSend() else {
+            let outgoing = items.map { $0.attachment.withConcealment(map[$0.id] ?? .none) }
+            let summary = HiddenMediaSendSummary(attachments: outgoing)
+            if summary.hasHidden {
+                guard await confirmSpoilerSend(summary) else {
                     isSending = false
                     return
                 }
             }
-            let outgoing = items.map { $0.attachment.withConcealment(map[$0.id] ?? .none) }
             let rest = await onSend(outgoing, text.isEmpty ? nil : text)
             isSending = false
             let left = Set(rest.map(\.id))

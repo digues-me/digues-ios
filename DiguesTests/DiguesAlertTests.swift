@@ -29,7 +29,11 @@ struct DiguesAlertTests {
     func actionTapRunsDismissThenActionWithoutCancel() async throws {
         let presenter = DiguesAlertPresenter()
         let prompt = SpoilerPromptState()
-        let confirmTask = Task { await prompt.confirmSendWarning() }
+        let confirmation = SpoilerSendConfirmation(
+            chat: nil, seed: nil,
+            summary: HiddenMediaSendSummary(totalCount: 1, viewOnceCount: 1),
+            isFirstHiddenSend: true)
+        let confirmTask = Task { await prompt.confirmSendWarning(confirmation) }
         await Task.yield()
         #expect(prompt.showsSendWarning)
 
@@ -44,7 +48,7 @@ struct DiguesAlertTests {
                 model, theme: .classic, colorScheme: .light,
                 onDismiss: {
                     events.append("dismiss")
-                    prompt.showsSendWarning = false
+                    prompt.sendConfirmation = nil
                 },
                 onCancel: {
                     events.append("cancel")
@@ -64,7 +68,11 @@ struct DiguesAlertTests {
     func backdropDismissRunsDismissThenCancel() async throws {
         let presenter = DiguesAlertPresenter()
         let prompt = SpoilerPromptState()
-        let confirmTask = Task { await prompt.confirmSendWarning() }
+        let confirmation = SpoilerSendConfirmation(
+            chat: nil, seed: nil,
+            summary: HiddenMediaSendSummary(totalCount: 1, viewOnceCount: 1),
+            isFirstHiddenSend: true)
+        let confirmTask = Task { await prompt.confirmSendWarning(confirmation) }
         await Task.yield()
 
         var events: [String] = []
@@ -74,7 +82,7 @@ struct DiguesAlertTests {
                 model, theme: .classic, colorScheme: .light,
                 onDismiss: {
                     events.append("dismiss")
-                    prompt.showsSendWarning = false
+                    prompt.sendConfirmation = nil
                 },
                 onCancel: {
                     events.append("cancel")
@@ -94,7 +102,11 @@ struct DiguesAlertTests {
     func immediateDismissCancelsConfirmation() async throws {
         let presenter = DiguesAlertPresenter()
         let prompt = SpoilerPromptState()
-        let confirmTask = Task { await prompt.confirmSendWarning() }
+        let confirmation = SpoilerSendConfirmation(
+            chat: nil, seed: nil,
+            summary: HiddenMediaSendSummary(totalCount: 1, viewOnceCount: 1),
+            isFirstHiddenSend: true)
+        let confirmTask = Task { await prompt.confirmSendWarning(confirmation) }
         await Task.yield()
 
         var events: [String] = []
@@ -104,7 +116,7 @@ struct DiguesAlertTests {
                 model, theme: .classic, colorScheme: .light,
                 onDismiss: {
                     events.append("dismiss")
-                    prompt.showsSendWarning = false
+                    prompt.sendConfirmation = nil
                 },
                 onCancel: {
                     events.append("cancel")

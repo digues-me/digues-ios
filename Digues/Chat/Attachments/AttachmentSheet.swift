@@ -27,7 +27,8 @@ struct AttachmentSheet: View {
     /// The chat a place or live location goes to; nil hides the Location tab.
     var locationChat: LocationSharing.ChatKey?
     var onSendLocation: (CLLocationCoordinate2D) async -> Bool = { _ in false }
-    var confirmSpoilerSend: () async -> Bool = { true }
+    var allowsViewOnce = true
+    var confirmSpoilerSend: (HiddenMediaSendSummary) async -> Bool = { _ in true }
 
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
@@ -45,6 +46,7 @@ struct AttachmentSheet: View {
     @State private var pickerItems: [PhotosPickerItem] = []
     /// What a partly failed send of the selection left; Send retries only these. A new selection starts over.
     @State private var unsent: [OutgoingAttachment]?
+    @State private var unsentAssetIDs: [UUID: String] = [:]
     /// What a failed send from the File tab or the camera left; the alert's Retry sends only these.
     @State private var retryItems: [OutgoingAttachment] = []
     @State private var retryWithCaption = true
@@ -99,10 +101,12 @@ struct AttachmentSheet: View {
         loadRecentApps: @escaping () async -> [ChatMessage] = { [] },
         fetchApp: @escaping AppCatalogue.Fetch = { _, _ in throw URLError(.unsupportedURL) },
         onSendPoll: @escaping (OutgoingAttachment, PollDraft) async -> Bool = { _, _ in false },
-        confirmSpoilerSend: @escaping () async -> Bool = { true },
+        allowsViewOnce: Bool = true,
+        confirmSpoilerSend: @escaping (HiddenMediaSendSummary) async -> Bool = { _ in true },
         onSend: @escaping ([OutgoingAttachment], String?) async -> [OutgoingAttachment]
     ) {
         self.onSend = onSend
+        self.allowsViewOnce = allowsViewOnce
         self.confirmSpoilerSend = confirmSpoilerSend
         _caption = State(initialValue: caption)
         self.locationChat = locationChat
@@ -205,8 +209,21 @@ struct AttachmentSheet: View {
                 return copies
             }
         }
-        .onChange(of: selection) { unsent = nil }
-        .onChange(of: pickerItems) { unsent = nil }
+        .onChange(of: selection) {
+            unsent = nil
+            unsentAssetIDs = [:]
+        }
+        .onChange(of: pickerItems) {
+            unsent = nil
+            unsentAssetIDs = [:]
+        }
+        .onChange(of: concealments) {
+            guard let existing = unsent, !unsentAssetIDs.isEmpty else { return }
+            unsent = existing.map { item in
+                guard let assetID = unsentAssetIDs[item.id] else { return item }
+                return item.withConcealment(concealments[assetID] ?? .none)
+            }
+        }
         .onChange(of: galleryFileItems) { _, items in
             guard !items.isEmpty else { return }
             galleryFileItems = []
@@ -215,7 +232,7 @@ struct AttachmentSheet: View {
         .fullScreenCover(item: $review) { review in
             PastedMediaSheet(
                 prepared: review.items, caption: caption, fromCamera: review.fromCamera,
-                confirmSpoilerSend: confirmSpoilerSend
+                allowsViewOnce: allowsViewOnce, confirmSpoilerSend: confirmSpoilerSend
             ) { items, caption in
                 let rest = await onSend(items, caption)
                 // Closing the sheet takes the cover with it in one animation; closing both waits for the cover first.
@@ -232,7 +249,8 @@ struct AttachmentSheet: View {
             MediaPickerGallery(
                 assets: start.assets, start: start.id, imageManager: library.imageManager, thumbnails: library.thumbnails,
                 selected: selectedAssets, concealments: $concealments, caption: $caption, onToggle: toggle,
-                onPageChange: { galleryPage = $0 }, confirmSpoilerSend: confirmSpoilerSend
+                onPageChange: { galleryPage = $0 }, allowsViewOnce: allowsViewOnce,
+                confirmSpoilerSend: confirmSpoilerSend
             ) { items, caption in
                 let rest = await onSend(items, caption)
                 if rest.isEmpty {
@@ -335,14 +353,16 @@ struct AttachmentSheet: View {
                                 systemImage: allSelectedAreSpoilers ? "eye" : "eye.slash")
                         }
                         .disabled(unsent != nil)
-                        Button {
-                            toggleSelectionConcealment(.viewOnce)
-                        } label: {
-                            Label(
-                                allSelectedAreViewOnce ? "Remove View Once" : "View Once",
-                                systemImage: allSelectedAreViewOnce ? "1.circle.fill" : "1.circle")
+                        if allowsViewOnce {
+                            Button {
+                                toggleSelectionConcealment(.viewOnce)
+                            } label: {
+                                Label(
+                                    allSelectedAreViewOnce ? "Remove View Once" : "View Once",
+                                    systemImage: allSelectedAreViewOnce ? "1.circle.fill" : "1.circle")
+                            }
+                            .disabled(unsent != nil)
                         }
-                        .disabled(unsent != nil)
                         Button {
                             send(asFile: true)
                         } label: {
@@ -819,12 +839,12 @@ struct AttachmentSheet: View {
     }
 
     private func send(asFile: Bool) {
-        let willSendHidden = !asFile && (unsent?.contains(where: \.isSpoiler) ?? anySelectedIsHidden)
-        if willSendHidden {
+        let summary = hiddenSendSummary(asFile: asFile)
+        if summary.hasHidden {
             guard !isSending else { return }
             isSending = true
             Task {
-                let confirmed = await confirmSpoilerSend()
+                let confirmed = await confirmSpoilerSend(summary)
                 isSending = false
                 guard confirmed else { return }
                 performSend(asFile: asFile)
@@ -834,6 +854,41 @@ struct AttachmentSheet: View {
         performSend(asFile: asFile)
     }
 
+    private func hiddenSendSummary(asFile: Bool) -> HiddenMediaSendSummary {
+        if let unsent {
+            return HiddenMediaSendSummary(attachments: unsent)
+        }
+        guard !asFile else { return HiddenMediaSendSummary(totalCount: 0) }
+        if usesPhotoKit {
+            return HiddenMediaSendSummary(assets: selectedAssets, concealments: concealments)
+        }
+        let videos = pickerItems.filter { item in
+            item.supportedContentTypes.contains { $0.conforms(to: .movie) }
+        }.count
+        return HiddenMediaSendSummary(
+            itemCount: pickerItems.count, videoCount: videos, concealment: fallbackConcealment)
+    }
+}
+
+extension HiddenMediaSendSummary {
+    init(assets: [PHAsset], concealments: [String: MediaConcealment]) {
+        var videos = 0
+        var spoilers = 0
+        var viewOnce = 0
+        for asset in assets {
+            if asset.mediaType == .video { videos += 1 }
+            switch concealments[asset.localIdentifier] ?? .none {
+            case .spoiler: spoilers += 1
+            case .viewOnce: viewOnce += 1
+            case .none: break
+            }
+        }
+        self.init(totalCount: assets.count, videoCount: videos, spoilerCount: spoilers, viewOnceCount: viewOnce)
+    }
+}
+
+extension AttachmentSheet {
+
     private func performSend(asFile: Bool) {
         if let unsent {
             send(keepingUnsent: true) { unsent }
@@ -842,10 +897,14 @@ struct AttachmentSheet: View {
             let map = asFile ? [:] : concealments
             send(keepingUnsent: true) {
                 var items: [OutgoingAttachment] = []
+                var assetMap: [UUID: String] = [:]
                 for asset in assets {
                     let exported = try await AttachmentExport.export(asset, asFile: asFile)
-                    items.append(exported.withConcealment(map[asset.localIdentifier] ?? .none))
+                    let item = exported.withConcealment(map[asset.localIdentifier] ?? .none)
+                    items.append(item)
+                    assetMap[item.id] = asset.localIdentifier
                 }
+                unsentAssetIDs = assetMap
                 MediaFlight.prepare(zip(assets.map(\.localIdentifier), items).map { ($0, $1) })
                 return items
             }

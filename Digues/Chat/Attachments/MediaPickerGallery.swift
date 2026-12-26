@@ -18,7 +18,8 @@ struct MediaPickerGallery: View {
     let onToggle: (String) -> Void
     /// Told the photo on screen, so the closing zoom lands on its cell.
     let onPageChange: (String) -> Void
-    let confirmSpoilerSend: () async -> Bool
+    let allowsViewOnce: Bool
+    let confirmSpoilerSend: (HiddenMediaSendSummary) async -> Bool
     /// Returns the attachments not sent; empty means all went out.
     let onSend: ([OutgoingAttachment], String?) async -> [OutgoingAttachment]
 
@@ -51,7 +52,8 @@ struct MediaPickerGallery: View {
         thumbnails: [String: UIImage], selected: [PHAsset], concealments: Binding<[String: MediaConcealment]>,
         caption: Binding<String>, onToggle: @escaping (String) -> Void,
         onPageChange: @escaping (String) -> Void,
-        confirmSpoilerSend: @escaping () async -> Bool = { true },
+        allowsViewOnce: Bool = true,
+        confirmSpoilerSend: @escaping (HiddenMediaSendSummary) async -> Bool = { _ in true },
         onSend: @escaping ([OutgoingAttachment], String?) async -> [OutgoingAttachment]
     ) {
         self.assets = assets
@@ -62,6 +64,7 @@ struct MediaPickerGallery: View {
         _caption = caption
         self.onToggle = onToggle
         self.onPageChange = onPageChange
+        self.allowsViewOnce = allowsViewOnce
         self.confirmSpoilerSend = confirmSpoilerSend
         self.onSend = onSend
         _page = State(initialValue: start)
@@ -178,15 +181,17 @@ struct MediaPickerGallery: View {
                         }
                         .accessibilityLabel(mode == .spoiler ? "Remove Spoiler" : "Hide with Spoiler")
                         .accessibilityAddTraits(mode == .spoiler ? .isSelected : [])
-                        Button {
-                            toggleConcealment(.viewOnce, for: current)
-                        } label: {
-                            Image(systemName: mode == .viewOnce ? "1.circle.fill" : "1.circle")
-                                .contentTransition(.symbolEffect(.replace))
-                                .frame(width: 46, height: 44)
+                        if allowsViewOnce {
+                            Button {
+                                toggleConcealment(.viewOnce, for: current)
+                            } label: {
+                                Image(systemName: mode == .viewOnce ? "1.circle.fill" : "1.circle")
+                                    .contentTransition(.symbolEffect(.replace))
+                                    .frame(width: 46, height: 44)
+                            }
+                            .accessibilityLabel(mode == .viewOnce ? "Remove View Once" : "View Once")
+                            .accessibilityAddTraits(mode == .viewOnce ? .isSelected : [])
                         }
-                        .accessibilityLabel(mode == .viewOnce ? "Remove View Once" : "View Once")
-                        .accessibilityAddTraits(mode == .viewOnce ? .isSelected : [])
                     }
                     .glassEffect(.regular.interactive(), in: Capsule())
                 }
@@ -311,8 +316,9 @@ struct MediaPickerGallery: View {
         let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             defer { isBusy = false }
-            if outgoing.contains(where: { (map[$0.localIdentifier] ?? .none).isHidden }) {
-                guard await confirmSpoilerSend() else { return }
+            let summary = HiddenMediaSendSummary(assets: outgoing, concealments: map)
+            if summary.hasHidden {
+                guard await confirmSpoilerSend(summary) else { return }
             }
             var items: [OutgoingAttachment] = []
             do {
