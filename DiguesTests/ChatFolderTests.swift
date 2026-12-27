@@ -635,4 +635,99 @@ struct ChatFolderTests {
         #expect(loaded.includedChatIds.isEmpty)
         #expect(!loaded.matches(collidingLocalChat))
     }
+
+    @Test func suppressingVerticalScrollIndicatorHidesItAcrossLayoutAndRestoresIt() throws {
+        let controller = ChatListCollectionController()
+        controller.loadViewIfNeeded()
+        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 220)
+        let rows = try (1...12).map { index in
+            ChatListStore.Row.chat(try makeChat(id: index, name: "Chat \(index)", chatType: "Single"))
+        }
+        controller.update(
+            rows: rows,
+            showsSearchBand: false,
+            archiveHidden: false,
+            theme: .classic
+        )
+        controller.view.layoutIfNeeded()
+        #expect(controller.showsVerticalScrollIndicator)
+
+        controller.setVerticalScrollIndicatorSuppressed(true)
+        #expect(!controller.showsVerticalScrollIndicator)
+
+        controller.view.setNeedsLayout()
+        controller.view.layoutIfNeeded()
+        #expect(!controller.showsVerticalScrollIndicator)
+
+        controller.setVerticalScrollIndicatorSuppressed(false)
+        #expect(controller.showsVerticalScrollIndicator)
+
+        let shortController = ChatListCollectionController()
+        shortController.loadViewIfNeeded()
+        shortController.view.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
+        shortController.update(
+            rows: Array(rows.prefix(2)),
+            showsSearchBand: false,
+            archiveHidden: false,
+            theme: .classic
+        )
+        shortController.view.layoutIfNeeded()
+        #expect(!shortController.showsVerticalScrollIndicator)
+
+        shortController.setVerticalScrollIndicatorSuppressed(true)
+        shortController.setVerticalScrollIndicatorSuppressed(false)
+        #expect(!shortController.showsVerticalScrollIndicator)
+    }
+
+    @Test func pagerSuppressesChildScrollIndicatorsDuringTransitionAndRestoresOnSettle() throws {
+        let controller = ChatFolderPagerController()
+        controller.loadViewIfNeeded()
+        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 220)
+        let pager = ChatFolderPagerState()
+        let rows = try (1...12).map { index in
+            ChatListStore.Row.chat(try makeChat(id: index, name: "Chat \(index)", chatType: "Single"))
+        }
+        let workTab = Self.sampleWorkFolder
+        let thirdTab = ChatFolderTabId.folder(UUID(uuidString: "00000000-0000-0000-0000-000000000002")!)
+
+        func applyTabs(_ tabs: [ChatFolderTabId]) {
+            controller.update(
+                tabs: tabs,
+                rowsForTab: { _ in rows },
+                showsSearchBand: false,
+                extraTopBandHeight: 0,
+                archiveHidden: false,
+                isEditing: false,
+                tagsProvider: { _ in [] },
+                selection: [],
+                onSelectionChange: { _ in },
+                pager: pager,
+                environment: EnvironmentValues(),
+                actionsForTab: { _ in ChatListRowActions() },
+                onActiveScrollOffset: { _, _ in }
+            )
+            controller.view.layoutIfNeeded()
+            for child in controller.children {
+                child.view.layoutIfNeeded()
+            }
+        }
+
+        applyTabs([.allChats, workTab])
+        let initialPages = controller.children.compactMap { $0 as? ChatListCollectionController }
+        #expect(initialPages.count == 2)
+        #expect(initialPages.allSatisfy { $0.showsVerticalScrollIndicator })
+
+        if !UIAccessibility.isReduceMotionEnabled {
+            pager.select(workTab, tabs: [.allChats, workTab])
+            applyTabs([.allChats, workTab])
+            #expect(pager.isSettling)
+            #expect(initialPages.allSatisfy { !$0.showsVerticalScrollIndicator })
+        }
+
+        applyTabs([.allChats, workTab, thirdTab])
+        let settledPages = controller.children.compactMap { $0 as? ChatListCollectionController }
+        #expect(settledPages.count == 3)
+        #expect(!pager.isSettling)
+        #expect(settledPages.allSatisfy { $0.showsVerticalScrollIndicator })
+    }
 }

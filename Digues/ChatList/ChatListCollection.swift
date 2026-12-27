@@ -100,8 +100,25 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     private let edgeEffectView = HeaderEdgeEffectView()
     private var emptyFolderHost: UIHostingController<AnyView>?
     private var showsEmptyFolderState = false
+    private var canShowVerticalScrollIndicator = false
+    private var suppressesVerticalScrollIndicator = false
 
     var hasSwipedRow: Bool { !swipedRowIds.isEmpty }
+    var showsVerticalScrollIndicator: Bool { isViewLoaded && collectionView.showsVerticalScrollIndicator }
+
+    func setVerticalScrollIndicatorSuppressed(_ suppressed: Bool) {
+        guard suppressesVerticalScrollIndicator != suppressed else { return }
+        suppressesVerticalScrollIndicator = suppressed
+        guard isViewLoaded else { return }
+        updateVerticalScrollIndicatorVisibility()
+    }
+
+    private func updateVerticalScrollIndicatorVisibility() {
+        let shouldShow = canShowVerticalScrollIndicator && !suppressesVerticalScrollIndicator
+        if collectionView.showsVerticalScrollIndicator != shouldShow {
+            collectionView.showsVerticalScrollIndicator = shouldShow
+        }
+    }
 
     /// Reloads only currently swiped rows without animation so cells return cleanly closed with no edit-accessory flash.
     func resetSwipeActions() {
@@ -445,10 +462,8 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         let finalBottom = max(minBottom, padding)
         if collectionView.contentInset.bottom != finalBottom { collectionView.contentInset.bottom = finalBottom }
         // Only show the vertical scrollbar when the rows themselves overflow the viewport, not when padded for Search.
-        let shouldShowIndicator = padding <= minBottom
-        if collectionView.showsVerticalScrollIndicator != shouldShowIndicator {
-            collectionView.showsVerticalScrollIndicator = shouldShowIndicator
-        }
+        canShowVerticalScrollIndicator = padding <= minBottom
+        updateVerticalScrollIndicatorVisibility()
     }
 
     private static func hasPinned(_ rows: [ChatListStore.Row]) -> Bool { rows.contains { $0.chat?.isPinned == true } }

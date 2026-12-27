@@ -32,6 +32,17 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         pages[pager?.selectedTab ?? currentTab]?.currentScrollOffset ?? 0
     }
 
+    private var isTransitioningPages: Bool {
+        isInteractiveDragging || settleLink != nil
+    }
+
+    private func updatePageScrollIndicators() {
+        let suppressed = isTransitioningPages
+        for page in pages.values {
+            page.setVerticalScrollIndicatorSuppressed(suppressed)
+        }
+    }
+
     func resetSwipeActions() {
         for page in pages.values {
             page.resetSwipeActions()
@@ -129,6 +140,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
             } else {
                 child = ChatListCollectionController()
                 child.fillsHeaderAbovePinned = false
+                child.setVerticalScrollIndicatorSuppressed(isTransitioningPages)
                 addChild(child)
                 scrollView.addSubview(child.view)
                 child.didMove(toParent: self)
@@ -348,7 +360,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
     }
 
     private func startSpringSettle(to targetX: CGFloat, initialVelocity: CGFloat) {
-        stopSpringSettle()
+        stopSpringSettle(updateIndicators: false)
         settleStartTime = 0
         settleStartX = scrollView.contentOffset.x
         settleTargetX = targetX
@@ -358,13 +370,17 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         link.add(to: .main, forMode: .common)
         settleLink = link
         pager?.isSettling = true
+        updatePageScrollIndicators()
     }
 
-    private func stopSpringSettle() {
+    private func stopSpringSettle(updateIndicators: Bool = true) {
         settleLink?.invalidate()
         settleLink = nil
         settleVelocity = 0
         pager?.isSettling = false
+        if updateIndicators {
+            updatePageScrollIndicators()
+        }
     }
 
     @objc private func stepSpringSettle(_ link: CADisplayLink) {
@@ -419,6 +435,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
     }
 
     private func settleSelection() {
+        updatePageScrollIndicators()
         guard scrollView.bounds.width > 0, !tabs.isEmpty, let pager else { return }
         let index = min(max(Int((scrollView.contentOffset.x / scrollView.bounds.width).rounded()), 0), tabs.count - 1)
         let tab = tabs[index]
