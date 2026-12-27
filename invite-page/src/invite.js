@@ -6,7 +6,7 @@ export const GET = "https://get.digues.me/";
 // Where get.digues.me sends each device; iPhone moves to the App Store once Digues is there.
 export const DOWNLOADS = {
     ios: "https://testflight.apple.com/join/54qKKrTZ",
-    mac: "https://github.com/mguellsegarra/digues/releases/latest",
+    mac: "https://github.com/digues-me/digues-mac/releases/latest",
     other: "https://digues.me/",
 };
 
