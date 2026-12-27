@@ -1881,7 +1881,20 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         }
     }
 
+    private func isInsideTextInput(_ view: UIView?) -> Bool {
+        var current = view
+        while let node = current {
+            if node is UITextInput { return true }
+            current = node.superview
+        }
+        return false
+    }
+
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gesture === dismissTap || gesture === swipe {
+            if isInsideTextInput(touch.view) { return false }
+            if gesture === dismissTap { return true }
+        }
         if gesture === selectionTap {
             return selectedIds != nil && messageRow(at: touch.location(in: collectionView)) != nil
         }
@@ -2036,6 +2049,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             guard let self, selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
                 !collectionView.isDragging, !collectionView.isDecelerating,
                 CACurrentMediaTime() - lastScrollAt >= 0.12,
+                !isInsideTextInput(collectionView.hitTest(point, with: nil)),
                 let cell = bubble(at: point), cell.bubbleFrame != nil
             else { return false }
             pressedBubbleCell = cell

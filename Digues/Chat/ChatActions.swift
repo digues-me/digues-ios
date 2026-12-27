@@ -70,6 +70,10 @@ import SwiftUI
     /// Groups and outgoing channels show aggregate read counts instead of a single timestamp.
     var isMultiUser: () -> Bool = { false }
     var isSelfTalk: () -> Bool = { false }
+    /// True when the chat is a 1:1 conversation with a bot contact (`isBot == true`).
+    var isOneToOneBotChat: () -> Bool = { false }
+    /// True when the user can send messages or status updates in this chat (false for unaccepted contact requests).
+    var canSend: () -> Bool = { true }
     var saveLink: (ChatMessage) -> MessageSaveLink? = { _ in nil }
     var toggleSave: (ChatMessage) -> Void = { _ in }
     var openOriginal: (ChatMessage) -> Void = { _ in }

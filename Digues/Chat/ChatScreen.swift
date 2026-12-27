@@ -129,9 +129,12 @@ private struct ChatScreenContent: View {
         _jumpTarget = State(initialValue: initialMessageId)
         _composerMode = State(initialValue: store.draftReply.map(ComposerMode.reply))
         _bots = State(initialValue: store.members.filter(\.isBot))
-        // Needed on frame 0 so `sizeForItemAt` reserves the webxdc icon slot before `bindActions()` runs.
+        // Needed on frame 0 so `sizeForItemAt` reserves webxdc icon slots and native cards before `bindActions()` runs.
+        AskStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
+        initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
+        initialActions.canSend = { [weak store] in store?.chat?.canSend != false }
         initialActions.webxdcInfoParent = { [weak store] messageId in
             guard let message = store?.messages.first(where: { $0.id == messageId }),
                 message.systemMessageType == "WebxdcInfoMessage"
@@ -1315,6 +1318,7 @@ private struct ChatScreenContent: View {
         if let session = model.session, let client = model.client {
             WebxdcStore.shared.attach(client: client, events: session.events)
             PollStore.shared.attach(client: client, events: session.events)
+            AskStore.shared.attach(client: client, events: session.events)
         }
         let webxdcDock = model.screens.webxdcDock
         actions.openWebxdc = { [weak store, weak webxdcDock, model, theme] message in
@@ -1430,6 +1434,8 @@ private struct ChatScreenContent: View {
             return type == "Group" || type == "OutBroadcast"
         }
         actions.isSelfTalk = { [weak store] in store?.chat?.isSelfTalk == true }
+        actions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
+        actions.canSend = { [weak store] in store?.chat?.canSend != false }
         actions.saveLink = { [weak store] message in store?.saveLinks[message.id] }
         actions.toggleSave = { [weak store] message in
             guard let store else { return }

@@ -158,7 +158,7 @@ final class ChatStore {
     private(set) var reactors: [Int: MessageReactors] = [:]
     private let client: any CoreClient
     private let reloader = Coalescer()
-    private let prepare: @MainActor (ArraySlice<ChatMessage>) async -> Void
+    private let customPrepare: (@MainActor (ArraySlice<ChatMessage>) async -> Void)?
     /// Only a visible chat may mark its messages noticed; late reloads after navigation must not.
     var isVisible = false
     /// The first load finds the first unread message, so the history opens there under "Unread Messages".
@@ -315,13 +315,22 @@ final class ChatStore {
         prepareMedia: (@MainActor (ArraySlice<ChatMessage>) async -> Void)? = nil,
         linkPreviewDefaults: UserDefaults = .standard, draftDirectory: URL = ChatStore.pendingDraftDirectory
     ) {
-        prepare = prepareMedia ?? { await ChatStore.prepareMedia($0, accountId: accountId) }
+        customPrepare = prepareMedia
         self.linkPreviewDefaults = linkPreviewDefaults
         self.draftDirectory = draftDirectory
         self.client = client
         self.accountId = accountId
         self.chatId = chatId
         self.includedId = messageId
+    }
+
+    private func prepare(_ messages: ArraySlice<ChatMessage>) async {
+        if let customPrepare {
+            await customPrepare(messages)
+        } else {
+            await ChatStore.prepareMedia(
+                messages, accountId: accountId, isOneToOneBotChat: isOneToOneBotChat, client: client)
+        }
     }
 
     /// The profile's message files folder; nil when core can't say.
@@ -769,6 +778,11 @@ final class ChatStore {
 
     var isPrivateChat: Bool {
         chat?.isSelfTalk == true || chat?.isDeviceChat == true
+    }
+
+    var isOneToOneBotChat: Bool {
+        guard let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat else { return false }
+        return peer?.isBot == true
     }
 
     func canDeleteForAll(_ message: ChatMessage) -> Bool {
