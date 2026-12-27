@@ -2,6 +2,7 @@ import Chatmail
 import Foundation
 import Synchronization
 import Testing
+import UIKit
 
 @testable import Digues
 
@@ -230,5 +231,19 @@ struct AskStoreTests {
         core.releaseGetUpdates()
         await staleReload.value
         #expect(store.state(accountId: 1, messageId: 20)?.pendingAction == .answer(options: ["yes"], text: nil))
+    }
+
+    @Test func flippedHistoryCellKeepsContentViewCenteredWhenGrowingDynamically() {
+        let cell = HistoryMessageCell(frame: CGRect(x: 0, y: 0, width: 402, height: 126))
+        cell.contentView.transform = CGAffineTransform(scaleX: 1, y: -1)
+        cell.layoutIfNeeded()
+
+        // Simulate dynamic height growth (e.g. generic WebXDC bubble -> native Ask card).
+        cell.bounds = CGRect(x: 0, y: 0, width: 402, height: 335)
+        cell.layoutIfNeeded()
+
+        #expect(cell.contentView.bounds == cell.bounds)
+        #expect(cell.contentView.center == CGPoint(x: 201, y: 167.5))
+        #expect(cell.contentView.transform == CGAffineTransform(scaleX: 1, y: -1))
     }
 }
