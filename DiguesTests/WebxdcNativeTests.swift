@@ -8,22 +8,22 @@ import UIKit
 
 struct WebxdcNativeTests {
     @Test func parsesValidManifestAndIgnoresUnknownFields() throws {
-        let json = #"{"schema":1,"profile":"ask","version":1,"signer_pk":"future-key"}"#
+        let json = #"{"schema":1,"type":"ask","version":1,"signer_pk":"future-key"}"#
         let manifest = try #require(WebxdcNativeManifest.parse(Data(json.utf8)))
-        #expect(manifest == WebxdcNativeManifest(schema: 1, profile: "ask", version: 1))
-        #expect(WebxdcNativeProfile.resolve(manifest) == .askV1)
+        #expect(manifest == WebxdcNativeManifest(schema: 1, type: "ask", version: 1))
+        #expect(WebxdcNativeType.resolve(manifest) == .askV1)
     }
 
     @Test(arguments: [
-        #"{"schema":2,"profile":"ask","version":1}"#,
-        #"{"schema":true,"profile":"ask","version":1}"#,
-        #"{"schema":1,"profile":"Ask","version":1}"#,
-        #"{"schema":1,"profile":"1ask","version":1}"#,
-        #"{"schema":1,"profile":"ask_v1","version":1}"#,
-        #"{"schema":1,"profile":"ask","version":0}"#,
-        #"{"schema":1,"profile":"ask","version":1.5}"#,
-        #"{"schema":1,"profile":"ask","version":9223372036854775808}"#,
-        #"{"schema":1,"profile":"ask"}"#,
+        #"{"schema":2,"type":"ask","version":1}"#,
+        #"{"schema":true,"type":"ask","version":1}"#,
+        #"{"schema":1,"type":"Ask","version":1}"#,
+        #"{"schema":1,"type":"1ask","version":1}"#,
+        #"{"schema":1,"type":"ask_v1","version":1}"#,
+        #"{"schema":1,"type":"ask","version":0}"#,
+        #"{"schema":1,"type":"ask","version":1.5}"#,
+        #"{"schema":1,"type":"ask","version":9223372036854775808}"#,
+        #"{"schema":1,"type":"ask"}"#,
         #"not json"#,
     ])
     func rejectsMalformedManifests(_ json: String) {
@@ -31,41 +31,41 @@ struct WebxdcNativeTests {
     }
 
     @Test func rejectsUTF16AndDeeplyNestedManifestsSafely() throws {
-        let utf16 = try #require(#"{"schema":1,"profile":"ask","version":1}"#.data(using: .utf16))
+        let utf16 = try #require(#"{"schema":1,"type":"ask","version":1}"#.data(using: .utf16))
         #expect(WebxdcNativeManifest.parse(utf16) == nil)
 
         // Fits under 1,024 bytes with deep nesting in an unknown field; must not stack-overflow.
         let deep = String(repeating: "[", count: 450) + String(repeating: "]", count: 450)
-        let nested = #"{"schema":1,"profile":"ask","version":1,"x":\#(deep)}"#
+        let nested = #"{"schema":1,"type":"ask","version":1,"x":\#(deep)}"#
         #expect(Data(nested.utf8).count <= WebxdcNativeManifest.maxBytes)
         let parsed = WebxdcNativeManifest.parse(Data(nested.utf8))
-        #expect(parsed == WebxdcNativeManifest(schema: 1, profile: "ask", version: 1))
+        #expect(parsed == WebxdcNativeManifest(schema: 1, type: "ask", version: 1))
     }
 
     @Test func rejectsOversizedManifest() {
         let pad = String(repeating: "a", count: WebxdcNativeManifest.maxBytes)
-        let json = #"{"schema":1,"profile":"ask","version":1,"pad":"\#(pad)"}"#
+        let json = #"{"schema":1,"type":"ask","version":1,"pad":"\#(pad)"}"#
         #expect(Data(json.utf8).count > WebxdcNativeManifest.maxBytes)
         #expect(WebxdcNativeManifest.parse(Data(json.utf8)) == nil)
     }
 
-    @Test func unsupportedProfileOrVersionFallsBackToNil() throws {
-        let newer = try #require(WebxdcNativeManifest.parse(Data(#"{"schema":1,"profile":"ask","version":2}"#.utf8)))
-        #expect(WebxdcNativeProfile.resolve(newer) == nil)
+    @Test func unsupportedTypeOrVersionFallsBackToNil() throws {
+        let newer = try #require(WebxdcNativeManifest.parse(Data(#"{"schema":1,"type":"ask","version":2}"#.utf8)))
+        #expect(WebxdcNativeType.resolve(newer) == nil)
 
-        let unknown = try #require(WebxdcNativeManifest.parse(Data(#"{"schema":1,"profile":"future-card","version":1}"#.utf8)))
-        #expect(WebxdcNativeProfile.resolve(unknown) == nil)
+        let unknown = try #require(WebxdcNativeManifest.parse(Data(#"{"schema":1,"type":"future-card","version":1}"#.utf8)))
+        #expect(WebxdcNativeType.resolve(unknown) == nil)
     }
 
     @Test func readsNativeJsonFromZipArchive() throws {
-        let nativeJSON = Data(#"{"schema":1,"profile":"ask","version":1}"#.utf8)
+        let nativeJSON = Data(#"{"schema":1,"type":"ask","version":1}"#.utf8)
         let zipData = StickerPackInstallTests.zip([
             StickerPackInstallTests.File(name: "native.json", data: nativeJSON),
             StickerPackInstallTests.File(name: "index.html", data: Data("<html></html>".utf8)),
         ])
         let archive = try #require(StickerPackArchive(zipData))
         let manifest = try #require(WebxdcNativeManifest.read(from: archive))
-        #expect(WebxdcNativeProfile.resolve(manifest) == .askV1)
+        #expect(WebxdcNativeType.resolve(manifest) == .askV1)
 
         // Archive without native.json returns nil (normal WebXDC fallback).
         let plainZip = StickerPackInstallTests.zip([

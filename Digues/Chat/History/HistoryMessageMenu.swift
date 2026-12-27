@@ -217,7 +217,7 @@ final class HistoryMessageMenu: UIViewController {
         // A pack, sticker catalog, or native webxdc card opens natively; its webxdc app stays reachable here.
         let isNativeAskCard =
             !message.isOutgoing && actions.isOneToOneBotChat()
-            && WebxdcNativeStore.shared.profile(accountId: actions.accountId, messageId: message.id) == .askV1
+            && WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .askV1
             && AskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
         if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
             isNativeAskCard

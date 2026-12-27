@@ -77,9 +77,9 @@ extension ChatStore {
                                 && AskStore.shared.state(accountId: accountId, messageId: message.id) == nil)
                         if needsAskLoad {
                             group.addTask {
-                                let profile = await WebxdcNativeStore.shared.load(
+                                let nativeType = await WebxdcNativeStore.shared.load(
                                     accountId: accountId, messageId: message.id, file: file)
-                                if profile == .askV1 {
+                                if nativeType == .askV1 {
                                     await AskStore.shared.load(
                                         accountId: accountId, messageId: message.id, client: client)
                                 }

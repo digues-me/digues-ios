@@ -9,12 +9,12 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     nonisolated static let supportedSchema = 1
 
     let schema: Int
-    let profile: String
+    let type: String
     let version: Int
 
     private struct RawManifest: Decodable {
         let schema: Int
-        let profile: String
+        let type: String
         let version: Int
     }
 
@@ -23,10 +23,10 @@ struct WebxdcNativeManifest: Sendable, Equatable {
             String(data: data, encoding: .utf8) != nil,
             let raw = try? JSONDecoder().decode(RawManifest.self, from: data),
             raw.schema == supportedSchema,
-            isValidProfile(raw.profile),
+            isValidType(raw.type),
             raw.version >= 1
         else { return nil }
-        return WebxdcNativeManifest(schema: raw.schema, profile: raw.profile, version: raw.version)
+        return WebxdcNativeManifest(schema: raw.schema, type: raw.type, version: raw.version)
     }
 
     nonisolated static func read(from archive: StickerPackArchive) -> WebxdcNativeManifest? {
@@ -41,7 +41,7 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     }
 
     /// Lowercase ASCII matching `^[a-z][a-z0-9-]{0,31}$`.
-    nonisolated static func isValidProfile(_ value: String) -> Bool {
+    nonisolated static func isValidType(_ value: String) -> Bool {
         let bytes = Array(value.utf8)
         guard (1...32).contains(bytes.count), (97...122).contains(bytes[0]) else { return false }
         return bytes.dropFirst().allSatisfy { b in
@@ -50,8 +50,8 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     }
 }
 
-/// Supported `webxdc-native` profiles. Future profiles (`assistant-task`, `secret`, signed group profiles) register here.
-enum WebxdcNativeProfile: Sendable, Equatable, Hashable {
+/// Supported `webxdc-native` types. Future types (`assistant-task`, `secret`, signed group types) register here.
+enum WebxdcNativeType: Sendable, Equatable, Hashable {
     case askV1
 
     enum TrustRule: Sendable, Equatable {
@@ -65,16 +65,16 @@ enum WebxdcNativeProfile: Sendable, Equatable, Hashable {
         }
     }
 
-    nonisolated static func resolve(_ manifest: WebxdcNativeManifest) -> WebxdcNativeProfile? {
+    nonisolated static func resolve(_ manifest: WebxdcNativeManifest) -> WebxdcNativeType? {
         guard manifest.schema == WebxdcNativeManifest.supportedSchema else { return nil }
-        switch (manifest.profile, manifest.version) {
+        switch (manifest.type, manifest.version) {
         case ("ask", 1): return .askV1
         default: return nil
         }
     }
 }
 
-/// Evaluates whether a resolved `webxdc-native` profile may render natively in a given chat context.
+/// Evaluates whether a resolved `webxdc-native` type may render natively in a given chat context.
 enum WebxdcNativeTrust {
     struct Context: Sendable, Equatable {
         let isOutgoing: Bool
@@ -82,25 +82,25 @@ enum WebxdcNativeTrust {
         let isPeerBot: Bool
     }
 
-    nonisolated static func allows(_ profile: WebxdcNativeProfile, in context: Context) -> Bool {
-        switch profile.trustRule {
+    nonisolated static func allows(_ type: WebxdcNativeType, in context: Context) -> Bool {
+        switch type.trustRule {
         case .singleAuthorityBot:
             return !context.isOutgoing && context.isOneToOneChat && context.isPeerBot
         }
     }
 }
 
-/// Caches the parsed `native.json` profile per `(accountId, messageId)` so bubbles avoid re-reading `.xdc` zips.
+/// Caches the parsed `native.json` type per `(accountId, messageId)` so bubbles avoid re-reading `.xdc` zips.
 @MainActor @Observable final class WebxdcNativeStore {
     static let shared = WebxdcNativeStore()
 
     enum Resolution: Sendable, Equatable {
-        case supported(WebxdcNativeProfile)
+        case supported(WebxdcNativeType)
         case unsupported
     }
 
     private var resolutions: [WebxdcStore.Key: Resolution] = [:]
-    @ObservationIgnored private var inFlight: [WebxdcStore.Key: (id: UUID, task: Task<WebxdcNativeProfile?, Never>)] = [:]
+    @ObservationIgnored private var inFlight: [WebxdcStore.Key: (id: UUID, task: Task<WebxdcNativeType?, Never>)] = [:]
 
     private init() {}
 
@@ -108,9 +108,9 @@ enum WebxdcNativeTrust {
         resolutions[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
     }
 
-    func profile(accountId: Int, messageId: Int) -> WebxdcNativeProfile? {
-        if case .supported(let profile) = resolution(accountId: accountId, messageId: messageId) {
-            return profile
+    func nativeType(accountId: Int, messageId: Int) -> WebxdcNativeType? {
+        if case .supported(let type) = resolution(accountId: accountId, messageId: messageId) {
+            return type
         }
         return nil
     }
@@ -126,10 +126,10 @@ enum WebxdcNativeTrust {
     /// Reads `native.json` from the downloaded `.xdc` zip once and caches the result.
     /// If the file cannot be read yet, leaves no cached resolution so the next appearance retries.
     @discardableResult
-    func load(accountId: Int, messageId: Int, file: String?) async -> WebxdcNativeProfile? {
+    func load(accountId: Int, messageId: Int, file: String?) async -> WebxdcNativeType? {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         if let cached = resolutions[key] {
-            if case .supported(let profile) = cached { return profile }
+            if case .supported(let type) = cached { return type }
             return nil
         }
         if let existing = inFlight[key] {
@@ -137,16 +137,16 @@ enum WebxdcNativeTrust {
         }
         guard let file else { return nil }
         let token = UUID()
-        let task = Task<WebxdcNativeProfile?, Never> { [weak self] in
+        let task = Task<WebxdcNativeType?, Never> { [weak self] in
             defer {
                 if self?.inFlight[key]?.id == token { self?.inFlight[key] = nil }
             }
             do {
                 let manifest = try await WebxdcNativeManifest.read(fromFile: file)
                 guard let self, !Task.isCancelled else { return nil }
-                let profile = manifest.flatMap(WebxdcNativeProfile.resolve)
-                self.resolutions[key] = profile.map(Resolution.supported) ?? .unsupported
-                return profile
+                let resolved = manifest.flatMap(WebxdcNativeType.resolve)
+                self.resolutions[key] = resolved.map(Resolution.supported) ?? .unsupported
+                return resolved
             } catch {
                 // File may not be readable yet; leave uncached so the next appearance retries.
                 return nil

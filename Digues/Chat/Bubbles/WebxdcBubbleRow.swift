@@ -112,9 +112,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
 
     private var nativeAskState: AskReducedState? {
         guard !needsDownload, state != "InProgress",
-            let profile = WebxdcNativeStore.shared.profile(accountId: actions.accountId, messageId: message.id),
-            profile == .askV1,
-            WebxdcNativeTrust.allows(profile, in: nativeTrustContext),
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .askV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
             let reduced = AskStore.shared.state(accountId: actions.accountId, messageId: message.id),
             reduced.snapshot != nil
         else { return nil }
@@ -145,9 +145,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
         }
         .task(id: nativeCheckKey) {
             guard nativeCheckKey != nil else { return }
-            let profile = await WebxdcNativeStore.shared.load(
+            let nativeType = await WebxdcNativeStore.shared.load(
                 accountId: actions.accountId, messageId: message.id, file: message.file)
-            if profile == .askV1 {
+            if nativeType == .askV1 {
                 await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
