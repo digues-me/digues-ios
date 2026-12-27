@@ -94,7 +94,6 @@ The app is built around customization: themes, bubble corners, wallpapers, app i
 - Built-in photo editor before sending: crop, rotate, flip, adjustments and markup tools (pen, marker, neon, arrow, blur)
 - Photos, videos and file attachments with a zoomable media viewer and tap-edges-to-browse
 - Voice and video calls
-- Places and live location sharing on a map
 - Sticker packs and embedded Webxdc mini-apps (with minimize support)
 
 ### 🔑 Accounts and relays
