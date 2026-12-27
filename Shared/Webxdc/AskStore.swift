@@ -97,10 +97,45 @@ import Observation
             let snapshot = current.snapshot,
             snapshot.seq == expectedSeq,
             snapshot.state == .open,
-            current.pendingAction == nil,
-            let encoded = AskReducer.encodeAnswer(options: options, text: text, snapshot: snapshot)
+            current.pendingAction == nil
         else { return false }
 
+        guard let encoded = AskReducer.encodeAnswer(options: options, text: text, snapshot: snapshot) else {
+            errors[key] = String(localized: "Reply is too long to send")
+            return false
+        }
+
+        return await sendEncodedAction(encoded, key: key, current: current, snapshot: snapshot, client: client)
+    }
+
+    @discardableResult
+    func submitBatchAnswer(
+        accountId: Int, messageId: Int, expectedSeq: Int, answers: [AskBatchAnswer]
+    ) async -> Bool {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        guard let client,
+            let current = states[key],
+            let snapshot = current.snapshot,
+            snapshot.seq == expectedSeq,
+            snapshot.state == .open,
+            current.pendingAction == nil
+        else { return false }
+
+        guard let encoded = AskReducer.encodeBatchAnswer(answers: answers, snapshot: snapshot) else {
+            errors[key] = String(localized: "Reply is too long to send")
+            return false
+        }
+
+        return await sendEncodedAction(encoded, key: key, current: current, snapshot: snapshot, client: client)
+    }
+
+    private func sendEncodedAction(
+        _ encoded: (action: AskPendingAction, json: String),
+        key: WebxdcStore.Key,
+        current: AskReducedState,
+        snapshot: AskSnapshot,
+        client: any CoreClient
+    ) async -> Bool {
         errors[key] = nil
         let submitGen = (generations[key] ?? 0) + 1
         generations[key] = submitGen
@@ -108,10 +143,11 @@ import Observation
 
         do {
             _ = try await client.request(
-                "send_webxdc_status_update", [accountId, messageId, encoded.json, nil as String?], as: CoreNull.self)
+                "send_webxdc_status_update", [key.accountId, key.messageId, encoded.json, nil as String?],
+                as: CoreNull.self)
             drafts[key] = nil
             // Reconcile with core after sending in case a bot snapshot arrived concurrently.
-            Task { await load(accountId: accountId, messageId: messageId) }
+            Task { await load(accountId: key.accountId, messageId: key.messageId) }
             return true
         } catch {
             if generations[key] == submitGen, states[key]?.pendingAction == encoded.action,

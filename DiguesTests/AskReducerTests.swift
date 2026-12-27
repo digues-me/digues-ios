@@ -161,6 +161,50 @@ struct AskReducerTests {
         #expect(AskReducer.encodeAnswer(options: [], text: "Custom", snapshot: noFreeText) == nil)
     }
 
+    @Test func encodesBatchAnswerWithinUpdateByteLimitAndRejectsInvalidBatches() throws {
+        let questions = [
+            AskBatchQuestion(
+                id: "db", title: nil, prompt: "Database?", details: nil, selection: .single,
+                options: [
+                    AskOption(id: "pg", label: "PostgreSQL", description: nil, style: .primary),
+                    AskOption(id: "sqlite", label: "SQLite", description: nil, style: .default),
+                ], allowFreeText: false),
+            AskBatchQuestion(
+                id: "env", title: nil, prompt: "Environment?", details: nil, selection: .multiple,
+                options: [
+                    AskOption(id: "prod", label: "Production", description: nil, style: .default)
+                ], allowFreeText: true),
+        ]
+        let batch = AskSnapshot(
+            v: 1, seq: 1, state: .open, kind: .question, title: "Setup", questions: questions, answers: nil)
+
+        let encoded = try #require(
+            AskReducer.encodeBatchAnswer(
+                answers: [
+                    AskBatchAnswer(id: "db", options: ["pg"], text: nil),
+                    AskBatchAnswer(id: "env", options: [], text: "  Local dev  "),
+                ],
+                snapshot: batch))
+        #expect(encoded.json.utf8.count <= AskReducer.maxUpdateBytes)
+        #expect(encoded.json.contains("\"seq\":1"))
+        #expect(!encoded.json.contains("\"options\":[]"))
+
+        // Rejects incomplete batch (missing second question).
+        #expect(
+            AskReducer.encodeBatchAnswer(
+                answers: [AskBatchAnswer(id: "db", options: ["pg"], text: nil)],
+                snapshot: batch) == nil)
+
+        // Rejects batch text > 200 code points.
+        #expect(
+            AskReducer.encodeBatchAnswer(
+                answers: [
+                    AskBatchAnswer(id: "db", options: ["pg"], text: nil),
+                    AskBatchAnswer(id: "env", options: [], text: String(repeating: "a", count: 201)),
+                ],
+                snapshot: batch) == nil)
+    }
+
     // MARK: - Fixture Parsing Helpers
 
     struct ConformanceFixture: Sendable, CustomTestStringConvertible {
@@ -187,9 +231,21 @@ struct AskReducerTests {
                 pendingAction = .dismiss
             } else {
                 #expect(action == "answer")
-                let opts = pendingObj["options"]?.arrayValue?.compactMap(\.stringValue) ?? []
-                let text = pendingObj["text"]?.stringValue
-                pendingAction = .answer(options: opts, text: text)
+                if let rawAnswers = pendingObj["answers"]?.arrayValue {
+                    let seq = try #require(pendingObj["seq"]?.strictInt)
+                    let parsedAnswers: [AskBatchAnswer] = try rawAnswers.map { item in
+                        let obj = try #require(item.objectValue)
+                        let id = try #require(obj["id"]?.stringValue)
+                        let opts = obj["options"]?.arrayValue?.compactMap(\.stringValue) ?? []
+                        let text = obj["text"]?.stringValue
+                        return AskBatchAnswer(id: id, options: opts, text: text)
+                    }
+                    pendingAction = .batchAnswer(seq: seq, answers: parsedAnswers)
+                } else {
+                    let opts = pendingObj["options"]?.arrayValue?.compactMap(\.stringValue) ?? []
+                    let text = pendingObj["text"]?.stringValue
+                    pendingAction = .answer(options: opts, text: text)
+                }
             }
         } else {
             pendingAction = nil
@@ -605,6 +661,205 @@ struct AskReducerTests {
                       "options": [],
                       "text": "Fix it and add a regression test"
                     }
+                  }
+                }
+                """
+        ),
+        ConformanceFixture(
+            name: "question-batch-pending.json",
+            json: """
+                {
+                  "name": "batch question with pending atomic answers",
+                  "updates": [
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 1,
+                        "state": "open",
+                        "kind": "question",
+                        "title": "Project setup",
+                        "questions": [
+                          {
+                            "id": "db",
+                            "prompt": "Which database?",
+                            "options": [
+                              { "id": "pg", "label": "PostgreSQL", "style": "primary" },
+                              { "id": "sqlite", "label": "SQLite" }
+                            ]
+                          },
+                          {
+                            "id": "env",
+                            "prompt": "Target environments?",
+                            "selection": "multiple",
+                            "allowFreeText": true,
+                            "options": [
+                              { "id": "prod", "label": "Production" },
+                              { "id": "staging", "label": "Staging" }
+                            ]
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 1,
+                        "action": "answer",
+                        "answers": [
+                          { "id": "db", "options": ["pg"] },
+                          { "id": "env", "text": "Only local dev" }
+                        ]
+                      }
+                    }
+                  ],
+                  "expected": {
+                    "snapshot": {
+                      "v": 1,
+                      "seq": 1,
+                      "state": "open",
+                      "kind": "question",
+                      "title": "Project setup",
+                      "questions": [
+                        {
+                          "id": "db",
+                          "prompt": "Which database?",
+                          "selection": "single",
+                          "options": [
+                            { "id": "pg", "label": "PostgreSQL", "style": "primary" },
+                            { "id": "sqlite", "label": "SQLite", "style": "default" }
+                          ],
+                          "allowFreeText": false
+                        },
+                        {
+                          "id": "env",
+                          "prompt": "Target environments?",
+                          "selection": "multiple",
+                          "options": [
+                            { "id": "prod", "label": "Production", "style": "default" },
+                            { "id": "staging", "label": "Staging", "style": "default" }
+                          ],
+                          "allowFreeText": true
+                        }
+                      ]
+                    },
+                    "pendingAction": {
+                      "action": "answer",
+                      "seq": 1,
+                      "answers": [
+                        { "id": "db", "options": ["pg"] },
+                        { "id": "env", "options": [], "text": "Only local dev" }
+                      ]
+                    }
+                  }
+                }
+                """
+        ),
+        ConformanceFixture(
+            name: "question-batch-invalid-mixed-root.json",
+            json: """
+                {
+                  "name": "batch snapshot mixing root prompt/options or approval kind is dropped",
+                  "updates": [
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 1,
+                        "state": "open",
+                        "kind": "question",
+                        "prompt": "Root prompt not allowed",
+                        "options": [{ "id": "a", "label": "A" }],
+                        "questions": [
+                          { "id": "q1", "prompt": "Q1", "options": [{ "id": "a", "label": "A" }] },
+                          { "id": "q2", "prompt": "Q2", "options": [{ "id": "b", "label": "B" }] }
+                        ]
+                      }
+                    },
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 2,
+                        "state": "open",
+                        "kind": "approval",
+                        "questions": [
+                          { "id": "q1", "prompt": "Q1", "options": [{ "id": "a", "label": "A" }] },
+                          { "id": "q2", "prompt": "Q2", "options": [{ "id": "b", "label": "B" }] }
+                        ]
+                      }
+                    }
+                  ],
+                  "expected": {
+                    "snapshot": null,
+                    "pendingAction": null
+                  }
+                }
+                """
+        ),
+        ConformanceFixture(
+            name: "question-batch-stale-seq.json",
+            json: """
+                {
+                  "name": "newer open snapshot invalidates stale batch pending action",
+                  "updates": [
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 1,
+                        "state": "open",
+                        "kind": "question",
+                        "questions": [
+                          { "id": "q1", "prompt": "First?", "options": [{ "id": "a", "label": "A" }] },
+                          { "id": "q2", "prompt": "Second?", "options": [{ "id": "b", "label": "B" }] }
+                        ]
+                      }
+                    },
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 1,
+                        "action": "answer",
+                        "answers": [
+                          { "id": "q1", "options": ["a"] },
+                          { "id": "q2", "options": ["b"] }
+                        ]
+                      }
+                    },
+                    {
+                      "payload": {
+                        "v": 1,
+                        "seq": 2,
+                        "state": "open",
+                        "kind": "question",
+                        "questions": [
+                          { "id": "q1", "prompt": "Updated first?", "options": [{ "id": "a", "label": "A" }] },
+                          { "id": "q2", "prompt": "Second?", "options": [{ "id": "b", "label": "B" }] }
+                        ]
+                      }
+                    }
+                  ],
+                  "expected": {
+                    "snapshot": {
+                      "v": 1,
+                      "seq": 2,
+                      "state": "open",
+                      "kind": "question",
+                      "questions": [
+                        {
+                          "id": "q1",
+                          "prompt": "Updated first?",
+                          "selection": "single",
+                          "options": [{ "id": "a", "label": "A", "style": "default" }],
+                          "allowFreeText": false
+                        },
+                        {
+                          "id": "q2",
+                          "prompt": "Second?",
+                          "selection": "single",
+                          "options": [{ "id": "b", "label": "B", "style": "default" }],
+                          "allowFreeText": false
+                        }
+                      ]
+                    },
+                    "pendingAction": null
                   }
                 }
                 """

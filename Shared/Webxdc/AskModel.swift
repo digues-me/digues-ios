@@ -187,6 +187,22 @@ struct AskAnswer: Sendable, Equatable {
     let text: String?
 }
 
+struct AskBatchQuestion: Sendable, Equatable, Identifiable {
+    let id: String
+    let title: String?
+    let prompt: String
+    let details: String?
+    let selection: AskSelection
+    let options: [AskOption]
+    let allowFreeText: Bool
+}
+
+struct AskBatchAnswer: Sendable, Equatable, Identifiable {
+    let id: String
+    let options: [String]
+    let text: String?
+}
+
 struct AskSnapshot: Sendable, Equatable {
     let v: Int
     let seq: Int
@@ -199,10 +215,45 @@ struct AskSnapshot: Sendable, Equatable {
     let options: [AskOption]
     let allowFreeText: Bool
     let answer: AskAnswer?
+    let questions: [AskBatchQuestion]?
+    let answers: [AskBatchAnswer]?
+
+    nonisolated var isBatch: Bool { questions != nil }
+
+    nonisolated init(
+        v: Int,
+        seq: Int,
+        state: AskCardState,
+        kind: AskKind,
+        title: String?,
+        prompt: String = "",
+        details: String? = nil,
+        selection: AskSelection = .single,
+        options: [AskOption] = [],
+        allowFreeText: Bool = false,
+        answer: AskAnswer? = nil,
+        questions: [AskBatchQuestion]? = nil,
+        answers: [AskBatchAnswer]? = nil
+    ) {
+        self.v = v
+        self.seq = seq
+        self.state = state
+        self.kind = kind
+        self.title = title
+        self.prompt = prompt
+        self.details = details
+        self.selection = selection
+        self.options = options
+        self.allowFreeText = allowFreeText
+        self.answer = answer
+        self.questions = questions
+        self.answers = answers
+    }
 }
 
 enum AskPendingAction: Sendable, Equatable {
     case answer(options: [String], text: String?)
+    case batchAnswer(seq: Int, answers: [AskBatchAnswer])
     case dismiss
 }
 
@@ -218,6 +269,9 @@ struct AskDraft: Sendable, Equatable {
     var seq: Int
     var selectedOptions: Set<String> = []
     var freeText: String = ""
+    var currentPage: Int = 0
+    var batchOptions: [String: Set<String>] = [:]
+    var batchTexts: [String: String] = [:]
 }
 
 /// Pure reducer and wire encoder for `webxdc-native` profile `ask` v1.
@@ -225,12 +279,15 @@ enum AskReducer {
     nonisolated static let version = 1
     nonisolated static let maxUpdateBytes = 8_192
     nonisolated static let maxOptions = 8
+    nonisolated static let minBatchQuestions = 2
+    nonisolated static let maxBatchQuestions = 4
     nonisolated static let maxTitleCodePoints = 80
     nonisolated static let maxPromptCodePoints = 500
     nonisolated static let maxDetailsCodePoints = 500
     nonisolated static let maxOptionLabelCodePoints = 60
     nonisolated static let maxOptionDescriptionCodePoints = 120
     nonisolated static let maxAnswerTextCodePoints = 500
+    nonisolated static let maxBatchAnswerTextCodePoints = 200
 
     /// ASCII matching `^[A-Za-z0-9_-]{1,32}$`.
     nonisolated static func isValidId(_ value: String) -> Bool {
@@ -296,6 +353,52 @@ enum AskReducer {
             kind = .question
         }
 
+        guard let titleResult = parseOptionalText(payload["title"], maxCodePoints: maxTitleCodePoints, multiline: false)
+        else { return nil }
+
+        // Multi-question batch mode (2..4 questions, kind == .question only).
+        if let rawQuestions = payload["questions"], !rawQuestions.isNull {
+            guard kind == .question,
+                isAbsent(payload["prompt"]),
+                isAbsent(payload["details"]),
+                isAbsent(payload["selection"]),
+                isAbsent(payload["options"]),
+                isAbsent(payload["allowFreeText"]),
+                isAbsent(payload["answer"]),
+                let rawArray = rawQuestions.arrayValue,
+                (minBatchQuestions...maxBatchQuestions).contains(rawArray.count)
+            else { return nil }
+
+            var questions: [AskBatchQuestion] = []
+            questions.reserveCapacity(rawArray.count)
+            var seenQIds = Set<String>()
+            for rawQValue in rawArray {
+                guard let q = parseBatchQuestion(rawQValue, seenIds: &seenQIds) else { return nil }
+                questions.append(q)
+            }
+
+            var answers: [AskBatchAnswer]?
+            if state == .answered {
+                guard let parsedAnswers = parseBatchAnswers(payload["answers"], questions: questions) else { return nil }
+                answers = parsedAnswers
+            } else if !isAbsent(payload["answers"]) {
+                return nil
+            }
+
+            return AskSnapshot(
+                v: version,
+                seq: seq,
+                state: state,
+                kind: .question,
+                title: titleResult,
+                questions: questions,
+                answers: answers
+            )
+        }
+
+        // Single-question or approval mode.
+        guard isAbsent(payload["answers"]) else { return nil }
+
         let selection: AskSelection
         if let rawSelection = payload["selection"], !rawSelection.isNull {
             guard let s = rawSelection.stringValue, let parsed = AskSelection(rawValue: s) else { return nil }
@@ -304,9 +407,6 @@ enum AskReducer {
             selection = .single
         }
         if kind == .approval && selection == .multiple { return nil }
-
-        guard let titleResult = parseOptionalText(payload["title"], maxCodePoints: maxTitleCodePoints, multiline: false)
-        else { return nil }
 
         guard let promptRaw = payload["prompt"]?.stringValue,
             let prompt = AskTextSanitizer.sanitize(promptRaw, maxCodePoints: maxPromptCodePoints, multiline: true)
@@ -325,38 +425,12 @@ enum AskReducer {
             allowFreeText = false
         }
 
-        guard let rawOptions = payload["options"]?.arrayValue,
-            (1...maxOptions).contains(rawOptions.count)
-        else { return nil }
-
-        var options: [AskOption] = []
-        options.reserveCapacity(rawOptions.count)
-        var validIds = Set<String>()
-        for rawOptValue in rawOptions {
-            guard let rawOpt = rawOptValue.objectValue,
-                let id = rawOpt["id"]?.stringValue, isValidId(id), validIds.insert(id).inserted,
-                let labelRaw = rawOpt["label"]?.stringValue,
-                let label = AskTextSanitizer.sanitize(
-                    labelRaw, maxCodePoints: maxOptionLabelCodePoints, multiline: false),
-                let descResult = parseOptionalText(
-                    rawOpt["description"], maxCodePoints: maxOptionDescriptionCodePoints, multiline: false)
-            else { return nil }
-
-            let style: AskOptionStyle
-            if let rawStyle = rawOpt["style"], !rawStyle.isNull {
-                guard let s = rawStyle.stringValue, let parsed = AskOptionStyle(rawValue: s) else { return nil }
-                style = parsed
-            } else {
-                style = .default
-            }
-
-            options.append(AskOption(id: id, label: label, description: descResult, style: style))
-        }
+        guard let parsedOpts = parseOptions(payload["options"]) else { return nil }
 
         var answer: AskAnswer?
         if state == .answered {
             guard let rawAnswer = payload["answer"]?.objectValue,
-                let optionIds = parseOptionIds(rawAnswer["options"], validIds: validIds, selection: selection),
+                let optionIds = parseOptionIds(rawAnswer["options"], validIds: parsedOpts.validIds, selection: selection),
                 let text = parseOptionalText(
                     rawAnswer["text"], maxCodePoints: maxAnswerTextCodePoints, multiline: true),
                 !optionIds.isEmpty || text != nil
@@ -375,7 +449,7 @@ enum AskReducer {
             prompt: prompt,
             details: detailsResult,
             selection: selection,
-            options: options,
+            options: parsedOpts.options,
             allowFreeText: allowFreeText,
             answer: answer
         )
@@ -393,6 +467,22 @@ enum AskReducer {
             return .dismiss
         }
         guard action == "answer" else { return nil }
+
+        // Batch action requires matching seq and exact set of question answers.
+        if let questions = snapshot.questions {
+            guard payload["seq"]?.strictInt == snapshot.seq,
+                isAbsent(payload["options"]),
+                isAbsent(payload["text"]),
+                let answers = parseBatchAnswers(payload["answers"], questions: questions)
+            else { return nil }
+            return .batchAnswer(seq: snapshot.seq, answers: answers)
+        }
+
+        // Single action.
+        guard isAbsent(payload["answers"]) else { return nil }
+        if let rawSeq = payload["seq"], !rawSeq.isNull {
+            guard rawSeq.strictInt == snapshot.seq else { return nil }
+        }
 
         let validIds = Set(snapshot.options.map(\.id))
         guard let optionIds = parseOptionIds(payload["options"], validIds: validIds, selection: snapshot.selection),
@@ -412,6 +502,9 @@ enum AskReducer {
         switch pending {
         case .dismiss:
             return .dismiss
+        case .batchAnswer(let seq, _):
+            // Any newer open snapshot has seq > pending.seq and invalidates batch pending answers.
+            return seq == snapshot.seq ? pending : nil
         case .answer(let options, let text):
             var payload: [String: AskJSONValue] = [
                 "v": .integer(version),
@@ -463,9 +556,67 @@ enum AskReducer {
         let wire = ActionEnvelope(
             payload: ActionPayload(
                 v: version,
+                seq: nil,
                 action: "answer",
                 options: validOptions.isEmpty ? nil : validOptions,
-                text: validText
+                text: validText,
+                answers: nil
+            ),
+            summary: "Answered"
+        )
+        guard let json = encodeWire(wire) else { return nil }
+        return (validated, json)
+    }
+
+    /// Encodes a client-to-bot batch `"answer"` status update envelope, enforcing the 8,192 UTF-8 byte cap.
+    nonisolated static func encodeBatchAnswer(
+        answers: [AskBatchAnswer], snapshot: AskSnapshot
+    ) -> (action: AskPendingAction, json: String)? {
+        guard snapshot.isBatch else { return nil }
+
+        var rawItems: [AskJSONValue] = []
+        rawItems.reserveCapacity(answers.count)
+        for item in answers {
+            var dict: [String: AskJSONValue] = ["id": .string(item.id)]
+            if !item.options.isEmpty {
+                dict["options"] = .array(item.options.map(AskJSONValue.string))
+            }
+            if let text = item.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                guard
+                    let sanitized = AskTextSanitizer.sanitize(
+                        text, maxCodePoints: maxBatchAnswerTextCodePoints, multiline: true)
+                else { return nil }
+                dict["text"] = .string(sanitized)
+            }
+            rawItems.append(.object(dict))
+        }
+
+        let payloadDict: [String: AskJSONValue] = [
+            "v": .integer(version),
+            "seq": .integer(snapshot.seq),
+            "action": .string("answer"),
+            "answers": .array(rawItems),
+        ]
+
+        guard let validated = validateAction(payloadDict, snapshot: snapshot),
+            case .batchAnswer(let validSeq, let validAnswers) = validated
+        else { return nil }
+
+        let wireAnswers = validAnswers.map { item in
+            BatchAnswerWire(
+                id: item.id,
+                options: item.options.isEmpty ? nil : item.options,
+                text: item.text
+            )
+        }
+        let wire = ActionEnvelope(
+            payload: ActionPayload(
+                v: version,
+                seq: validSeq,
+                action: "answer",
+                options: nil,
+                text: nil,
+                answers: wireAnswers
             ),
             summary: "Answered"
         )
@@ -477,7 +628,7 @@ enum AskReducer {
     nonisolated static func encodeDismiss(snapshot: AskSnapshot) -> (action: AskPendingAction, json: String)? {
         guard snapshot.state == .open else { return nil }
         let wire = ActionEnvelope(
-            payload: ActionPayload(v: version, action: "dismiss", options: nil, text: nil),
+            payload: ActionPayload(v: version, seq: nil, action: "dismiss", options: nil, text: nil, answers: nil),
             summary: "Dismissed"
         )
         guard let json = encodeWire(wire) else { return nil }
@@ -486,16 +637,130 @@ enum AskReducer {
 
     // MARK: - Private helpers
 
+    private struct BatchAnswerWire: Encodable {
+        let id: String
+        let options: [String]?
+        let text: String?
+    }
+
     private struct ActionPayload: Encodable {
         let v: Int
+        let seq: Int?
         let action: String
         let options: [String]?
         let text: String?
+        let answers: [BatchAnswerWire]?
     }
 
     private struct ActionEnvelope: Encodable {
         let payload: ActionPayload
         let summary: String
+    }
+
+    private nonisolated static func isAbsent(_ value: AskJSONValue?) -> Bool {
+        guard let value else { return true }
+        return value.isNull
+    }
+
+    private nonisolated static func parseOptions(_ value: AskJSONValue?) -> (options: [AskOption], validIds: Set<String>)? {
+        guard let rawOptions = value?.arrayValue,
+            (1...maxOptions).contains(rawOptions.count)
+        else { return nil }
+
+        var options: [AskOption] = []
+        options.reserveCapacity(rawOptions.count)
+        var validIds = Set<String>()
+        for rawOptValue in rawOptions {
+            guard let rawOpt = rawOptValue.objectValue,
+                let id = rawOpt["id"]?.stringValue, isValidId(id), validIds.insert(id).inserted,
+                let labelRaw = rawOpt["label"]?.stringValue,
+                let label = AskTextSanitizer.sanitize(
+                    labelRaw, maxCodePoints: maxOptionLabelCodePoints, multiline: false),
+                let descResult = parseOptionalText(
+                    rawOpt["description"], maxCodePoints: maxOptionDescriptionCodePoints, multiline: false)
+            else { return nil }
+
+            let style: AskOptionStyle
+            if let rawStyle = rawOpt["style"], !rawStyle.isNull {
+                guard let s = rawStyle.stringValue, let parsed = AskOptionStyle(rawValue: s) else { return nil }
+                style = parsed
+            } else {
+                style = .default
+            }
+
+            options.append(AskOption(id: id, label: label, description: descResult, style: style))
+        }
+        return (options, validIds)
+    }
+
+    private nonisolated static func parseBatchQuestion(
+        _ value: AskJSONValue, seenIds: inout Set<String>
+    ) -> AskBatchQuestion? {
+        guard let rawQ = value.objectValue,
+            let id = rawQ["id"]?.stringValue, isValidId(id), seenIds.insert(id).inserted,
+            let titleResult = parseOptionalText(rawQ["title"], maxCodePoints: maxTitleCodePoints, multiline: false),
+            let promptRaw = rawQ["prompt"]?.stringValue,
+            let prompt = AskTextSanitizer.sanitize(promptRaw, maxCodePoints: maxPromptCodePoints, multiline: true),
+            let detailsResult = parseOptionalText(rawQ["details"], maxCodePoints: maxDetailsCodePoints, multiline: true),
+            let parsedOpts = parseOptions(rawQ["options"])
+        else { return nil }
+
+        let selection: AskSelection
+        if let rawSel = rawQ["selection"], !rawSel.isNull {
+            guard let s = rawSel.stringValue, let parsed = AskSelection(rawValue: s) else { return nil }
+            selection = parsed
+        } else {
+            selection = .single
+        }
+
+        let allowFreeText: Bool
+        if let rawAllow = rawQ["allowFreeText"], !rawAllow.isNull {
+            guard let parsed = rawAllow.boolValue else { return nil }
+            allowFreeText = parsed
+        } else {
+            allowFreeText = false
+        }
+
+        return AskBatchQuestion(
+            id: id,
+            title: titleResult,
+            prompt: prompt,
+            details: detailsResult,
+            selection: selection,
+            options: parsedOpts.options,
+            allowFreeText: allowFreeText
+        )
+    }
+
+    private nonisolated static func parseBatchAnswers(
+        _ value: AskJSONValue?, questions: [AskBatchQuestion]
+    ) -> [AskBatchAnswer]? {
+        guard let rawAnswers = value?.arrayValue, rawAnswers.count == questions.count else { return nil }
+        let byId = Dictionary(uniqueKeysWithValues: questions.map { ($0.id, $0) })
+        var seen = Set<String>()
+        var out: [AskBatchAnswer] = []
+        out.reserveCapacity(rawAnswers.count)
+
+        for rawItemValue in rawAnswers {
+            guard let rawItem = rawItemValue.objectValue,
+                let id = rawItem["id"]?.stringValue,
+                let question = byId[id],
+                seen.insert(id).inserted
+            else { return nil }
+
+            let validIds = Set(question.options.map(\.id))
+            guard
+                let optionIds = parseOptionIds(rawItem["options"], validIds: validIds, selection: question.selection),
+                let text = parseOptionalText(
+                    rawItem["text"], maxCodePoints: maxBatchAnswerTextCodePoints, multiline: true)
+            else { return nil }
+
+            if text != nil && !question.allowFreeText { return nil }
+            guard !optionIds.isEmpty || text != nil else { return nil }
+            out.append(AskBatchAnswer(id: id, options: optionIds, text: text))
+        }
+
+        return seen.count == questions.count ? out : nil
     }
 
     private nonisolated static func encodeWire(_ envelope: ActionEnvelope) -> String? {
