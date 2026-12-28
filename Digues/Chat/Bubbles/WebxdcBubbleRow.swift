@@ -21,6 +21,10 @@ struct WebxdcBubbleRow<Meta: View>: View {
         if isStickerPack { return info?.title ?? String((message.fileName ?? "").dropLast(".stickers.xdc".count)) }
         return info?.title ?? ((message.fileName ?? "") as NSString).deletingPathExtension
     }
+    private var nativeType: WebxdcNativeType? {
+        WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id)
+    }
+
     private var subtitle: String {
         if isStickerPack {
             return stickerPack?.pack.map { String(localized: "\($0.stickers.count) Stickers") }
@@ -28,6 +32,12 @@ struct WebxdcBubbleRow<Meta: View>: View {
         }
         if let catalog = stickerCatalog?.catalog {
             return String(localized: "\(catalog.entries.count) Packs")
+        }
+        if nativeType == .presenceV1 {
+            return String(localized: "Live status channel")
+        }
+        if nativeType == .botAvatarV1 {
+            return String(localized: "Animated avatar pack")
         }
         return info?.summary ?? String(localized: "App")
     }
@@ -107,6 +117,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
         }
         .task(id: message.id) {
             await WebxdcStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            _ = await WebxdcNativeStore.shared.load(
+                accountId: actions.accountId, messageId: message.id, file: message.file)
             if PollSchema.isDiguesPoll(WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)) {
                 await PollStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }

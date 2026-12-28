@@ -126,8 +126,10 @@ final class ChatHeaderSettings {
     }
 
     /// Filters enabled actions by what the current chat supports and caps to the style's slot limit.
-    func resolvedActions(canCall: Bool, canSearch: Bool, canMute: Bool) -> [ChatHeaderAction] {
-        let limit = Self.maxActions(for: style)
+    func resolvedActions(
+        for overrideStyle: ChatHeaderStyle? = nil, canCall: Bool, canSearch: Bool, canMute: Bool
+    ) -> [ChatHeaderAction] {
+        let limit = Self.maxActions(for: overrideStyle ?? style)
         guard limit > 0 else { return [] }
         let eligible = actions.filter { action in
             switch action {

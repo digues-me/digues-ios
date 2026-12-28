@@ -38,7 +38,10 @@ final class ProfileScreens {
         LocationSharing.shared.forget(accountId: accountId)
         if webxdcDock.minimized.contains(where: { $0.accountId == accountId }) { webxdcDock.reset() }
         WebxdcStore.shared.forget(accountId: accountId)
+        WebxdcNativeStore.shared.forget(accountId: accountId)
         PollStore.shared.forget(accountId: accountId)
+        PresenceStore.shared.forget(accountId: accountId)
+        BotAvatarStore.shared.forget(accountId: accountId)
     }
 }
 

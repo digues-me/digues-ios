@@ -198,19 +198,48 @@ final class ChatStore {
         return items
     }
 
+    private static func isSilentNativeWebxdc(
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    ) -> Bool {
+        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc" else { return false }
+        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
+            if case .supported(let type) = resolution {
+                return type == .presenceV1 || type == .botAvatarV1
+            }
+            return false
+        }
+        guard message.downloadState == "Done", let lower = message.fileName?.lowercased() else { return false }
+        return lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".avatar.xdc")
+    }
+
     private func buildHistoryItems() -> [HistoryItem] {
         let group = chat?.chatType == "Group"
-        guard !fallbackRows.isEmpty else {
-            return HistoryItem.build(messages, isGroup: group, rowKeys: rowKeys, unreadBoundary: unreadBoundaryId)
+        let isSingle = chat?.chatType == "Single"
+        let isPeerBot = peer?.isBot == true
+        var effectiveUnreadBoundary = unreadBoundaryId
+        var seenUnreadBoundary = false
+        let visibleMessages = messages.filter { message in
+            if message.id == unreadBoundaryId { seenUnreadBoundary = true }
+            let hidden = Self.isSilentNativeWebxdc(message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
+            if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
+                effectiveUnreadBoundary = nil
+            } else if !hidden, seenUnreadBoundary, effectiveUnreadBoundary == nil {
+                effectiveUnreadBoundary = message.id
+            }
+            return !hidden
         }
-        let byId = Dictionary(messages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard !fallbackRows.isEmpty else {
+            return HistoryItem.build(
+                visibleMessages, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary)
+        }
+        let byId = Dictionary(visibleMessages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [HistoryItem] = []
         var run: [ChatMessage] = []
         var lastDay: Date?
         func appendRun() {
             // build never opens a run with the separator; here a recovered row is already above it.
-            if !items.isEmpty, let boundary = unreadBoundaryId, run.first?.id == boundary { items.append(.unread) }
-            for item in HistoryItem.build(run, isGroup: group, rowKeys: rowKeys, unreadBoundary: unreadBoundaryId) {
+            if !items.isEmpty, let boundary = effectiveUnreadBoundary, run.first?.id == boundary { items.append(.unread) }
+            for item in HistoryItem.build(run, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary) {
                 if case .day(let day, _) = item {
                     if day == lastDay { continue }
                     lastDay = day
@@ -229,7 +258,7 @@ final class ChatStore {
                 items.append(.recovered(recovered))
             }
         }
-        run.append(contentsOf: messages.filter { !page.contains($0.id) })
+        run.append(contentsOf: visibleMessages.filter { !page.contains($0.id) })
         appendRun()
         return items
     }

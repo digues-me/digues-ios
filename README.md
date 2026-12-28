@@ -94,7 +94,7 @@ The app is built around customization: themes, bubble corners, wallpapers, app i
 - Built-in photo editor before sending: crop, rotate, flip, adjustments and markup tools (pen, marker, neon, arrow, blur)
 - Photos, videos and file attachments with a zoomable media viewer and tap-edges-to-browse
 - Voice and video calls
-- Sticker packs and embedded Webxdc mini-apps (with minimize support)
+- Sticker packs, embedded Webxdc mini-apps (with minimize support), and `webxdc-native` bot support (`presence` v1 over `webxdc_realtime` and animated `bot-avatar` v1 packs with centered bot header)
 
 ### 🔑 Accounts and relays
 
