@@ -8,13 +8,28 @@ struct BotConfigDocument: Sendable, Equatable, Identifiable {
     let content: String
 }
 
+enum BotConfigRoutineScheduleSpec: Sendable, Equatable {
+    case every(minutes: Int)
+    case daily(days: String, hour: Int, minute: Int, tz: String)
+}
+
 struct BotConfigRoutine: Sendable, Equatable, Identifiable {
     let id: String
     let label: String
     let schedule: String?
     let enabled: Bool
     let canRunNow: Bool
+    let canEdit: Bool
     let canDelete: Bool
+    let summary: String?
+    let rev: String?
+    let spec: BotConfigRoutineScheduleSpec?
+    let nextRunAt: String?
+    let lastRunAt: String?
+    let lastStatus: String?
+    let lastError: String?
+    let failStreak: Int?
+    let runs: Int?
 
     init(
         id: String,
@@ -22,15 +37,48 @@ struct BotConfigRoutine: Sendable, Equatable, Identifiable {
         schedule: String?,
         enabled: Bool,
         canRunNow: Bool,
-        canDelete: Bool = false
+        canEdit: Bool = false,
+        canDelete: Bool = false,
+        summary: String? = nil,
+        rev: String? = nil,
+        spec: BotConfigRoutineScheduleSpec? = nil,
+        nextRunAt: String? = nil,
+        lastRunAt: String? = nil,
+        lastStatus: String? = nil,
+        lastError: String? = nil,
+        failStreak: Int? = nil,
+        runs: Int? = nil
     ) {
         self.id = id
         self.label = label
         self.schedule = schedule
         self.enabled = enabled
         self.canRunNow = canRunNow
+        self.canEdit = canEdit
         self.canDelete = canDelete
+        self.summary = summary
+        self.rev = rev
+        self.spec = spec
+        self.nextRunAt = nextRunAt
+        self.lastRunAt = lastRunAt
+        self.lastStatus = lastStatus
+        self.lastError = lastError
+        self.failStreak = failStreak
+        self.runs = runs
     }
+}
+
+struct BotConfigRoutineDetail: Sendable, Equatable {
+    let id: String
+    let rev: String
+    let prompt: String
+    let editable: Bool
+}
+
+struct BotConfigPermission: Sendable, Equatable, Identifiable {
+    let id: String
+    let label: String
+    let grantedAt: String?
 }
 
 enum BotConfigSettingValue: Sendable, Equatable {
@@ -65,6 +113,8 @@ struct BotConfigSnapshot: Sendable, Equatable {
     let notice: String?
     let documents: [BotConfigDocument]
     let routines: [BotConfigRoutine]
+    let routineDetail: BotConfigRoutineDetail?
+    let permissions: [BotConfigPermission]
     let settings: [BotConfigSetting]
     let commands: [BotConfigCommand]
 
@@ -75,6 +125,8 @@ struct BotConfigSnapshot: Sendable, Equatable {
         notice: String?,
         documents: [BotConfigDocument],
         routines: [BotConfigRoutine],
+        routineDetail: BotConfigRoutineDetail? = nil,
+        permissions: [BotConfigPermission] = [],
         settings: [BotConfigSetting],
         commands: [BotConfigCommand] = []
     ) {
@@ -84,6 +136,8 @@ struct BotConfigSnapshot: Sendable, Equatable {
         self.notice = notice
         self.documents = documents
         self.routines = routines
+        self.routineDetail = routineDetail
+        self.permissions = permissions
         self.settings = settings
         self.commands = commands
     }
@@ -93,7 +147,11 @@ enum BotConfigPendingAction: Sendable, Equatable {
     case updateDocument(seq: Int, id: String, baseRev: String, content: String)
     case toggleRoutine(seq: Int, id: String, enabled: Bool)
     case runRoutine(seq: Int, id: String)
+    case openRoutine(seq: Int, id: String)
+    case updateRoutine(
+        seq: Int, id: String, baseRev: String, prompt: String?, spec: BotConfigRoutineScheduleSpec?)
     case deleteRoutine(seq: Int, id: String)
+    case revokePermission(seq: Int, id: String)
     case setSettingBool(seq: Int, id: String, value: Bool)
     case setSettingString(seq: Int, id: String, value: String)
     case close(seq: Int)
@@ -114,7 +172,9 @@ enum BotConfigReducer {
     nonisolated static let maxSettings = 12
     nonisolated static let maxCommands = 20
     nonisolated static let maxCommandOptions = 16
+    nonisolated static let maxPermissions = 20
     nonisolated static let maxDocContentCodePoints = 4_000
+    nonisolated static let maxRoutinePromptCodePoints = 2_000
 
     nonisolated static func decodeAndReduce(json: String) -> BotConfigReducedState {
         guard let data = json.data(using: .utf8),
@@ -214,6 +274,14 @@ enum BotConfigReducer {
                 } else {
                     return nil
                 }
+                let canEdit: Bool
+                if isAbsent(r["canEdit"]) {
+                    canEdit = false
+                } else if let b = strictBool(r["canEdit"]) {
+                    canEdit = b
+                } else {
+                    return nil
+                }
                 let canDelete: Bool
                 if isAbsent(r["canDelete"]) {
                     canDelete = false
@@ -222,10 +290,54 @@ enum BotConfigReducer {
                 } else {
                     return nil
                 }
+                let summary = isAbsent(r["summary"]) ? nil : sanitize(r["summary"], min: 1, max: 120, multiline: false)
+                let rev = isAbsent(r["rev"]) ? nil : sanitize(r["rev"], min: 1, max: 32, multiline: false)
+                let spec = isAbsent(r["spec"]) ? nil : parseScheduleSpec(r["spec"])
+                let nextRunAt = isAbsent(r["nextRunAt"]) ? nil : sanitize(r["nextRunAt"], min: 1, max: 40, multiline: false)
+                let lastRunAt = isAbsent(r["lastRunAt"]) ? nil : sanitize(r["lastRunAt"], min: 1, max: 40, multiline: false)
+                let lastStatus: String?
+                if isAbsent(r["lastStatus"]) {
+                    lastStatus = nil
+                } else if let st = r["lastStatus"] as? String,
+                    ["ok", "no_reply", "error", "skipped_budget"].contains(st)
+                {
+                    lastStatus = st
+                } else {
+                    lastStatus = nil
+                }
+                let lastError = isAbsent(r["lastError"]) ? nil : sanitize(r["lastError"], min: 1, max: 160, multiline: false)
+                let failStreak: Int? = isAbsent(r["failStreak"]) ? nil : strictInt(r["failStreak"]).flatMap { $0 >= 0 ? $0 : nil }
+                let runs: Int? = isAbsent(r["runs"]) ? nil : strictInt(r["runs"]).flatMap { $0 >= 0 ? $0 : nil }
                 routines.append(
                     BotConfigRoutine(
                         id: id, label: label, schedule: schedule, enabled: enabled, canRunNow: canRunNow,
-                        canDelete: canDelete))
+                        canEdit: canEdit, canDelete: canDelete, summary: summary, rev: rev, spec: spec,
+                        nextRunAt: nextRunAt, lastRunAt: lastRunAt, lastStatus: lastStatus,
+                        lastError: lastError, failStreak: failStreak, runs: runs))
+            }
+        }
+
+        var routineDetail: BotConfigRoutineDetail?
+        if !isAbsent(raw["routineDetail"]), let d = raw["routineDetail"] as? [String: Any],
+            let id = d["id"] as? String, AskReducer.isValidId(id),
+            let rev = sanitize(d["rev"], min: 1, max: 32, multiline: false),
+            let prompt = sanitize(d["prompt"], min: 0, max: maxRoutinePromptCodePoints, multiline: true),
+            let editable = strictBool(d["editable"])
+        {
+            routineDetail = BotConfigRoutineDetail(id: id, rev: rev, prompt: prompt, editable: editable)
+        }
+
+        var permissions: [BotConfigPermission] = []
+        if !isAbsent(raw["permissions"]) {
+            guard let arr = raw["permissions"] as? [Any], arr.count <= maxPermissions else { return nil }
+            var seen: Set<String> = []
+            for entry in arr {
+                guard let p = entry as? [String: Any],
+                    let id = p["id"] as? String, AskReducer.isValidId(id), seen.insert(id).inserted,
+                    let label = sanitize(p["label"], min: 1, max: 60, multiline: false)
+                else { return nil }
+                let grantedAt = isAbsent(p["grantedAt"]) ? nil : sanitize(p["grantedAt"], min: 1, max: 40, multiline: false)
+                permissions.append(BotConfigPermission(id: id, label: label, grantedAt: grantedAt))
             }
         }
 
@@ -312,6 +424,8 @@ enum BotConfigReducer {
             notice: notice,
             documents: documents,
             routines: routines,
+            routineDetail: routineDetail,
+            permissions: permissions,
             settings: settings,
             commands: commands
         )
@@ -344,9 +458,36 @@ enum BotConfigReducer {
         case "run_routine":
             guard let routine = snapshot.routines.first(where: { $0.id == id }), routine.canRunNow else { return nil }
             return .runRoutine(seq: snapshot.seq, id: id)
+        case "open_routine":
+            guard snapshot.routines.contains(where: { $0.id == id }) else { return nil }
+            return .openRoutine(seq: snapshot.seq, id: id)
+        case "update_routine":
+            guard let routine = snapshot.routines.first(where: { $0.id == id }), routine.canEdit,
+                let baseRev = sanitize(raw["baseRev"], min: 1, max: 32, multiline: false)
+            else { return nil }
+            let prompt: String?
+            if isAbsent(raw["prompt"]) {
+                prompt = nil
+            } else {
+                guard let clean = sanitize(raw["prompt"], min: 1, max: maxRoutinePromptCodePoints, multiline: true)
+                else { return nil }
+                prompt = clean
+            }
+            let spec: BotConfigRoutineScheduleSpec?
+            if isAbsent(raw["spec"]) {
+                spec = nil
+            } else {
+                guard let parsed = parseScheduleSpec(raw["spec"]) else { return nil }
+                spec = parsed
+            }
+            guard prompt != nil || spec != nil else { return nil }
+            return .updateRoutine(seq: snapshot.seq, id: id, baseRev: baseRev, prompt: prompt, spec: spec)
         case "delete_routine":
             guard let routine = snapshot.routines.first(where: { $0.id == id }), routine.canDelete else { return nil }
             return .deleteRoutine(seq: snapshot.seq, id: id)
+        case "revoke_permission":
+            guard snapshot.permissions.contains(where: { $0.id == id }) else { return nil }
+            return .revokePermission(seq: snapshot.seq, id: id)
         case "set_setting":
             guard let setting = snapshot.settings.first(where: { $0.id == id }) else { return nil }
             switch setting.value {
@@ -383,9 +524,24 @@ enum BotConfigReducer {
             actionSeq = seq
             payload["action"] = "run_routine"
             payload["id"] = id
+        case .openRoutine(let seq, let id):
+            actionSeq = seq
+            payload["action"] = "open_routine"
+            payload["id"] = id
+        case .updateRoutine(let seq, let id, let baseRev, let prompt, let spec):
+            actionSeq = seq
+            payload["action"] = "update_routine"
+            payload["id"] = id
+            payload["baseRev"] = baseRev
+            if let prompt { payload["prompt"] = prompt }
+            if let spec { payload["spec"] = encodeScheduleSpec(spec) }
         case .deleteRoutine(let seq, let id):
             actionSeq = seq
             payload["action"] = "delete_routine"
+            payload["id"] = id
+        case .revokePermission(let seq, let id):
+            actionSeq = seq
+            payload["action"] = "revoke_permission"
             payload["id"] = id
         case .setSettingBool(let seq, let id, let value):
             actionSeq = seq
@@ -414,6 +570,33 @@ enum BotConfigReducer {
             let json = String(data: data, encoding: .utf8)
         else { return nil }
         return json
+    }
+
+    private nonisolated static func parseScheduleSpec(_ value: Any?) -> BotConfigRoutineScheduleSpec? {
+        guard let obj = value as? [String: Any], let kind = obj["kind"] as? String else { return nil }
+        if kind == "every" {
+            guard let minutes = strictInt(obj["minutes"]), (15...43_200).contains(minutes) else { return nil }
+            return .every(minutes: minutes)
+        }
+        if kind == "daily" {
+            guard let days = obj["days"] as? String, days == "all" || days == "weekdays",
+                let hour = strictInt(obj["hour"]), (0...23).contains(hour),
+                let minute = strictInt(obj["minute"]), (0...59).contains(minute),
+                let tz = sanitize(obj["tz"], min: 1, max: 64, multiline: false),
+                TimeZone(identifier: tz) != nil
+            else { return nil }
+            return .daily(days: days, hour: hour, minute: minute, tz: tz)
+        }
+        return nil
+    }
+
+    private nonisolated static func encodeScheduleSpec(_ spec: BotConfigRoutineScheduleSpec) -> [String: Any] {
+        switch spec {
+        case .every(let minutes):
+            return ["kind": "every", "minutes": minutes]
+        case .daily(let days, let hour, let minute, let tz):
+            return ["kind": "daily", "days": days, "hour": hour, "minute": minute, "tz": tz]
+        }
     }
 
     private nonisolated static func isAbsent(_ value: Any?) -> Bool {

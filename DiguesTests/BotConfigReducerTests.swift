@@ -230,4 +230,73 @@ struct BotConfigReducerTests {
             .deleteRoutine(seq: 1, id: "removable"), summary: "Deleted Removable", snapshot: snapshot)
         #expect(encoded != nil)
     }
+
+    @Test func routineDetailUpdateAndRevokePermissionRoundTrip() {
+        let json = """
+            [
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 1,
+                  "state": "open",
+                  "title": "El Llop settings",
+                  "routines": [
+                    {
+                      "id": "morning",
+                      "label": "Morning",
+                      "schedule": "Daily 08:00 (Europe/Madrid)",
+                      "enabled": true,
+                      "canRunNow": true,
+                      "canEdit": true,
+                      "canDelete": true,
+                      "summary": "Check inbox",
+                      "rev": "r-1234abcd",
+                      "spec": { "kind": "daily", "days": "all", "hour": 8, "minute": 0, "tz": "Europe/Madrid" },
+                      "runs": 5,
+                      "lastStatus": "ok"
+                    }
+                  ],
+                  "routineDetail": {
+                    "id": "morning",
+                    "rev": "r-1234abcd",
+                    "prompt": "Check inbox and summarize top 3 items.",
+                    "editable": true
+                  },
+                  "permissions": [
+                    { "id": "allow_abc123", "label": "Read T3 threads", "grantedAt": "2026-12-28T10:00:00.000Z" }
+                  ]
+                }
+              }
+            ]
+            """
+
+        let reduced = BotConfigReducer.decodeAndReduce(json: json)
+        let snap = reduced.snapshot!
+        #expect(snap.routines.first?.canEdit == true)
+        #expect(snap.routines.first?.summary == "Check inbox")
+        #expect(snap.routines.first?.runs == 5)
+        #expect(snap.routineDetail?.prompt == "Check inbox and summarize top 3 items.")
+        #expect(snap.permissions.count == 1)
+
+        let openEncoded = BotConfigReducer.encodeAction(
+            .openRoutine(seq: 1, id: "morning"), summary: "Opened Morning", snapshot: snap)
+        #expect(openEncoded != nil)
+
+        let invalidUpdate = BotConfigReducer.encodeAction(
+            .updateRoutine(seq: 1, id: "morning", baseRev: "r-1234abcd", prompt: nil, spec: .every(minutes: 5)),
+            summary: "Updated Morning", snapshot: snap)
+        #expect(invalidUpdate == nil)
+
+        let validUpdate = BotConfigReducer.encodeAction(
+            .updateRoutine(
+                seq: 1, id: "morning", baseRev: "r-1234abcd",
+                prompt: "New prompt",
+                spec: .daily(days: "weekdays", hour: 9, minute: 15, tz: "Europe/Madrid")),
+            summary: "Updated Morning", snapshot: snap)
+        #expect(validUpdate != nil)
+
+        let revokeEncoded = BotConfigReducer.encodeAction(
+            .revokePermission(seq: 1, id: "allow_abc123"), summary: "Revoked Read T3 threads", snapshot: snap)
+        #expect(revokeEncoded != nil)
+    }
 }
