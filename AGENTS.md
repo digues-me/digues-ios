@@ -368,3 +368,10 @@ genuinely native:
 - No fixed sleeps or polling: signal with `AsyncStream`/continuations from the fake core (`FakeChatCore` in
   `DiguesTests/FakeChatCore.swift`) and `#require` prerequisites.
 - New non-trivial logic gets one focused test; bug fixes get the regression test that would have caught them.
+
+## `webxdc-native` ecosystem parity
+
+- Whenever you change native `webxdc-native` support (`ask`, `presence`, `bot-avatar`, `bot-config`, silent packs, or
+  status-update reducers), check parity across all three sibling repos: `/Volumes/development/projects/webxdc-native`,
+  `/Volumes/development/projects/minai`, and `/Volumes/development/projects/webxdc-native-bridge`. Never update `minai`
+  and `digues` while forgetting `webxdc-native-bridge`.
