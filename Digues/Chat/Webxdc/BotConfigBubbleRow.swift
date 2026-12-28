@@ -123,9 +123,16 @@ struct BotConfigSheet: View {
     let messages: () -> [ChatMessage]
     let onRequestConfig: () -> Void
 
+    private struct PendingDeleteRoutine {
+        let messageId: Int
+        let seq: Int
+        let routine: BotConfigRoutine
+    }
+
     @Environment(\.dismiss) private var dismiss
     @State private var timedOut = false
     @State private var retryNonce = 0
+    @State private var pendingDeleteRoutine: PendingDeleteRoutine?
 
     private var activeMessageId: Int? {
         messageId ?? BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId)
@@ -254,6 +261,18 @@ struct BotConfigSheet: View {
                                         .labelsHidden()
                                         .disabled(isBusy)
                                     }
+                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                        if routine.canDelete {
+                                            Button(String(localized: "Delete"), role: .destructive) {
+                                                pendingDeleteRoutine = PendingDeleteRoutine(
+                                                    messageId: activeMessageId,
+                                                    seq: snapshot.seq,
+                                                    routine: routine
+                                                )
+                                            }
+                                            .disabled(isBusy)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -310,6 +329,36 @@ struct BotConfigSheet: View {
                         }
                     }
                     .navigationTitle(snapshot.title)
+                    .confirmationDialog(
+                        pendingDeleteRoutine.map { String(localized: "Delete \($0.routine.label)?") } ?? "",
+                        isPresented: Binding(
+                            get: { pendingDeleteRoutine != nil },
+                            set: { if !$0 { pendingDeleteRoutine = nil } }
+                        ),
+                        titleVisibility: .visible,
+                        presenting: pendingDeleteRoutine
+                    ) { pending in
+                        Button(String(localized: "Delete"), role: .destructive) {
+                            guard let currentMsgId = self.activeMessageId,
+                                currentMsgId == pending.messageId,
+                                let currentSnap = self.reduced?.snapshot,
+                                currentSnap.seq == pending.seq,
+                                currentSnap.state == .open,
+                                self.reduced?.pendingAction == nil,
+                                currentSnap.routines.contains(where: { $0.id == pending.routine.id && $0.canDelete })
+                            else { return }
+                            Task {
+                                await BotConfigStore.shared.sendAction(
+                                    .deleteRoutine(seq: currentSnap.seq, id: pending.routine.id),
+                                    summary: "Deleted \(pending.routine.label)",
+                                    accountId: accountId,
+                                    messageId: currentMsgId
+                                )
+                            }
+                        }
+                    } message: { _ in
+                        Text(String(localized: "This removes the routine from the bot."))
+                    }
                 } else if timedOut {
                     VStack(spacing: 12) {
                         Image(systemName: "gearshape")

@@ -976,7 +976,26 @@ private struct ChatScreenContent: View {
                             || NotificationPreferences.isSilent(accountId: store.accountId, chatId: store.chatId),
                         isRecording: VoicePlayback.shared.recording)
                     switch feedback {
-                    case .incoming: DiguesHaptics.incomingMessage()
+                    case .incoming:
+                        if let msgId = event.msgId, msgId > 0,
+                            let chat = store.chat, chat.chatType == "Single",
+                            store.peer?.isBot != false
+                        {
+                            let accountId = store.accountId
+                            let chatId = store.chatId
+                            let client = session.client
+                            Task {
+                                let silent = await MessageNotification.isSilentNativeBotPack(
+                                    chat, accountId: accountId, msgId: msgId, client: client)
+                                guard !silent, store.isVisible, !VoicePlayback.shared.recording else { return }
+                                let mutedNow = (store.chat?.isMuted ?? true)
+                                    || NotificationPreferences.isSilent(accountId: accountId, chatId: chatId)
+                                guard !mutedNow else { return }
+                                DiguesHaptics.incomingMessage()
+                            }
+                        } else {
+                            DiguesHaptics.incomingMessage()
+                        }
                     case .error: DiguesHaptics.error()
                     case nil: break
                     }

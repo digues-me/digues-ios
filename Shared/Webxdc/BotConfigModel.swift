@@ -14,6 +14,23 @@ struct BotConfigRoutine: Sendable, Equatable, Identifiable {
     let schedule: String?
     let enabled: Bool
     let canRunNow: Bool
+    let canDelete: Bool
+
+    init(
+        id: String,
+        label: String,
+        schedule: String?,
+        enabled: Bool,
+        canRunNow: Bool,
+        canDelete: Bool = false
+    ) {
+        self.id = id
+        self.label = label
+        self.schedule = schedule
+        self.enabled = enabled
+        self.canRunNow = canRunNow
+        self.canDelete = canDelete
+    }
 }
 
 enum BotConfigSettingValue: Sendable, Equatable {
@@ -76,6 +93,7 @@ enum BotConfigPendingAction: Sendable, Equatable {
     case updateDocument(seq: Int, id: String, baseRev: String, content: String)
     case toggleRoutine(seq: Int, id: String, enabled: Bool)
     case runRoutine(seq: Int, id: String)
+    case deleteRoutine(seq: Int, id: String)
     case setSettingBool(seq: Int, id: String, value: Bool)
     case setSettingString(seq: Int, id: String, value: String)
     case close(seq: Int)
@@ -196,9 +214,18 @@ enum BotConfigReducer {
                 } else {
                     return nil
                 }
+                let canDelete: Bool
+                if isAbsent(r["canDelete"]) {
+                    canDelete = false
+                } else if let b = strictBool(r["canDelete"]) {
+                    canDelete = b
+                } else {
+                    return nil
+                }
                 routines.append(
                     BotConfigRoutine(
-                        id: id, label: label, schedule: schedule, enabled: enabled, canRunNow: canRunNow))
+                        id: id, label: label, schedule: schedule, enabled: enabled, canRunNow: canRunNow,
+                        canDelete: canDelete))
             }
         }
 
@@ -317,6 +344,9 @@ enum BotConfigReducer {
         case "run_routine":
             guard let routine = snapshot.routines.first(where: { $0.id == id }), routine.canRunNow else { return nil }
             return .runRoutine(seq: snapshot.seq, id: id)
+        case "delete_routine":
+            guard let routine = snapshot.routines.first(where: { $0.id == id }), routine.canDelete else { return nil }
+            return .deleteRoutine(seq: snapshot.seq, id: id)
         case "set_setting":
             guard let setting = snapshot.settings.first(where: { $0.id == id }) else { return nil }
             switch setting.value {
@@ -352,6 +382,10 @@ enum BotConfigReducer {
         case .runRoutine(let seq, let id):
             actionSeq = seq
             payload["action"] = "run_routine"
+            payload["id"] = id
+        case .deleteRoutine(let seq, let id):
+            actionSeq = seq
+            payload["action"] = "delete_routine"
             payload["id"] = id
         case .setSettingBool(let seq, let id, let value):
             actionSeq = seq

@@ -189,4 +189,45 @@ struct BotConfigReducerTests {
                 )
             ])
     }
+
+    @Test func deleteRoutineRequiresCanDeleteAndRoundTrips() {
+        let json = """
+            [
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 1,
+                  "state": "open",
+                  "title": "Minai settings",
+                  "routines": [
+                    { "id": "legacy", "label": "Legacy", "enabled": true, "canRunNow": true },
+                    { "id": "removable", "label": "Removable", "enabled": false, "canRunNow": true, "canDelete": true }
+                  ]
+                }
+              },
+              {
+                "payload": { "v": 1, "seq": 1, "action": "delete_routine", "id": "legacy" }
+              },
+              {
+                "payload": { "v": 1, "seq": 1, "action": "delete_routine", "id": "missing" }
+              },
+              {
+                "payload": { "v": 1, "seq": 1, "action": "delete_routine", "id": "removable" }
+              }
+            ]
+            """
+
+        let reduced = BotConfigReducer.decodeAndReduce(json: json)
+        #expect(reduced.snapshot?.routines.first(where: { $0.id == "legacy" })?.canDelete == false)
+        #expect(reduced.snapshot?.routines.first(where: { $0.id == "removable" })?.canDelete == true)
+        #expect(reduced.pendingAction == .deleteRoutine(seq: 1, id: "removable"))
+
+        let snapshot = reduced.snapshot!
+        #expect(
+            BotConfigReducer.encodeAction(.deleteRoutine(seq: 1, id: "legacy"), summary: "Deleted Legacy", snapshot: snapshot)
+                == nil)
+        let encoded = BotConfigReducer.encodeAction(
+            .deleteRoutine(seq: 1, id: "removable"), summary: "Deleted Removable", snapshot: snapshot)
+        #expect(encoded != nil)
+    }
 }
