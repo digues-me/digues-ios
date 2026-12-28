@@ -183,7 +183,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
             if nativeType == .askV1 {
                 await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
             } else if nativeType == .botConfigV1 {
-                await BotConfigStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                await BotConfigStore.shared.load(
+                    accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {

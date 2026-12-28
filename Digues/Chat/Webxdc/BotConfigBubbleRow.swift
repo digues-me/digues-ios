@@ -19,7 +19,7 @@ struct BotConfigBubbleRow<Meta: View>: View {
         if let snapshot {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3")
+                    Image(systemName: "gearshape")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(theme.bubbles.incomingAccentText)
                         .frame(width: 30, height: 30)
@@ -30,7 +30,7 @@ struct BotConfigBubbleRow<Meta: View>: View {
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(theme.bubbles.incomingText)
                             .lineLimit(2)
-                        Text(summaryLine(for: snapshot))
+                        Text(String(localized: "Settings"))
                             .font(.caption)
                             .foregroundStyle(theme.bubbles.incomingSecondaryText)
                             .lineLimit(1)
@@ -79,44 +79,93 @@ struct BotConfigBubbleRow<Meta: View>: View {
             .padding(12)
             .frame(width: min(maxWidth, 310), alignment: .leading)
             .sheet(isPresented: $showingSheet) {
-                BotConfigSheet(accountId: actions.accountId, messageId: message.id)
+                BotConfigSheet(
+                    accountId: actions.accountId, chatId: message.chatId, messageId: message.id,
+                    messages: { [] }, onRequestConfig: {}
+                )
             }
         }
     }
+}
 
-    private func summaryLine(for snapshot: BotConfigSnapshot) -> String {
-        var parts: [String] = []
-        if !snapshot.documents.isEmpty {
-            parts.append("\(snapshot.documents.count) docs")
+/// Self-contained top-bar button that opens the bot's `bot-config` v1 sheet (discovering existing cards or requesting `/config`).
+struct BotConfigHeaderButton: View {
+    let accountId: Int
+    let chatId: Int
+    let tint: Color
+    let messages: () -> [ChatMessage]
+    let onRequestConfig: () -> Void
+
+    @State private var showingSheet = false
+
+    var body: some View {
+        Button {
+            DiguesHaptics.tap()
+            showingSheet = true
+        } label: {
+            Image(systemName: "gearshape")
+                .foregroundStyle(tint)
         }
-        if !snapshot.routines.isEmpty {
-            parts.append("\(snapshot.routines.count) routines")
+        .accessibilityLabel("Settings")
+        .sheet(isPresented: $showingSheet) {
+            BotConfigSheet(
+                accountId: accountId, chatId: chatId, messageId: nil,
+                messages: messages, onRequestConfig: onRequestConfig
+            )
         }
-        if !snapshot.settings.isEmpty {
-            parts.append("\(snapshot.settings.count) settings")
-        }
-        return parts.isEmpty ? String(localized: "Settings") : parts.joined(separator: " · ")
     }
 }
 
-private struct BotConfigSheet: View {
+struct BotConfigSheet: View {
     let accountId: Int
-    let messageId: Int
+    let chatId: Int
+    let messageId: Int?
+    let messages: () -> [ChatMessage]
+    let onRequestConfig: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @State private var timedOut = false
+    @State private var retryNonce = 0
+
+    private var activeMessageId: Int? {
+        messageId ?? BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId)
+    }
 
     private var reduced: BotConfigReducedState? {
-        BotConfigStore.shared.state(accountId: accountId, messageId: messageId)
+        guard let activeMessageId else { return nil }
+        return BotConfigStore.shared.state(accountId: accountId, messageId: activeMessageId)
     }
 
     private var errorMessage: String? {
-        BotConfigStore.shared.errorMessage(accountId: accountId, messageId: messageId)
+        guard let activeMessageId else { return nil }
+        return BotConfigStore.shared.errorMessage(accountId: accountId, messageId: activeMessageId)
+    }
+
+    private func routineEnabled(_ routine: BotConfigRoutine) -> Bool {
+        if case .toggleRoutine(_, let id, let enabled) = reduced?.pendingAction, id == routine.id {
+            return enabled
+        }
+        return routine.enabled
+    }
+
+    private func settingBool(_ setting: BotConfigSetting, fallback: Bool) -> Bool {
+        if case .setSettingBool(_, let id, let value) = reduced?.pendingAction, id == setting.id {
+            return value
+        }
+        return fallback
+    }
+
+    private func settingString(_ setting: BotConfigSetting, fallback: String) -> String {
+        if case .setSettingString(_, let id, let value) = reduced?.pendingAction, id == setting.id {
+            return value
+        }
+        return fallback
     }
 
     var body: some View {
         NavigationStack {
             Group {
-                if let snapshot = reduced?.snapshot {
+                if let activeMessageId, let snapshot = reduced?.snapshot {
                     let isBusy = reduced?.pendingAction != nil || snapshot.state == .closed
                     Form {
                         if let errorMessage {
@@ -139,7 +188,7 @@ private struct BotConfigSheet: View {
                                     NavigationLink {
                                         BotConfigDocumentEditor(
                                             accountId: accountId,
-                                            messageId: messageId,
+                                            messageId: activeMessageId,
                                             snapshot: snapshot,
                                             document: doc,
                                             isBusy: isBusy
@@ -177,7 +226,7 @@ private struct BotConfigSheet: View {
                                                         .runRoutine(seq: snapshot.seq, id: routine.id),
                                                         summary: "Ran \(routine.label)",
                                                         accountId: accountId,
-                                                        messageId: messageId
+                                                        messageId: activeMessageId
                                                     )
                                                 }
                                             }
@@ -188,7 +237,7 @@ private struct BotConfigSheet: View {
                                         Toggle(
                                             routine.label,
                                             isOn: Binding(
-                                                get: { routine.enabled },
+                                                get: { routineEnabled(routine) },
                                                 set: { nextValue in
                                                     Task {
                                                         await BotConfigStore.shared.sendAction(
@@ -196,7 +245,7 @@ private struct BotConfigSheet: View {
                                                                 seq: snapshot.seq, id: routine.id, enabled: nextValue),
                                                             summary: "\(nextValue ? "Enabled" : "Paused") \(routine.label)",
                                                             accountId: accountId,
-                                                            messageId: messageId
+                                                            messageId: activeMessageId
                                                         )
                                                     }
                                                 }
@@ -217,7 +266,7 @@ private struct BotConfigSheet: View {
                                         Toggle(
                                             setting.label,
                                             isOn: Binding(
-                                                get: { current },
+                                                get: { settingBool(setting, fallback: current) },
                                                 set: { nextValue in
                                                     Task {
                                                         await BotConfigStore.shared.sendAction(
@@ -225,7 +274,7 @@ private struct BotConfigSheet: View {
                                                                 seq: snapshot.seq, id: setting.id, value: nextValue),
                                                             summary: "Updated \(setting.label)",
                                                             accountId: accountId,
-                                                            messageId: messageId
+                                                            messageId: activeMessageId
                                                         )
                                                     }
                                                 }
@@ -236,7 +285,7 @@ private struct BotConfigSheet: View {
                                         Picker(
                                             setting.label,
                                             selection: Binding(
-                                                get: { current },
+                                                get: { settingString(setting, fallback: current) },
                                                 set: { nextValue in
                                                     Task {
                                                         await BotConfigStore.shared.sendAction(
@@ -244,7 +293,7 @@ private struct BotConfigSheet: View {
                                                                 seq: snapshot.seq, id: setting.id, value: nextValue),
                                                             summary: "Updated \(setting.label)",
                                                             accountId: accountId,
-                                                            messageId: messageId
+                                                            messageId: activeMessageId
                                                         )
                                                     }
                                                 }
@@ -261,9 +310,41 @@ private struct BotConfigSheet: View {
                         }
                     }
                     .navigationTitle(snapshot.title)
+                } else if timedOut {
+                    VStack(spacing: 12) {
+                        Image(systemName: "gearshape")
+                            .font(.system(size: 32))
+                            .foregroundStyle(.secondary)
+                        Button(String(localized: "Retry")) {
+                            timedOut = false
+                            retryNonce += 1
+                        }
+                        .buttonStyle(.borderedProminent)
+                    }
+                    .navigationTitle(String(localized: "Settings"))
                 } else {
                     ProgressView()
+                        .navigationTitle(String(localized: "Settings"))
                 }
+            }
+            .task(id: retryNonce) {
+                guard messageId == nil else { return }
+                timedOut = false
+                if await BotConfigStore.shared.discoverLatest(
+                    in: messages(), accountId: accountId, chatId: chatId) != nil
+                {
+                    return
+                }
+                onRequestConfig()
+                for _ in 0..<20 {
+                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                    if await BotConfigStore.shared.discoverLatest(
+                        in: messages(), accountId: accountId, chatId: chatId) != nil
+                    {
+                        return
+                    }
+                }
+                timedOut = true
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -284,6 +365,7 @@ private struct BotConfigDocumentEditor: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var draft: String
+    @State private var initialBaseRev: String
 
     init(
         accountId: Int, messageId: Int, snapshot: BotConfigSnapshot, document: BotConfigDocument, isBusy: Bool
@@ -294,6 +376,7 @@ private struct BotConfigDocumentEditor: View {
         self.document = document
         self.isBusy = isBusy
         _draft = State(initialValue: document.content)
+        _initialBaseRev = State(initialValue: document.rev)
     }
 
     var body: some View {
@@ -312,7 +395,7 @@ private struct BotConfigDocumentEditor: View {
                         Task {
                             let ok = await BotConfigStore.shared.sendAction(
                                 .updateDocument(
-                                    seq: snapshot.seq, id: document.id, baseRev: document.rev, content: draft),
+                                    seq: snapshot.seq, id: document.id, baseRev: initialBaseRev, content: draft),
                                 summary: "Updated \(document.name)",
                                 accountId: accountId,
                                 messageId: messageId

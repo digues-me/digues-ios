@@ -259,31 +259,40 @@ enum BotConfigReducer {
     nonisolated static func encodeAction(
         _ action: BotConfigPendingAction, summary: String, snapshot: BotConfigSnapshot
     ) -> String? {
-        var payload: [String: Any] = ["v": version, "seq": snapshot.seq]
+        let actionSeq: Int
+        var payload: [String: Any] = ["v": version]
         switch action {
-        case .updateDocument(_, let id, let baseRev, let content):
+        case .updateDocument(let seq, let id, let baseRev, let content):
+            actionSeq = seq
             payload["action"] = "update_document"
             payload["id"] = id
             payload["baseRev"] = baseRev
             payload["content"] = content
-        case .toggleRoutine(_, let id, let enabled):
+        case .toggleRoutine(let seq, let id, let enabled):
+            actionSeq = seq
             payload["action"] = "toggle_routine"
             payload["id"] = id
             payload["enabled"] = enabled
-        case .runRoutine(_, let id):
+        case .runRoutine(let seq, let id):
+            actionSeq = seq
             payload["action"] = "run_routine"
             payload["id"] = id
-        case .setSettingBool(_, let id, let value):
+        case .setSettingBool(let seq, let id, let value):
+            actionSeq = seq
             payload["action"] = "set_setting"
             payload["id"] = id
             payload["value"] = value
-        case .setSettingString(_, let id, let value):
+        case .setSettingString(let seq, let id, let value):
+            actionSeq = seq
             payload["action"] = "set_setting"
             payload["id"] = id
             payload["value"] = value
-        case .close:
+        case .close(let seq):
+            actionSeq = seq
             payload["action"] = "close"
         }
+        guard actionSeq == snapshot.seq else { return nil }
+        payload["seq"] = actionSeq
 
         guard validateAction(payload, snapshot: snapshot) != nil else { return nil }
         let envelope: [String: Any] = [
@@ -320,7 +329,7 @@ enum BotConfigReducer {
         var scalars = String.UnicodeScalarView()
         for scalar in normalized.unicodeScalars {
             let v = scalar.value
-            if multiline && v == 0x0A {
+            if multiline && (v == 0x0A || v == 0x09) {
                 scalars.append(scalar)
                 continue
             }

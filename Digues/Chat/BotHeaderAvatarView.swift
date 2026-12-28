@@ -8,6 +8,7 @@ struct BotHeaderAvatarView: View {
     let size: CGFloat
     let avatarPack: BotAvatarPack?
     let presence: PresenceStore.ActivePresence?
+    var elevated: Bool = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -37,6 +38,7 @@ struct BotHeaderAvatarView: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .overlay { statusRing }
+        .shadow(color: .black.opacity(elevated ? 0.24 : 0), radius: 10, x: 0, y: 4)
         .onChange(of: presence) { _, next in
             if next != finishedTerminalPresence {
                 finishedTerminalPresence = nil
@@ -105,7 +107,7 @@ struct BotHeaderAvatarView: View {
                         : .easeOut(duration: 0.25),
                     value: pulse
                 )
-        } else {
+        } else if !elevated {
             Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5)
         }
     }

@@ -39,6 +39,10 @@ struct ChatHeaderToolbar: ToolbarContent {
     let seed: ChatListItem?
     let subtitle: String?
     var effectiveStyle: ChatHeaderStyle? = nil
+    var isOneToOneBotChat: Bool = false
+    var accountId: Int = 0
+    var chatId: Int = 0
+    var botMessages: () -> [ChatMessage] = { [] }
     let isDeviceChat: Bool
     let isSelfChat: Bool
     let isContactRequest: Bool
@@ -52,6 +56,7 @@ struct ChatHeaderToolbar: ToolbarContent {
     let onOpenSearch: () -> Void
     let onStartCall: (Bool) -> Void
     let onSetMuted: (Int64?) -> Void
+    var onRequestBotConfig: (() -> Void)? = nil
 
     @Environment(\.diguesTheme) private var theme
 
@@ -74,7 +79,7 @@ struct ChatHeaderToolbar: ToolbarContent {
                 Button {
                     onOpenInfo(true)
                 } label: {
-                    Color.clear.frame(width: 56, height: 44).contentShape(Rectangle())
+                    Color.clear.frame(width: isOneToOneBotChat ? 72 : 56, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .allowsHitTesting(panelLift == 0)
@@ -127,7 +132,18 @@ struct ChatHeaderToolbar: ToolbarContent {
 
     @ToolbarContentBuilder
     private var trailingActionsToolbar: some ToolbarContent {
-        if !resolvedActions.isEmpty {
+        if isOneToOneBotChat, let onRequestBotConfig {
+            ToolbarItem(placement: .topBarTrailing) {
+                BotConfigHeaderButton(
+                    accountId: accountId,
+                    chatId: chatId,
+                    tint: theme.chrome.navBarPrimaryText,
+                    messages: botMessages,
+                    onRequestConfig: onRequestBotConfig
+                )
+                .fadedForPanel(panelLift > 0, pull: panelPull, animation: panelFade)
+            }
+        } else if !resolvedActions.isEmpty {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 ForEach(resolvedActions) { action in
                     actionButton(action)
@@ -194,6 +210,7 @@ struct ChatCenteredHeaderView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var isBotHeader: Bool = false
     var botAvatarPack: BotAvatarPack? = nil
     var presence: PresenceStore.ActivePresence? = nil
     let isDeviceChat: Bool
@@ -211,20 +228,23 @@ struct ChatCenteredHeaderView: View {
         panelLift == 0 && !isHiddenForSelection
     }
 
+    private var avatarSize: CGFloat { isBotHeader ? 74 : 56 }
+
     var body: some View {
-        VStack(spacing: -6) {
+        VStack(spacing: isBotHeader ? -10 : -6) {
             Button {
                 onOpenInfo(true)
             } label: {
                 BotHeaderAvatarView(
                     chat: chat,
                     seed: seed,
-                    size: 56,
+                    size: avatarSize,
                     avatarPack: botAvatarPack,
-                    presence: presence
+                    presence: presence,
+                    elevated: isBotHeader
                 )
                 .contentShape(Circle())
-                // ProfileArrival insets avatar rect by 3pt (for Classic 38pt-in-44pt); outset here to match 56pt.
+                // ProfileArrival insets avatar rect by 3pt (for Classic 38pt-in-44pt); outset here to match avatarSize.
                 .background { ProfileZoomSource(router: tabRouter, kind: .avatar).padding(-3) }
                 .opacity(tabRouter?.profileSources.inFlight == true ? 0 : 1)
             }
@@ -232,11 +252,14 @@ struct ChatCenteredHeaderView: View {
             .accessibilityLabel("Profile")
             .zIndex(1)
 
-            // Fixed-chrome 48pt pill: fonts capped at default size so two lines never clip at AX5.
+            // Fixed-chrome pill: sleek single-line capsule for bots when idle, expands smoothly for live presence.
+            let compactBotPill = isBotHeader && subtitle == nil
+            let pillHeight: CGFloat = compactBotPill ? 32 : (isBotHeader ? 44 : 48)
+            let pillRadius: CGFloat = isBotHeader ? pillHeight / 2 : 22
             VStack(spacing: 1) {
                 HStack(spacing: 3) {
                     Text(chat?.name ?? seed?.name ?? "")
-                        .font(DiguesSystemFont.font(size: 16, weight: .semibold))
+                        .font(DiguesSystemFont.font(size: isBotHeader ? 15 : 16, weight: .semibold))
                         .foregroundStyle(theme.chrome.navBarPrimaryText)
                         .lineLimit(1)
                     if isDeviceChat {
@@ -245,19 +268,29 @@ struct ChatCenteredHeaderView: View {
                 }
                 if let subtitle {
                     Text(subtitle)
-                        .font(DiguesSystemFont.font(size: 12, weight: .medium))
+                        .font(DiguesSystemFont.font(size: isBotHeader ? 11.5 : 12, weight: .medium))
                         .foregroundStyle(theme.chrome.navBarSecondaryText)
                         .lineLimit(1)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 8)
-            .padding(.bottom, 6)
+            .padding(.horizontal, compactBotPill ? 16 : 18)
+            .padding(.top, compactBotPill ? 7 : 8)
+            .padding(.bottom, compactBotPill ? 5 : 6)
             .frame(maxWidth: 220)
             .fixedSize(horizontal: true, vertical: false)
-            .frame(minWidth: 110, minHeight: 48, maxHeight: 48)
-            .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .diguesGlass(.panel, in: RoundedRectangle(cornerRadius: 22, style: .continuous), interactive: true)
+            .frame(
+                minWidth: compactBotPill ? 74 : 110,
+                minHeight: pillHeight,
+                maxHeight: pillHeight
+            )
+            .contentShape(RoundedRectangle(cornerRadius: pillRadius, style: .continuous))
+            .diguesGlass(
+                .panel,
+                in: RoundedRectangle(cornerRadius: pillRadius, style: .continuous),
+                interactive: true
+            )
+            .shadow(color: .black.opacity(isBotHeader ? 0.16 : 0), radius: 8, x: 0, y: 3)
+            .animation(.easeInOut(duration: 0.2), value: subtitle)
             .background { ProfileZoomSource(router: tabRouter, kind: .title) }
             .opacity(tabRouter?.profileSources.inFlight != true ? 1 : 0)
             .gesture(

@@ -365,6 +365,10 @@ private struct ChatScreenContent: View {
                     seed: seed,
                     subtitle: subtitle,
                     effectiveStyle: effectiveHeaderStyle,
+                    isOneToOneBotChat: usesCenteredBotHeader,
+                    accountId: store.accountId,
+                    chatId: store.chatId,
+                    botMessages: { store.messages },
                     isDeviceChat: isDeviceChat,
                     isSelfChat: isSelfChat,
                     isContactRequest: isContactRequest,
@@ -380,7 +384,10 @@ private struct ChatScreenContent: View {
                         guard let chat = store.chat else { return }
                         model.calls.start(accountId: store.accountId, chat: chat, video: video)
                     },
-                    onSetMuted: { setChatMuted(seconds: $0) }
+                    onSetMuted: { setChatMuted(seconds: $0) },
+                    onRequestBotConfig: {
+                        Task { _ = await store.send("/config") }
+                    }
                 )
             }
         }
@@ -903,6 +910,7 @@ private struct ChatScreenContent: View {
                         chat: store.chat,
                         seed: seed,
                         subtitle: subtitle,
+                        isBotHeader: store.isOneToOneBotChat,
                         botAvatarPack: BotAvatarStore.shared.pack(accountId: store.accountId, chatId: store.chatId),
                         presence: PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId),
                         isDeviceChat: isDeviceChat,
@@ -1965,6 +1973,9 @@ private struct ChatScreenContent: View {
     private var subtitle: String? {
         if let presenceText = activePresence?.displayText {
             return presenceText
+        }
+        if usesCenteredBotHeader {
+            return nil
         }
         return store.chat.flatMap { PeerStatus.subtitle(chat: $0, peer: store.peer, compact: true) }
     }

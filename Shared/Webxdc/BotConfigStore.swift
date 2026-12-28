@@ -6,9 +6,17 @@ import Observation
 @MainActor @Observable final class BotConfigStore {
     static let shared = BotConfigStore()
 
+    struct ChatKey: Hashable, Sendable {
+        let accountId: Int
+        let chatId: Int
+    }
+
     private var states: [WebxdcStore.Key: BotConfigReducedState] = [:]
+    private var latestByChat: [ChatKey: Int] = [:]
+    private var chatByKey: [WebxdcStore.Key: Int] = [:]
     private var errors: [WebxdcStore.Key: String] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var accountRefreshes: [Int: Coalescer] = [:]
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
@@ -20,8 +28,11 @@ import Observation
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
         states.removeAll()
+        latestByChat.removeAll()
+        chatByKey.removeAll()
         errors.removeAll()
         loads.removeAll()
+        accountRefreshes.removeAll()
         generations.removeAll()
         self.client = client
         self.events = events
@@ -30,21 +41,31 @@ import Observation
 
     func forget(accountId: Int) {
         states = states.filter { $0.key.accountId != accountId }
+        latestByChat = latestByChat.filter { $0.key.accountId != accountId }
+        chatByKey = chatByKey.filter { $0.key.accountId != accountId }
         errors = errors.filter { $0.key.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         generations = generations.filter { $0.key.accountId != accountId }
+        accountRefreshes[accountId] = nil
     }
 
     func state(accountId: Int, messageId: Int) -> BotConfigReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
     }
 
+    func latestMessageId(accountId: Int, chatId: Int) -> Int? {
+        latestByChat[ChatKey(accountId: accountId, chatId: chatId)]
+    }
+
     func errorMessage(accountId: Int, messageId: Int) -> String? {
         errors[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
     }
 
-    func load(accountId: Int, messageId: Int, client overrideClient: (any CoreClient)? = nil) async {
+    func load(
+        accountId: Int, chatId: Int? = nil, messageId: Int, client overrideClient: (any CoreClient)? = nil
+    ) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        if let chatId { chatByKey[key] = chatId }
         guard let activeClient = overrideClient ?? client else { return }
         let reload = loads[key] ?? Coalescer()
         loads[key] = reload
@@ -61,7 +82,42 @@ import Observation
             if states[key] != reduced {
                 states[key] = reduced
             }
+            if let resolvedChatId = chatId ?? chatByKey[key] {
+                let chatKey = ChatKey(accountId: accountId, chatId: resolvedChatId)
+                if let snap = reduced.snapshot, snap.state == .open {
+                    if (latestByChat[chatKey] ?? 0) <= messageId {
+                        latestByChat[chatKey] = messageId
+                    }
+                } else if latestByChat[chatKey] == messageId {
+                    latestByChat[chatKey] = nil
+                }
+            }
         }.value
+    }
+
+    /// Scans recent incoming WebXDC messages in a 1:1 bot chat to discover and load any open `bot-config` card
+    /// even when its bubble has not been scrolled onto screen yet.
+    func discoverLatest(in messages: [ChatMessage], accountId: Int, chatId: Int) async -> Int? {
+        if let existing = latestByChat[ChatKey(accountId: accountId, chatId: chatId)],
+            states[WebxdcStore.Key(accountId: accountId, messageId: existing)]?.snapshot?.state == .open
+        {
+            return existing
+        }
+        let candidates = messages.reversed().filter { msg in
+            !msg.isOutgoing && msg.viewType == "Webxdc" && msg.file != nil
+                && (msg.downloadState ?? "Done") == "Done"
+        }
+        for msg in candidates.prefix(20) {
+            let native = await WebxdcNativeStore.shared.load(
+                accountId: accountId, messageId: msg.id, file: msg.file)
+            if native == .botConfigV1 {
+                await load(accountId: accountId, chatId: chatId, messageId: msg.id)
+                if let found = latestByChat[ChatKey(accountId: accountId, chatId: chatId)] {
+                    return found
+                }
+            }
+        }
+        return latestByChat[ChatKey(accountId: accountId, chatId: chatId)]
     }
 
     @discardableResult
@@ -107,11 +163,34 @@ import Observation
     }
 
     private func handle(_ event: CoreEvent) {
+        if event.kind == .overflow {
+            let accounts = Set(loads.keys.map(\.accountId))
+            for accountId in accounts {
+                refreshAccount(accountId)
+            }
+            return
+        }
         guard event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged else { return }
         if let messageId = event.msgId, messageId > 0 {
             let key = WebxdcStore.Key(accountId: event.contextId, messageId: messageId)
             guard loads[key] != nil else { return }
             Task { await load(accountId: key.accountId, messageId: key.messageId) }
+        } else {
+            refreshAccount(event.contextId)
+        }
+    }
+
+    private func refreshAccount(_ accountId: Int) {
+        let keys = Array(loads.keys.filter { $0.accountId == accountId })
+        guard !keys.isEmpty else { return }
+        let coalescer = accountRefreshes[accountId] ?? Coalescer()
+        accountRefreshes[accountId] = coalescer
+        coalescer.run { [self] in
+            let currentKeys = Array(loads.keys.filter { $0.accountId == accountId })
+            for key in currentKeys {
+                guard !Task.isCancelled else { return }
+                await load(accountId: key.accountId, messageId: key.messageId)
+            }
         }
     }
 
