@@ -301,7 +301,7 @@ final class ChatListStore {
         if lastMessageType == "Text", chat.summaryText2.hasPrefix("📱 ") { return true }
         if chat.summaryText2.contains("[Mini App – ") { return true }
         let lower = chat.summaryText2.lowercased()
-        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc")
+        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
     }
 
     private func isSilentNativeBotMessage(_ message: ChatMessage, knownBot: Bool? = nil) async -> Bool {
@@ -313,7 +313,7 @@ final class ChatListStore {
             let nativeType = await WebxdcNativeStore.shared.load(
                 accountId: accountId, messageId: message.id, file: message.file)
         {
-            isSilentPack = nativeType == .presenceV1 || nativeType == .botAvatarV1
+            isSilentPack = nativeType == .presenceV1 || nativeType == .botAvatarV1 || nativeType == .botConfigV1
         } else {
             isSilentPack = false
         }

@@ -209,12 +209,12 @@ final class ChatStore {
         guard message.viewType == "Webxdc" else { return false }
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(let type) = resolution {
-                return type == .presenceV1 || type == .botAvatarV1
+                return type == .presenceV1 || type == .botAvatarV1 || type == .botConfigV1
             }
             return false
         }
         guard message.downloadState == "Done", let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".avatar.xdc")
+        return lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".config.xdc")
     }
 
     private func buildHistoryItems() -> [HistoryItem] {

@@ -324,8 +324,8 @@ extension ChatMessage {
     /// Known manifest display names and archive suffixes for silent `webxdc-native` bot packs.
     nonisolated var hasSilentNativePackName: Bool {
         guard let lower = fileName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return false }
-        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc")
-            || lower == "bot avatar" || lower == "presence"
+        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
+            || lower == "bot avatar" || lower == "presence" || lower == "bot settings"
     }
 
     /// Core splits attachments larger than 140 KB into a small Pre-Message (`viewType == "Text"`,
@@ -342,7 +342,7 @@ extension ChatMessage {
         else { return false }
         if state == "Failure", !hasSilentNativePackName { return false }
         if let lower = fileName?.lowercased(),
-            lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc")
+            lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
         {
             return true
         }
@@ -360,7 +360,7 @@ extension ChatMessage {
         guard viewType == "Webxdc", (downloadState ?? "Done") == "Done", let lower = fileName?.lowercased() else {
             return false
         }
-        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc")
+        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
     }
 }
 
@@ -372,10 +372,26 @@ extension MessageNotification {
         if !chat.isMuted {
             if chat.chatType == "Single",
                 let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
-                message.isSilentNativeWebxdcCandidate,
-                (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+                !message.isOutgoing
             {
-                return false
+                var isSilent = message.isSilentNativeWebxdcCandidate
+                if !isSilent, message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+                    let b64 = try? await client.request(
+                        "get_webxdc_blob", [accountId, msgId, "native.json"], as: String.self),
+                    let data = Data(base64Encoded: b64),
+                    data.count <= 1_024,
+                    let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                    let schema = obj["schema"] as? Int, schema == 1,
+                    let version = obj["version"] as? Int, version == 1,
+                    let type = obj["type"] as? String
+                {
+                    isSilent = type == "presence" || type == "bot-avatar" || type == "bot-config"
+                }
+                if isSilent,
+                    (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+                {
+                    return false
+                }
             }
             return true
         }

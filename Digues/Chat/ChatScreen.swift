@@ -360,15 +360,20 @@ private struct ChatScreenContent: View {
                         .foregroundStyle(theme.chrome.navBarPrimaryText)
                 }
             } else if search == nil {
+                let showsBotConfigButton =
+                    store.isOneToOneBotChat
+                    && (usesCenteredBotHeader
+                        || BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId)
+                            != nil)
                 ChatHeaderToolbar(
                     chat: store.chat,
                     seed: seed,
                     subtitle: subtitle,
                     effectiveStyle: effectiveHeaderStyle,
-                    isOneToOneBotChat: usesCenteredBotHeader,
+                    isOneToOneBotChat: showsBotConfigButton,
                     accountId: store.accountId,
                     chatId: store.chatId,
-                    botMessages: { store.messages },
+                    botMessages: { [store] in store.messages },
                     isDeviceChat: isDeviceChat,
                     isSelfChat: isSelfChat,
                     isContactRequest: isContactRequest,
@@ -385,7 +390,7 @@ private struct ChatScreenContent: View {
                         model.calls.start(accountId: store.accountId, chat: chat, video: video)
                     },
                     onSetMuted: { setChatMuted(seconds: $0) },
-                    onRequestBotConfig: {
+                    onRequestBotConfig: { [store] in
                         Task { _ = await store.send("/config") }
                     }
                 )
@@ -1193,6 +1198,12 @@ private struct ChatScreenContent: View {
             chatId: store.chatId,
             messageIds: store.pendingWebxdcIds
         )
+        let messages = store.messages
+        let accountId = store.accountId
+        let chatId = store.chatId
+        Task {
+            _ = await BotConfigStore.shared.discoverLatest(in: messages, accountId: accountId, chatId: chatId)
+        }
     }
 
     private var replyTarget: ChatMessage? {

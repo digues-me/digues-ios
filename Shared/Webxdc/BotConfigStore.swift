@@ -53,8 +53,16 @@ import Observation
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
     }
 
+    private nonisolated static func persistedKey(accountId: Int, chatId: Int) -> String {
+        "digues.botConfig.latest.\(accountId).\(chatId)"
+    }
+
     func latestMessageId(accountId: Int, chatId: Int) -> Int? {
-        latestByChat[ChatKey(accountId: accountId, chatId: chatId)]
+        if let cached = latestByChat[ChatKey(accountId: accountId, chatId: chatId)] {
+            return cached
+        }
+        let stored = UserDefaults.standard.integer(forKey: Self.persistedKey(accountId: accountId, chatId: chatId))
+        return stored > 0 ? stored : nil
     }
 
     func errorMessage(accountId: Int, messageId: Int) -> String? {
@@ -84,12 +92,19 @@ import Observation
             }
             if let resolvedChatId = chatId ?? chatByKey[key] {
                 let chatKey = ChatKey(accountId: accountId, chatId: resolvedChatId)
+                let udKey = Self.persistedKey(accountId: accountId, chatId: resolvedChatId)
                 if let snap = reduced.snapshot, snap.state == .open {
                     if (latestByChat[chatKey] ?? 0) <= messageId {
                         latestByChat[chatKey] = messageId
+                        UserDefaults.standard.set(messageId, forKey: udKey)
                     }
-                } else if latestByChat[chatKey] == messageId {
-                    latestByChat[chatKey] = nil
+                } else {
+                    if latestByChat[chatKey] == messageId {
+                        latestByChat[chatKey] = nil
+                    }
+                    if UserDefaults.standard.integer(forKey: udKey) == messageId {
+                        UserDefaults.standard.removeObject(forKey: udKey)
+                    }
                 }
             }
         }.value
@@ -98,10 +113,20 @@ import Observation
     /// Scans recent incoming WebXDC messages in a 1:1 bot chat to discover and load any open `bot-config` card
     /// even when its bubble has not been scrolled onto screen yet.
     func discoverLatest(in messages: [ChatMessage], accountId: Int, chatId: Int) async -> Int? {
-        if let existing = latestByChat[ChatKey(accountId: accountId, chatId: chatId)],
+        let chatKey = ChatKey(accountId: accountId, chatId: chatId)
+        if let existing = latestByChat[chatKey],
             states[WebxdcStore.Key(accountId: accountId, messageId: existing)]?.snapshot?.state == .open
         {
             return existing
+        }
+        let persisted = UserDefaults.standard.integer(forKey: Self.persistedKey(accountId: accountId, chatId: chatId))
+        if persisted > 0 {
+            await load(accountId: accountId, chatId: chatId, messageId: persisted)
+            if let loaded = latestByChat[chatKey],
+                states[WebxdcStore.Key(accountId: accountId, messageId: loaded)]?.snapshot?.state == .open
+            {
+                return loaded
+            }
         }
         let candidates = messages.reversed().filter { msg in
             !msg.isOutgoing && msg.viewType == "Webxdc" && msg.file != nil
