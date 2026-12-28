@@ -273,6 +273,35 @@ struct ChatStoreTests {
         #expect(data.text == "look https://example.org")
     }
 
+    @Test func webxdcNativeBotChatSuppressesOutgoingLinkPreviews() async throws {
+        let accountId = 99_401
+        let chatId = 77
+        defer { PresenceStore.shared.forget(accountId: accountId) }
+
+        let botCore = FakeChatCore(singleContactId: 7, isBotPeer: true)
+        let botStore = ChatStore(client: botCore, accountId: accountId, chatId: chatId)
+        await botStore.loadNow()
+        #expect(botStore.isOneToOneBotChat)
+        #expect(!botStore.isWebxdcNativeBotChat)
+
+        PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: chatId)
+        #expect(botStore.isWebxdcNativeBotChat)
+
+        let preview = LinkPreview(
+            url: URL(string: "https://example.org")!, site: "example.org", title: "Example", imageFile: "abc.jpg",
+            imageWidth: 600, imageHeight: 300)
+        #expect(await botStore.send("look https://example.org", linkPreview: preview))
+        let sent = try #require(botCore.sent.first)
+        #expect(sent.viewtype == nil)
+        #expect(sent.file == nil)
+        #expect(sent.text == "look https://example.org")
+
+        let humanCore = FakeChatCore(singleContactId: 8, isBotPeer: false)
+        let humanStore = ChatStore(client: humanCore, accountId: accountId, chatId: chatId)
+        await humanStore.loadNow()
+        #expect(!humanStore.isWebxdcNativeBotChat)
+    }
+
     @Test func aFailedContactRefreshKeepsTheLoadedProfile() async throws {
         let core = FakeChatCore(singleContactId: 7, failingContactReads: [2])
         let store = ChatStore(client: core, accountId: 1, chatId: 10)

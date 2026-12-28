@@ -171,6 +171,11 @@ private struct ChatScreenContent: View {
         initialActions.isLiveStatusServiceRow = { [weak store] messageId in
             store?.isLiveStatusAnchor(messageId: messageId) == true
         }
+        initialActions.hidesLinkPreview = { [weak store] message in
+            guard let store else { return false }
+            return store.isWebxdcNativeBotChat
+                || LinkPreviewStore.isHidden(accountId: store.accountId, messageId: message.id, in: store.linkPreviewDefaults)
+        }
         _actions = State(initialValue: initialActions)
     }
 
@@ -1766,7 +1771,8 @@ private struct ChatScreenContent: View {
         }
         actions.hidesLinkPreview = { [weak store] message in
             guard let store else { return false }
-            return LinkPreviewStore.isHidden(accountId: store.accountId, messageId: message.id, in: store.linkPreviewDefaults)
+            return store.isWebxdcNativeBotChat
+                || LinkPreviewStore.isHidden(accountId: store.accountId, messageId: message.id, in: store.linkPreviewDefaults)
         }
         actions.callInfo = { [weak store] message in store?.calls[message.id] }
         actions.vcard = { [weak store] message in store?.vcards[message.id] }
@@ -2324,6 +2330,7 @@ private struct ChatComposerContainerView: View {
             ComposerBar(
                 mode: $composerMode, draft: store.draft ?? "", isSearching: isSearching,
                 keyboardHold: keyboardHold,
+                allowsLinkPreviews: !store.isWebxdcNativeBotChat,
                 onSendText: { text, mode, hidesLinkPreview, linkPreview in
                     PresenceStore.shared.publish(kind: .idle, accountId: store.accountId, chatId: store.chatId)
                     let sent = await store.send(

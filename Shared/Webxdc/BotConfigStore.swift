@@ -208,6 +208,9 @@ import Observation
                 }
             }
             if let resolvedChatId = chatId ?? chatByKey[key] {
+                if result.state.snapshot != nil {
+                    PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: resolvedChatId)
+                }
                 let chatKey = ChatKey(accountId: accountId, chatId: resolvedChatId)
                 let udKey = Self.persistedKey(accountId: accountId, chatId: resolvedChatId)
                 if let snap = result.state.snapshot, snap.state == .open {

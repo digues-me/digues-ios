@@ -6,6 +6,7 @@ struct ComposerBar: View {
     let isSearching: Bool
     let keyboardPresented: Bool
     let keyboardHold: KeyboardHold?
+    let allowsLinkPreviews: Bool
     /// The text, the reply or edit, and whether the user removed the link preview.
     /// Text, mode, whether the typed link's preview was removed, and the preview to send with the text.
     let onSendText: (String, ComposerMode?, Bool, LinkPreview?) async -> Bool
@@ -81,6 +82,7 @@ struct ComposerBar: View {
     init(
         mode: Binding<ComposerMode?>, draft: String = "", isSearching: Bool = false, keyboardPresented: Bool = false,
         keyboardHold: KeyboardHold? = nil,
+        allowsLinkPreviews: Bool = true,
         onSendText: @escaping (String, ComposerMode?, Bool, LinkPreview?) async -> Bool,
         onAttach: @escaping (String) -> Void, onSendVoice: @escaping (URL) async -> Bool,
         stickerFlight: StickerFlight? = nil,
@@ -106,6 +108,7 @@ struct ComposerBar: View {
         self.isSearching = isSearching
         self.keyboardPresented = keyboardPresented
         self.keyboardHold = keyboardHold
+        self.allowsLinkPreviews = allowsLinkPreviews
         _mode = mode
         self.onLeave = onLeave
         _text = State(initialValue: draft)
@@ -172,9 +175,12 @@ struct ComposerBar: View {
             showStickers: showEmojiToggle
         )
     }
+    private var effectiveSendsLinkPreviews: Bool { sendsLinkPreviews && allowsLinkPreviews }
+
     /// Only a link whose preview will be sent shows a panel.
     private var typedURL: URL? {
-        sendsLinkPreviews && !isEditing && !MessageLinks.isBotCommand(text) ? MessageLinks.firstWebURL(in: text) : nil
+        effectiveSendsLinkPreviews && !isEditing && !MessageLinks.isBotCommand(text)
+            ? MessageLinks.firstWebURL(in: text) : nil
     }
     /// `@gif …` / `@pic …` typed as a new message.
     private var inlineQuery: InlineQuery? { isEditing || panelActive ? nil : InlineQuery.parse(text) }
@@ -958,7 +964,7 @@ struct ComposerBar: View {
         let hidesLinkPreview = typedURL != nil && typedURL == dismissedLinkURL
         let isEdit = if case .edit = context { true } else { false }
         // Only a loaded preview with a picture goes along; one still loading isn't waited for.
-        let preview = sendsLinkPreviews && !isEdit && !hidesLinkPreview && linkPreviewURL == typedURL ? linkPreview : nil
+        let preview = effectiveSendsLinkPreviews && !isEdit && !hidesLinkPreview && linkPreviewURL == typedURL ? linkPreview : nil
         sendingText = true
         // The store shows a pending row before core answers; the field clears in the frame that row lands.
         if !isEdit {

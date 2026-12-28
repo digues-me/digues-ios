@@ -7,9 +7,10 @@ extension ChatStore {
     /// Link previews come from the network and can't be waited for; they only start loading here.
     static func prepareMedia(
         _ messages: some Sequence<ChatMessage>, accountId: Int? = nil,
-        isOneToOneBotChat: Bool = false, client: (any CoreClient)? = nil
+        isOneToOneBotChat: Bool = false, suppressesLinkPreviews: Bool = false, client: (any CoreClient)? = nil
     ) async {
         var links: [URL] = []
+        var nativeBotChatIds: Set<Int> = []
         let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
         await withTaskGroup(of: Void.self) { group in
             var running = 0
@@ -21,7 +22,7 @@ extension ChatStore {
                     ? StickerLibrary.shared.animatedEmojiPath(for: message.text) : nil
                 guard let file = message.file ?? emojiSticker, message.downloadState ?? "Done" == "Done" else {
                     // Only plain text rows get a card; a picture still downloading doesn't.
-                    if LinkPreviewStore.isEnabled, message.viewType == "Text", !message.text.isEmpty,
+                    if !suppressesLinkPreviews, LinkPreviewStore.isEnabled, message.viewType == "Text", !message.text.isEmpty,
                         let url = MessageLinks.firstWebURL(
                             in: PastedLinkCleaner.cleanedReceived(message, enabled: cleans) ?? message.text),
                         !LinkPreviewStore.isWarm(url)
@@ -83,6 +84,10 @@ extension ChatStore {
                             group.addTask {
                                 let nativeType = await WebxdcNativeStore.shared.load(
                                     accountId: accountId, messageId: message.id, file: file)
+                                if nativeType != nil {
+                                    await PresenceStore.shared.markNativeSupported(
+                                        accountId: accountId, chatId: message.chatId)
+                                }
                                 if nativeType == .askV1 {
                                     await AskStore.shared.load(
                                         accountId: accountId, messageId: message.id, client: client)
@@ -98,6 +103,7 @@ extension ChatStore {
                             }
                             running += 1
                         }
+                        nativeBotChatIds.insert(message.chatId)
                     }
                 case .file where message.viewType == "Webxdc":
                     if let accountId,
@@ -114,7 +120,14 @@ extension ChatStore {
                 }
             }
         }
-        guard !links.isEmpty, PowerSaving.shared.allows(.preloadMedia) else { return }
+        let discoveredNativeBot =
+            isOneToOneBotChat
+            && accountId.map { id in
+                nativeBotChatIds.contains { PresenceStore.shared.hasNativeSupport(accountId: id, chatId: $0) }
+            } == true
+        guard !suppressesLinkPreviews, !discoveredNativeBot, !links.isEmpty, PowerSaving.shared.allows(.preloadMedia) else {
+            return
+        }
         // One at a time, newest first; the caller doesn't wait for the network.
         Task { [links] in
             // Turning received previews off stops the queue even while sending ones keep fetching allowed.

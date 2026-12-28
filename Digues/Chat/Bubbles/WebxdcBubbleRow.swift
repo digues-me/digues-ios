@@ -180,6 +180,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
             guard nativeCheckKey != nil else { return }
             let nativeType = await WebxdcNativeStore.shared.load(
                 accountId: actions.accountId, messageId: message.id, file: message.file)
+            if nativeType != nil {
+                PresenceStore.shared.markNativeSupported(accountId: actions.accountId, chatId: message.chatId)
+            }
             if nativeType == .askV1 {
                 await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
             } else if nativeType == .botConfigV1 {

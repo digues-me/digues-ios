@@ -411,7 +411,8 @@ final class ChatStore {
             await customPrepare(messages)
         } else {
             await ChatStore.prepareMedia(
-                messages, accountId: accountId, isOneToOneBotChat: isOneToOneBotChat, client: client)
+                messages, accountId: accountId, isOneToOneBotChat: isOneToOneBotChat,
+                suppressesLinkPreviews: isWebxdcNativeBotChat, client: client)
         }
     }
 
@@ -479,7 +480,8 @@ final class ChatStore {
                 LinkPreviewStore.setHidden(false, accountId: accountId, messageId: pendingId, in: linkPreviewDefaults)
             }
         }
-        let image = linkPreview.flatMap { preview in
+        let effectiveLinkPreview = isWebxdcNativeBotChat ? nil : linkPreview
+        let image = effectiveLinkPreview.flatMap { preview in
             preview.imageFile.map { LinkPreviewStore.directory.appendingPathComponent($0) }
                 .map { (file: $0, width: Int(preview.imageWidth), height: Int(preview.imageHeight)) }
         }
@@ -887,6 +889,14 @@ final class ChatStore {
     var isOneToOneBotChat: Bool {
         guard let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat else { return false }
         return peer?.isBot == true
+    }
+
+    /// True when this is a 1:1 chat with a bot that supports `webxdc-native`.
+    var isWebxdcNativeBotChat: Bool {
+        guard isOneToOneBotChat else { return false }
+        return PresenceStore.shared.hasNativeSupport(accountId: accountId, chatId: chatId)
+            || BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
+            || BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId) != nil
     }
 
     func canDeleteForAll(_ message: ChatMessage) -> Bool {
