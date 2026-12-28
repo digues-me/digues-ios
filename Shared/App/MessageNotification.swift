@@ -319,10 +319,10 @@ struct PushBanner {
 
 extension ChatMessage {
     /// Matches `BotAvatarManifest.maxArchiveBytes` (1 MiB) so the notification extension shares the same bound.
-    nonisolated static let maxSilentNativePackBytes = 1_048_576
+    nonisolated static let maxSilentNativeAppBytes = 1_048_576
 
     /// Known manifest display names and archive suffixes for silent `webxdc-native` bot packs.
-    nonisolated var hasSilentNativePackName: Bool {
+    nonisolated var hasSilentNativeAppName: Bool {
         guard let lower = fileName?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() else { return false }
         return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
             || lower == "bot avatar" || lower == "presence" || lower == "bot settings"
@@ -338,9 +338,9 @@ extension ChatMessage {
         let state = downloadState ?? "Done"
         guard !isOutgoing,
             ["Available", "InProgress", "Failure"].contains(state),
-            let bytes = fileBytes, bytes > 0, bytes <= Self.maxSilentNativePackBytes
+            let bytes = fileBytes, bytes > 0, bytes <= Self.maxSilentNativeAppBytes
         else { return false }
-        if state == "Failure", !hasSilentNativePackName { return false }
+        if state == "Failure", !hasSilentNativeAppName { return false }
         if let lower = fileName?.lowercased(),
             lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
         {
@@ -356,7 +356,7 @@ extension ChatMessage {
     /// or still arriving as a named silent Mini App Pre-Message. Callers must still verify a 1:1 bot chat.
     nonisolated var isSilentNativeWebxdcCandidate: Bool {
         guard !isOutgoing else { return false }
-        if isPendingWebxdcPreMessage { return hasSilentNativePackName }
+        if isPendingWebxdcPreMessage { return hasSilentNativeAppName }
         guard viewType == "Webxdc", (downloadState ?? "Done") == "Done", let lower = fileName?.lowercased() else {
             return false
         }
@@ -366,7 +366,7 @@ extension ChatMessage {
 
 extension MessageNotification {
     /// True when `msgId` is an incoming silent `webxdc-native` bot pack (`presence`, `bot-avatar`, `bot-config`) in a 1:1 bot chat.
-    static func isSilentNativeBotPack(
+    static func isSilentNativeBotApp(
         _ chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient
     ) async -> Bool {
         guard chat.chatType == "Single",
@@ -402,7 +402,7 @@ extension MessageNotification {
     /// the chat's latest one. Silent `webxdc-native` bot packs (`.avatar.xdc` / `.presence.xdc` / `.config.xdc`) never notify.
     static func notifies(_ chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient) async throws -> Bool {
         if !chat.isMuted {
-            return !(await isSilentNativeBotPack(chat, accountId: accountId, msgId: msgId, client: client))
+            return !(await isSilentNativeBotApp(chat, accountId: accountId, msgId: msgId, client: client))
         }
         guard chat.chatType == "Group",
             try await client.getConfig(accountId: accountId, key: "ui.mute_mentions_if_muted") != "1"
@@ -458,7 +458,7 @@ extension MessageNotification {
                     let source = try? await client.getMessage(accountId: message.accountId, messageId: message.msgId)
                     let webxdcMsgId =
                         source?.systemMessageType == "WebxdcInfoMessage" ? (source?.parentId ?? message.msgId) : message.msgId
-                    if await isSilentNativeBotPack(chat, accountId: message.accountId, msgId: webxdcMsgId, client: client) {
+                    if await isSilentNativeBotApp(chat, accountId: message.accountId, msgId: webxdcMsgId, client: client) {
                         continue
                     }
                     let appName =

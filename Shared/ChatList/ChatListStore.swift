@@ -343,7 +343,7 @@ final class ChatListStore {
                 sawIncomplete = true
                 continue
             }
-            if await WebxdcNativeStore.isSilentPack(message, client: client, accountId: accountId, knownBot: true) {
+            if await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId, knownBot: true) {
                 continue
             }
             let rawSummary =
@@ -405,7 +405,7 @@ final class ChatListStore {
                     guard case .message(let message) = result else { continue }
                     let coreSummary = coreSummaries[msgId] ?? ""
                     if singleIds.contains(msgId),
-                        await WebxdcNativeStore.isSilentPack(message, client: client, accountId: accountId)
+                        await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId)
                     {
                         if let fallback = await previousVisibleSummary(in: message.chatId, before: msgId) {
                             if message.isPendingWebxdcPreMessage {

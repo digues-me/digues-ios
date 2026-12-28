@@ -117,7 +117,7 @@ struct WebxdcPresenceAndAvatarTests {
         #expect(BotAvatarManifest.parse(badExt) == nil)
     }
 
-    @Test @MainActor func downloadPendingNativePacksDedupesAndCapsNewestFour() async throws {
+    @Test @MainActor func downloadPendingNativeAppsDedupesAndCapsNewestFour() async throws {
         let core = FakeChatCore(singleContactId: 5, isBotPeer: true)
         let events = EventDispatcher(client: core)
         let store = PresenceStore.shared
@@ -127,16 +127,16 @@ struct WebxdcPresenceAndAvatarTests {
         defer { store.forget(accountId: accountId) }
 
         core.hold("download_full_message#4")
-        store.downloadPendingNativePacks(accountId: accountId, chatId: chatId, messageIds: [1, 2, 3, 4, 5, 6])
+        store.downloadPendingNativeApps(accountId: accountId, chatId: chatId, messageIds: [1, 2, 3, 4, 5, 6])
         // Overlapping call while the batch is in flight must not double-request ids 6..3.
-        store.downloadPendingNativePacks(accountId: accountId, chatId: chatId, messageIds: [3, 4, 5, 6])
+        store.downloadPendingNativeApps(accountId: accountId, chatId: chatId, messageIds: [3, 4, 5, 6])
         try await core.waitUntilHeld("download_full_message#4")
         #expect(core.calls("download_full_message") == 4)
         core.release("download_full_message#4")
 
         // Next batch after 6..3 succeed must filter out already-requested ids first, then fetch 2 and 1.
         core.hold("download_full_message#6")
-        store.downloadPendingNativePacks(accountId: accountId, chatId: chatId, messageIds: [1, 2, 3, 4, 5, 6])
+        store.downloadPendingNativeApps(accountId: accountId, chatId: chatId, messageIds: [1, 2, 3, 4, 5, 6])
         try await core.waitUntilHeld("download_full_message#6")
         #expect(core.calls("download_full_message") == 6)
         core.release("download_full_message#6")

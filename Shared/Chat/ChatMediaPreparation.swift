@@ -76,7 +76,7 @@ extension ChatStore {
                             || (resolution == .supported(.askV1)
                                 && AskStore.shared.state(accountId: accountId, messageId: message.id) == nil)
                             || (resolution == .supported(.botAvatarV1)
-                                && BotAvatarStore.shared.pack(accountId: accountId, chatId: message.chatId) == nil)
+                                && BotAvatarStore.shared.avatar(accountId: accountId, chatId: message.chatId) == nil)
                             || (resolution == .supported(.botConfigV1)
                                 && BotConfigStore.shared.state(accountId: accountId, messageId: message.id) == nil)
                         if needsNativeLoad {

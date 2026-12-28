@@ -74,7 +74,7 @@ struct BotAvatarManifest: Sendable, Equatable {
 }
 
 /// Validated, unpacked `bot-avatar` v1 pack ready to render in the chat header.
-struct BotAvatarPack: Sendable {
+struct BotAvatar: Sendable {
     struct AnimatedFrame: Sendable {
         let image: CGImage
         let duration: TimeInterval
@@ -110,12 +110,12 @@ enum BotAvatarLoader {
         "org.webmproject.webp",
     ]
 
-    @concurrent nonisolated static func load(file: String, keyPrefix: String) async -> BotAvatarPack? {
+    @concurrent nonisolated static func load(file: String, keyPrefix: String) async -> BotAvatar? {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: file), options: .alwaysMapped) else { return nil }
         return parse(archiveData: data, keyPrefix: keyPrefix)
     }
 
-    nonisolated static func parse(archiveData: Data, keyPrefix: String) -> BotAvatarPack? {
+    nonisolated static func parse(archiveData: Data, keyPrefix: String) -> BotAvatar? {
         guard archiveData.count <= BotAvatarManifest.maxArchiveBytes,
             let archive = StickerPackArchive(archiveData)
         else { return nil }
@@ -138,45 +138,45 @@ enum BotAvatarLoader {
             let posterImage = decodeValidPosterImage(posterData)
         else { return nil }
 
-        var clips: [PresenceKind: BotAvatarPack.StateClip] = [:]
-        var decodedByFile: [String: BotAvatarPack.Media] = [:]
+        var clips: [PresenceKind: BotAvatar.StateClip] = [:]
+        var decodedByFile: [String: BotAvatar.Media] = [:]
         var decodedBytes = posterImage.bytesPerRow * posterImage.height
-        let maxPackDecodedBytes = 16 * 1024 * 1024
+        let maxAvatarDecodedBytes = 16 * 1024 * 1024
         for (kind, spec) in manifest.states {
-            let media: BotAvatarPack.Media
+            let media: BotAvatar.Media
             if let reused = decodedByFile[spec.file] {
                 media = reused
             } else {
                 guard let raw = archive.read(spec.file, limit: BotAvatarManifest.maxLottieBytes) else { return nil }
-                let parsed: BotAvatarPack.Media?
+                let parsed: BotAvatar.Media?
                 if spec.file.hasSuffix(".tgs") {
                     parsed = LottieSticker.gunzip(raw, limit: BotAvatarManifest.maxLottieBytes)
                         .flatMap(LottieSticker.parseJSON)
-                        .map(BotAvatarPack.Media.lottie)
+                        .map(BotAvatar.Media.lottie)
                 } else if spec.file.hasSuffix(".json") {
-                    parsed = LottieSticker.parseJSON(raw).map(BotAvatarPack.Media.lottie)
+                    parsed = LottieSticker.parseJSON(raw).map(BotAvatar.Media.lottie)
                 } else if spec.file.hasSuffix(".png") {
-                    parsed = decodeValidAnimatedFrames(raw, maxFrames: 1).map(BotAvatarPack.Media.frames)
+                    parsed = decodeValidAnimatedFrames(raw, maxFrames: 1).map(BotAvatar.Media.frames)
                 } else {
-                    parsed = decodeValidAnimatedFrames(raw).map(BotAvatarPack.Media.frames)
+                    parsed = decodeValidAnimatedFrames(raw).map(BotAvatar.Media.frames)
                 }
                 guard let parsed else { return nil }
                 if case .frames(let frames) = parsed {
                     let frameBytes = frames.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
                     decodedBytes += frameBytes
-                    guard decodedBytes <= maxPackDecodedBytes else { return nil }
+                    guard decodedBytes <= maxAvatarDecodedBytes else { return nil }
                 }
                 decodedByFile[spec.file] = parsed
                 media = parsed
             }
-            clips[kind] = BotAvatarPack.StateClip(
+            clips[kind] = BotAvatar.StateClip(
                 media: media,
                 loop: spec.loop,
                 cacheKey: "\(keyPrefix)#rev\(manifest.rev)#\(spec.file)"
             )
         }
 
-        return BotAvatarPack(
+        return BotAvatar(
             rev: manifest.rev, posterImage: posterImage, states: clips, estimatedDecodedBytes: decodedBytes)
     }
 
@@ -189,7 +189,7 @@ enum BotAvatarLoader {
 
     private nonisolated static func decodeValidAnimatedFrames(
         _ data: Data, maxFrames: Int = BotAvatarManifest.maxStateFrames
-    ) -> [BotAvatarPack.AnimatedFrame]? {
+    ) -> [BotAvatar.AnimatedFrame]? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
             let uti = CGImageSourceGetType(source) as String?,
             allowedPosterTypes.contains(uti)
@@ -205,7 +205,7 @@ enum BotAvatarLoader {
             kCGImageSourceThumbnailMaxPixelSize: 224,
         ]
 
-        var frames: [BotAvatarPack.AnimatedFrame] = []
+        var frames: [BotAvatar.AnimatedFrame] = []
         frames.reserveCapacity(count)
         for index in 0..<count {
             guard let props = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
@@ -218,7 +218,7 @@ enum BotAvatarLoader {
             else { return nil }
 
             let delay = frameDelay(from: props)
-            frames.append(BotAvatarPack.AnimatedFrame(image: image, duration: delay))
+            frames.append(BotAvatar.AnimatedFrame(image: image, duration: delay))
         }
         return frames
     }

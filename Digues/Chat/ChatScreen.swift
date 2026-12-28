@@ -120,8 +120,8 @@ private struct ChatScreenContent: View {
     private var activePresence: PresenceStore.ActivePresence? {
         PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId)
     }
-    private var botAvatarPack: BotAvatarPack? {
-        BotAvatarStore.shared.pack(accountId: store.accountId, chatId: store.chatId)
+    private var botAvatar: BotAvatar? {
+        BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId)
     }
     /// 1:1 bots with `webxdc-native` support and an avatar automatically use the centered header with live status below.
     private var usesCenteredBotHeader: Bool {
@@ -129,9 +129,9 @@ private struct ChatScreenContent: View {
             store.chat?.chatType == "Single",
             store.peer?.isBot == true
         else { return false }
-        let hasAvatar = botAvatarPack != nil || store.chat?.profileImage != nil || seed?.avatarPath != nil
+        let hasAvatar = botAvatar != nil || store.chat?.profileImage != nil || seed?.avatarPath != nil
         guard hasAvatar else { return false }
-        return botAvatarPack != nil
+        return botAvatar != nil
             || PresenceStore.shared.hasNativeSupport(accountId: store.accountId, chatId: store.chatId)
     }
     private var effectiveHeaderStyle: ChatHeaderStyle {
@@ -916,7 +916,7 @@ private struct ChatScreenContent: View {
                         seed: seed,
                         subtitle: subtitle,
                         isBotHeader: store.isOneToOneBotChat,
-                        botAvatarPack: BotAvatarStore.shared.pack(accountId: store.accountId, chatId: store.chatId),
+                        botAvatar: BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId),
                         presence: PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId),
                         isDeviceChat: isDeviceChat,
                         isHiddenForSelection: isSelecting,
@@ -985,7 +985,7 @@ private struct ChatScreenContent: View {
                             let chatId = store.chatId
                             let client = session.client
                             Task {
-                                let silent = await MessageNotification.isSilentNativeBotPack(
+                                let silent = await MessageNotification.isSilentNativeBotApp(
                                     chat, accountId: accountId, msgId: msgId, client: client)
                                 guard !silent, store.isVisible, !VoicePlayback.shared.recording else { return }
                                 let mutedNow =
@@ -1015,7 +1015,7 @@ private struct ChatScreenContent: View {
                     {
                         PresenceStore.shared.syncBotChat(
                             accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
-                        PresenceStore.shared.downloadPendingNativePacks(
+                        PresenceStore.shared.downloadPendingNativeApps(
                             accountId: store.accountId, chatId: store.chatId, messageIds: store.pendingWebxdcIds)
                     }
                 }
@@ -1228,7 +1228,7 @@ private struct ChatScreenContent: View {
             isBot: true,
             isGroup: false
         )
-        PresenceStore.shared.downloadPendingNativePacks(
+        PresenceStore.shared.downloadPendingNativeApps(
             accountId: store.accountId,
             chatId: store.chatId,
             messageIds: store.pendingWebxdcIds

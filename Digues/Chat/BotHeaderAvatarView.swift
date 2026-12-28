@@ -6,7 +6,7 @@ struct BotHeaderAvatarView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let size: CGFloat
-    let avatarPack: BotAvatarPack?
+    let avatar: BotAvatar?
     let presence: PresenceStore.ActivePresence?
     var elevated: Bool = false
 
@@ -29,8 +29,8 @@ struct BotHeaderAvatarView: View {
 
     var body: some View {
         ZStack {
-            if let avatarPack {
-                customAvatarContent(avatarPack)
+            if let avatar {
+                customAvatarContent(avatar)
             } else {
                 defaultAvatarContent
             }
@@ -56,11 +56,11 @@ struct BotHeaderAvatarView: View {
     }
 
     @ViewBuilder
-    private func customAvatarContent(_ pack: BotAvatarPack) -> some View {
-        if shouldAnimate, let clip = pack.clip(for: activeKind) {
+    private func customAvatarContent(_ avatar: BotAvatar) -> some View {
+        if shouldAnimate, let clip = avatar.clip(for: activeKind) {
             BotAvatarLottiePlayer(
                 clip: clip,
-                posterImage: pack.posterImage,
+                posterImage: avatar.posterImage,
                 size: size,
                 onFinishedNonLooping: {
                     if let presence, presence.kind == .done || presence.kind == .error {
@@ -68,7 +68,7 @@ struct BotHeaderAvatarView: View {
                     }
                 }
             )
-        } else if let clip = pack.clip(for: activeKind),
+        } else if let clip = avatar.clip(for: activeKind),
             case .frames(let frames) = clip.media,
             let still = frames.first?.image
         {
@@ -76,7 +76,7 @@ struct BotHeaderAvatarView: View {
                 .resizable()
                 .scaledToFill()
         } else {
-            Image(decorative: pack.posterImage, scale: 1)
+            Image(decorative: avatar.posterImage, scale: 1)
                 .resizable()
                 .scaledToFill()
         }
@@ -150,7 +150,7 @@ struct BotHeaderAvatarView: View {
 
 /// Lightweight ThorVG frame player for a single `bot-avatar` state clip, respecting `loop` and pausing off-screen.
 private struct BotAvatarLottiePlayer: View {
-    let clip: BotAvatarPack.StateClip
+    let clip: BotAvatar.StateClip
     let posterImage: CGImage
     let size: CGFloat
     let onFinishedNonLooping: () -> Void

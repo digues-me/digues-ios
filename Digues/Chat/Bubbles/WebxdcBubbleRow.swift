@@ -37,7 +37,7 @@ struct WebxdcBubbleRow<Meta: View>: View {
             return String(localized: "Live status channel")
         }
         if nativeType == .botAvatarV1 {
-            return String(localized: "Animated avatar pack")
+            return String(localized: "Animated avatar")
         }
         if nativeType == .botConfigV1 {
             return String(localized: "Settings")

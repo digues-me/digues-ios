@@ -109,7 +109,7 @@ struct StorageItem: Identifiable {
                         continue
                     }
                     guard isBot else { continue }
-                    if await WebxdcNativeStore.isSilentPack(
+                    if await WebxdcNativeStore.isSilentApp(
                         message, client: client, accountId: accountId, knownBot: true)
                     {
                         protectedIds.insert(message.id)

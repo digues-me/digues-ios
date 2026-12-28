@@ -200,7 +200,7 @@ import Observation
     }
 
     /// Triggers bounded, session-deduped downloads for pending `webxdc-native` pre-messages in a 1:1 bot chat.
-    func downloadPendingNativePacks(accountId: Int, chatId: Int, messageIds: Set<Int>) {
+    func downloadPendingNativeApps(accountId: Int, chatId: Int, messageIds: Set<Int>) {
         guard let client, !messageIds.isEmpty else { return }
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
         let eligible = Array(

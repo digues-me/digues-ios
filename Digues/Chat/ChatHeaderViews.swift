@@ -211,7 +211,7 @@ struct ChatCenteredHeaderView: View {
     let seed: ChatListItem?
     let subtitle: String?
     var isBotHeader: Bool = false
-    var botAvatarPack: BotAvatarPack? = nil
+    var botAvatar: BotAvatar? = nil
     var presence: PresenceStore.ActivePresence? = nil
     let isDeviceChat: Bool
     let isHiddenForSelection: Bool
@@ -239,7 +239,7 @@ struct ChatCenteredHeaderView: View {
                     chat: chat,
                     seed: seed,
                     size: avatarSize,
-                    avatarPack: botAvatarPack,
+                    avatar: botAvatar,
                     presence: presence,
                     elevated: isBotHeader
                 )

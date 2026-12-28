@@ -179,7 +179,7 @@ extension AppModel {
             guard profiles.profiles.contains(where: { $0.id == accountId }) else { return }
             let source = try? await client.getMessage(accountId: accountId, messageId: msgId)
             let webxdcMsgId = source?.systemMessageType == "WebxdcInfoMessage" ? (source?.parentId ?? msgId) : msgId
-            if await MessageNotification.isSilentNativeBotPack(chat, accountId: accountId, msgId: webxdcMsgId, client: client) {
+            if await MessageNotification.isSilentNativeBotApp(chat, accountId: accountId, msgId: webxdcMsgId, client: client) {
                 return
             }
             let isLocked = ChatLockPreferences.isLocked(accountId: accountId, chatId: chatId)

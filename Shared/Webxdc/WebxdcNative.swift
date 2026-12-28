@@ -193,7 +193,7 @@ enum WebxdcNativeTrust {
 
     /// True for an incoming silent `webxdc-native` bot pack (`.presence.xdc`, `.avatar.xdc`, `.config.xdc`),
     /// optionally including unresolved pending pre-messages under 1 MiB.
-    static func isSilentPack(
+    static func isSilentApp(
         _ message: ChatMessage,
         client: any CoreClient,
         accountId: Int,
@@ -254,7 +254,7 @@ enum WebxdcNativeTrust {
                 guard case .message(let message) = byId[id] else {
                     throw ClearHistoryError.incompleteRead
                 }
-                if await isSilentPack(
+                if await isSilentApp(
                     message, client: client, accountId: accountId, knownBot: true, includePendingPreMessages: true)
                 {
                     retained = true

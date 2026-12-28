@@ -226,7 +226,7 @@ final class PeerInfoStore {
                                 == true
                             botBySender[message.fromId] = isBot
                         }
-                        let silent = await WebxdcNativeStore.isSilentPack(
+                        let silent = await WebxdcNativeStore.isSilentApp(
                             message, client: client, accountId: accountId, knownBot: botBySender[message.fromId])
                         if !silent { visible.append(message) }
                     }
