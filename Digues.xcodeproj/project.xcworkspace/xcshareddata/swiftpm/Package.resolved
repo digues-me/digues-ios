@@ -1,12 +1,12 @@
 {
-  "originHash" : "a336d53937920838e02c91191599014009e7e392ff1e718af2f6e7a5adef3e7e",
+  "originHash" : "4c46ec15d4e8aa8564ef11f382a5394b89656ee6268ea95dfb6e86291d201089",
   "pins" : [
     {
       "identity" : "chatmail-swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/digues-me/chatmail-swift",
       "state" : {
-        "revision" : "665e527f42e3bbd6900851a24d656dd097c4c9f8"
+        "revision" : "9ff2e345cb7b38aedfdb251bce13e7927ffe7d70"
       }
     },
     {
