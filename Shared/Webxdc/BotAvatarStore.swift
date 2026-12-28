@@ -5,9 +5,15 @@ import Observation
 @MainActor @Observable final class BotAvatarStore {
     static let shared = BotAvatarStore()
 
+    private static let maxCachedPacks = 8
+    private static let maxTotalDecodedBytes = 32 * 1024 * 1024
+
     private var packs: [PresenceStore.ChatKey: BotAvatarPack] = [:]
+    @ObservationIgnored private var messageIdByChat: [PresenceStore.ChatKey: Int] = [:]
+    @ObservationIgnored private var accessOrder: [PresenceStore.ChatKey] = []
     @ObservationIgnored private var inspectedMessages: Set<WebxdcStore.Key> = []
     @ObservationIgnored private var inFlight: [WebxdcStore.Key: Task<BotAvatarPack?, Never>] = [:]
+    @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
 
     private init() {}
 
@@ -16,10 +22,28 @@ import Observation
     }
 
     func forget(accountId: Int) {
+        accountGenerations[accountId, default: 0] += 1
         packs = packs.filter { $0.key.accountId != accountId }
+        messageIdByChat = messageIdByChat.filter { $0.key.accountId != accountId }
+        accessOrder.removeAll { $0.accountId == accountId }
         inspectedMessages = inspectedMessages.filter { $0.accountId != accountId }
         for (key, task) in inFlight where key.accountId == accountId { task.cancel() }
         inFlight = inFlight.filter { $0.key.accountId != accountId }
+    }
+
+    private func evictIfNeeded(keeping protectedKey: PresenceStore.ChatKey) {
+        var totalBytes = packs.values.reduce(0) { $0 + $1.estimatedDecodedBytes }
+        while packs.count > Self.maxCachedPacks || totalBytes > Self.maxTotalDecodedBytes,
+            let oldest = accessOrder.first(where: { $0 != protectedKey })
+        {
+            accessOrder.removeAll { $0 == oldest }
+            if let removed = packs.removeValue(forKey: oldest) {
+                totalBytes -= removed.estimatedDecodedBytes
+            }
+            if let oldMsgId = messageIdByChat.removeValue(forKey: oldest) {
+                inspectedMessages.remove(WebxdcStore.Key(accountId: oldest.accountId, messageId: oldMsgId))
+            }
+        }
     }
 
     /// Validates and ingests a `.avatar.xdc` message if it passes trust rules and has a higher `rev`.
@@ -39,6 +63,7 @@ import Observation
         let msgKey = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard !inspectedMessages.contains(msgKey) else { return }
 
+        let startedAccountGen = accountGenerations[accountId] ?? 0
         let task: Task<BotAvatarPack?, Never>
         if let existing = inFlight[msgKey] {
             task = existing
@@ -55,7 +80,7 @@ import Observation
         if inFlight[msgKey] == task {
             inFlight.removeValue(forKey: msgKey)
         }
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedAccountGen else { return }
         guard let loaded else {
             if FileManager.default.fileExists(atPath: file) {
                 inspectedMessages.insert(msgKey)
@@ -69,6 +94,10 @@ import Observation
             return
         }
         packs[chatKey] = loaded
+        messageIdByChat[chatKey] = messageId
+        accessOrder.removeAll { $0 == chatKey }
+        accessOrder.append(chatKey)
+        evictIfNeeded(keeping: chatKey)
         PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: chatId)
     }
 }

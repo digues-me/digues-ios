@@ -153,21 +153,8 @@ struct PresenceEvent: Sendable, Equatable {
 
     /// Plain-text sanitization per `spec/core.md` section 5 (strips Cc, bidi marks, U+2028/U+2029; preserves ZWJ/VS).
     nonisolated static func sanitizeSingleLine(_ value: String, minLength: Int, maxLength: Int) -> String? {
-        var scalars = String.UnicodeScalarView()
-        for scalar in value.unicodeScalars {
-            let v = scalar.value
-            if v <= 0x1F || (v >= 0x7F && v <= 0x9F) || v == 0x2028 || v == 0x2029 { continue }
-            if v == 0x061C || v == 0x200E || v == 0x200F || (v >= 0x202A && v <= 0x202E)
-                || (v >= 0x2066 && v <= 0x2069)
-            {
-                continue
-            }
-            scalars.append(scalar)
-        }
-        let cleaned = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
-        let count = cleaned.unicodeScalars.count
-        guard count >= minLength, count <= maxLength else { return nil }
-        return cleaned
+        WebxdcTextSanitizer.sanitize(
+            value, minCodePoints: minLength, maxCodePoints: maxLength, multiline: false, stripLineSeparators: true)
     }
 }
 

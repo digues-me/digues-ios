@@ -521,6 +521,45 @@ struct MessageNotificationTests {
         humanCore.setFileBytes(1, 253_000)
         #expect(try await MessageNotification.notifies(singleChat, accountId: 1, msgId: 1, client: humanCore))
     }
+
+    @Test func renamedSilentPackOnDiskSuppressesNotificationAndDisguisedConfigStillNotifies() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("digues-notify-xdc-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let renamedSilentURL = dir.appendingPathComponent("renamed.xdc")
+        try StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(name: "native.json", data: Data(#"{"schema":1,"type":"bot-config","version":1}"#.utf8))
+        ]).write(to: renamedSilentURL)
+
+        let disguisedURL = dir.appendingPathComponent("fake.config.xdc")
+        try StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(name: "index.html", data: Data("<html></html>".utf8))
+        ]).write(to: disguisedURL)
+
+        let singleChat = try JSONDecoder().decode(
+            ChatInfo.self,
+            from: Data(
+                """
+                {"id":10,"name":"Bot","color":"#876492","chatType":"Single","archived":false,"pinned":false,
+                 "isMuted":false,"isSelfTalk":false,"isDeviceChat":false,"isContactRequest":false}
+                """.utf8))
+
+        let botCore = FakeChatCore(singleContactId: 5, isBotPeer: true)
+        botCore.setIncoming([1, 2])
+        botCore.setViewType(1, "Webxdc")
+        botCore.setApp(1, file: renamedSilentURL.path)
+        botCore.setDownloadState(1, "Done")
+        botCore.setFileName(1, "renamed.xdc")
+
+        botCore.setViewType(2, "Webxdc")
+        botCore.setApp(2, file: disguisedURL.path)
+        botCore.setDownloadState(2, "Done")
+        botCore.setFileName(2, "fake.config.xdc")
+
+        #expect(try await !MessageNotification.notifies(singleChat, accountId: 1, msgId: 1, client: botCore))
+        #expect(try await MessageNotification.notifies(singleChat, accountId: 1, msgId: 2, client: botCore))
+    }
 }
 
 private final class ReplyStubCore: CoreClient, @unchecked Sendable {

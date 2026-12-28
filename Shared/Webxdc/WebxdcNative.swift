@@ -201,14 +201,21 @@ enum WebxdcNativeTrust {
         includePendingPreMessages: Bool = false
     ) async -> Bool {
         guard !message.isOutgoing else { return false }
+        if let knownBot, !knownBot { return false }
+        let isDownloadedWebxdc = message.viewType == "Webxdc" && (message.downloadState ?? "Done") == "Done"
+        let hasFileOnDisk = message.file.map { FileManager.default.fileExists(atPath: $0) } ?? false
         let isSilent: Bool
-        if message.isSilentNativeWebxdcCandidate || (includePendingPreMessages && message.isPendingWebxdcPreMessage) {
-            isSilent = true
-        } else if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
-            let nativeType = await WebxdcNativeStore.shared.load(
+        if isDownloadedWebxdc && hasFileOnDisk {
+            // Downloaded archives on disk must verify via `native.json` so disguised filenames never masquerade as silent.
+            if let nativeType = await WebxdcNativeStore.shared.load(
                 accountId: accountId, messageId: message.id, file: message.file)
-        {
-            isSilent = nativeType.isSilent
+            {
+                isSilent = nativeType.isSilent
+            } else {
+                isSilent = false
+            }
+        } else if message.isSilentNativeWebxdcCandidate || (includePendingPreMessages && message.isPendingWebxdcPreMessage) {
+            isSilent = true
         } else {
             isSilent = false
         }
@@ -268,6 +275,80 @@ enum WebxdcNativeTrust {
     }
 }
 
+/// Shared plain-text sanitizer for `webxdc-native` specs (strips Cc, bidi marks, optional U+2028/U+2029, preserves ZWJ/VS).
+enum WebxdcTextSanitizer {
+    private nonisolated static func isECMAScriptWhitespace(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
+            return true
+        default:
+            return false
+        }
+    }
+
+    private nonisolated static func trimECMAScript(_ scalars: String.UnicodeScalarView) -> String {
+        var start = scalars.startIndex
+        var end = scalars.endIndex
+        while start < end && isECMAScriptWhitespace(scalars[start]) {
+            start = scalars.index(after: start)
+        }
+        while end > start {
+            let prev = scalars.index(before: end)
+            guard isECMAScriptWhitespace(scalars[prev]) else { break }
+            end = prev
+        }
+        return String(scalars[start..<end])
+    }
+
+    nonisolated static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
+        let v = scalar.value
+        return v == 0x061C
+            || v == 0x200E || v == 0x200F
+            || (0x202A...0x202E).contains(v)
+            || (0x2066...0x2069).contains(v)
+    }
+
+    nonisolated static func isDisallowedControl(
+        _ scalar: Unicode.Scalar, multiline: Bool, allowTab: Bool = false, stripLineSeparators: Bool = true
+    ) -> Bool {
+        let v = scalar.value
+        if multiline && (v == 0x000A || (allowTab && v == 0x0009)) { return false }
+        if stripLineSeparators && (v == 0x2028 || v == 0x2029) { return true }
+        return v <= 0x001F || (0x007F...0x009F).contains(v)
+    }
+
+    nonisolated static func sanitize(
+        _ value: String,
+        minCodePoints: Int = 1,
+        maxCodePoints: Int,
+        multiline: Bool = false,
+        allowTab: Bool = false,
+        normalizeLineEndings: Bool = false,
+        trim: Bool = true,
+        stripLineSeparators: Bool = true
+    ) -> String? {
+        let input =
+            normalizeLineEndings
+            ? value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+            : value
+        var scalars = String.UnicodeScalarView()
+        scalars.reserveCapacity(input.unicodeScalars.count)
+        for scalar in input.unicodeScalars {
+            if isBidiControl(scalar)
+                || isDisallowedControl(
+                    scalar, multiline: multiline, allowTab: allowTab, stripLineSeparators: stripLineSeparators)
+            {
+                continue
+            }
+            scalars.append(scalar)
+        }
+        let cleaned = trim ? trimECMAScript(scalars) : String(scalars)
+        let count = cleaned.unicodeScalars.count
+        guard count >= minCodePoints, count <= maxCodePoints else { return nil }
+        return cleaned
+    }
+}
+
 /// Where opening a `Webxdc` message from a notification or service pill should land.
 enum WebxdcOpenDestination: Sendable, Equatable {
     /// Hidden silent bot pack (`presence`, `bot-avatar`, `bot-config`): never open HTML or scroll to it.
@@ -289,13 +370,17 @@ enum WebxdcOpenDestination: Sendable, Equatable {
         isStickerCatalog: (String?, String?) -> Bool = { _, _ in false }
     ) async -> WebxdcOpenDestination {
         if !target.isOutgoing, isOneToOneBotChat {
-            if target.isSilentNativeWebxdcCandidate { return .ignore }
-            if (target.downloadState ?? "Done") == "Done",
-                let nativeType = await WebxdcNativeStore.shared.load(
+            let isDownloadedWebxdc = target.viewType == "Webxdc" && (target.downloadState ?? "Done") == "Done"
+            let hasFileOnDisk = target.file.map { FileManager.default.fileExists(atPath: $0) } ?? false
+            if isDownloadedWebxdc && hasFileOnDisk {
+                if let nativeType = await WebxdcNativeStore.shared.load(
                     accountId: accountId, messageId: target.id, file: target.file)
-            {
-                if nativeType.isSilent { return .ignore }
-                if nativeType == .askV1 { return .scrollToMessage(target.id) }
+                {
+                    if nativeType.isSilent { return .ignore }
+                    if nativeType == .askV1 { return .scrollToMessage(target.id) }
+                }
+            } else if target.isSilentNativeWebxdcCandidate {
+                return .ignore
             }
         }
         if StickerPackInstall.isPack(target.fileName) {

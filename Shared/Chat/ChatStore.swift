@@ -506,6 +506,20 @@ final class ChatStore {
         }
     }
 
+    /// Sends a standalone bot command (such as `/config`) without clearing the user's unsent composer draft.
+    @discardableResult
+    func sendAuxiliaryCommand(_ text: String) async -> Bool {
+        guard chat?.canSend == true, chat?.isContactRequest != true else { return false }
+        do {
+            _ = try await sendMessage(fragment: nil, data: MessageData(text: text))
+            reload()
+            return true
+        } catch {
+            self.error = error.localizedDescription
+            return false
+        }
+    }
+
     /// Core accepts a text-only quote or a reference to the complete message. An id takes precedence over quotedText.
     private struct FragmentMessage: Encodable, Sendable {
         let data: MessageData

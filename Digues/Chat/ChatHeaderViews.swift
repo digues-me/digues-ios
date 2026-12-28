@@ -132,7 +132,7 @@ struct ChatHeaderToolbar: ToolbarContent {
 
     @ToolbarContentBuilder
     private var trailingActionsToolbar: some ToolbarContent {
-        if isOneToOneBotChat, let onRequestBotConfig {
+        if isOneToOneBotChat, !isContactRequest, let onRequestBotConfig {
             ToolbarItem(placement: .topBarTrailing) {
                 BotConfigHeaderButton(
                     accountId: accountId,

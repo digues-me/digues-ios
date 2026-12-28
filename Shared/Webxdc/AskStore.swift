@@ -6,12 +6,17 @@ import Observation
 @MainActor @Observable final class AskStore {
     static let shared = AskStore()
 
+    private static let maxTrackedCards = 64
+
     private var states: [WebxdcStore.Key: AskReducedState] = [:]
     private var drafts: [WebxdcStore.Key: AskDraft] = [:]
     private var errors: [WebxdcStore.Key: String] = [:]
+    @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
+    @ObservationIgnored private var accessOrder: [WebxdcStore.Key] = []
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
     @ObservationIgnored private var accountRefreshes: [Int: Coalescer] = [:]
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
+    @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
     @ObservationIgnored private var token: UUID?
@@ -24,6 +29,8 @@ import Observation
         states.removeAll()
         drafts.removeAll()
         errors.removeAll()
+        lastSerials.removeAll()
+        accessOrder.removeAll()
         loads.removeAll()
         accountRefreshes.removeAll()
         generations.removeAll()
@@ -33,12 +40,32 @@ import Observation
     }
 
     func forget(accountId: Int) {
+        accountGenerations[accountId, default: 0] += 1
         states = states.filter { $0.key.accountId != accountId }
         drafts = drafts.filter { $0.key.accountId != accountId }
         errors = errors.filter { $0.key.accountId != accountId }
+        lastSerials = lastSerials.filter { $0.key.accountId != accountId }
+        accessOrder.removeAll { $0.accountId == accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         generations = generations.filter { $0.key.accountId != accountId }
         accountRefreshes[accountId] = nil
+    }
+
+    private func touch(_ key: WebxdcStore.Key) {
+        accessOrder.removeAll { $0 == key }
+        accessOrder.append(key)
+        while accessOrder.count > Self.maxTrackedCards,
+            let evictIndex = accessOrder.firstIndex(where: { candidate in
+                candidate != key && drafts[candidate] == nil && states[candidate]?.pendingAction == nil
+            })
+        {
+            let evicted = accessOrder.remove(at: evictIndex)
+            states.removeValue(forKey: evicted)
+            errors.removeValue(forKey: evicted)
+            lastSerials.removeValue(forKey: evicted)
+            loads.removeValue(forKey: evicted)
+            generations.removeValue(forKey: evicted)
+        }
     }
 
     func state(accountId: Int, messageId: Int) -> AskReducedState? {
@@ -59,6 +86,9 @@ import Observation
 
     func setDraft(_ draft: AskDraft, accountId: Int, messageId: Int) {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        if let currentSeq = states[key]?.snapshot?.seq, draft.seq != currentSeq {
+            return
+        }
         drafts[key] = draft
         errors[key] = nil
     }
@@ -66,22 +96,26 @@ import Observation
     func load(accountId: Int, messageId: Int, client overrideClient: (any CoreClient)? = nil) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard let activeClient = overrideClient ?? client else { return }
+        touch(key)
         let reload = loads[key] ?? Coalescer()
         loads[key] = reload
         await reload.run { [self] in
             let startedGen = generations[key] ?? 0
+            let sinceSerial = lastSerials[key] ?? 0
+            let baseState = sinceSerial > 0 ? (states[key] ?? .empty) : .empty
             guard loads[key] === reload,
                 let json = try? await activeClient.request(
-                    "get_webxdc_status_updates", [accountId, messageId, 0], as: String.self),
+                    "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self),
                 loads[key] === reload,
                 (generations[key] ?? 0) == startedGen
             else { return }
-            let reduced = await Self.decodeAndReduceOffMain(json)
+            let result = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
-            if states[key] != reduced {
-                states[key] = reduced
+            lastSerials[key] = result.lastSerial
+            if states[key] != result.state {
+                states[key] = result.state
             }
-            if let nextSeq = reduced.snapshot?.seq, let existing = drafts[key], existing.seq != nextSeq {
+            if let nextSeq = result.state.snapshot?.seq, let existing = drafts[key], existing.seq != nextSeq {
                 drafts[key] = nil
             }
         }.value
@@ -138,6 +172,7 @@ import Observation
     ) async -> Bool {
         errors[key] = nil
         let submitGen = (generations[key] ?? 0) + 1
+        let startedAccountGen = accountGenerations[key.accountId] ?? 0
         generations[key] = submitGen
         states[key] = AskReducedState(snapshot: snapshot, pendingAction: encoded.action)
 
@@ -145,23 +180,30 @@ import Observation
             _ = try await client.request(
                 "send_webxdc_status_update", [key.accountId, key.messageId, encoded.json, nil as String?],
                 as: CoreNull.self)
+            guard (accountGenerations[key.accountId] ?? 0) == startedAccountGen else { return true }
             drafts[key] = nil
             // Reconcile with core after sending in case a bot snapshot arrived concurrently.
             Task { await load(accountId: key.accountId, messageId: key.messageId) }
             return true
         } catch {
+            guard (accountGenerations[key.accountId] ?? 0) == startedAccountGen else { return false }
+            lastSerials[key] = 0
             if generations[key] == submitGen, states[key]?.pendingAction == encoded.action,
                 states[key]?.snapshot == snapshot
             {
                 states[key] = current
+            } else {
+                Task { await load(accountId: key.accountId, messageId: key.messageId) }
             }
             errors[key] = error.localizedDescription
             return false
         }
     }
 
-    @concurrent private nonisolated static func decodeAndReduceOffMain(_ json: String) async -> AskReducedState {
-        AskReducer.decodeAndReduce(json: json)
+    @concurrent private nonisolated static func decodeAndReduceOffMain(
+        _ json: String, initial: AskReducedState, lastSerial: Int
+    ) async -> (state: AskReducedState, lastSerial: Int) {
+        AskReducer.decodeAndReduceIncremental(json: json, initial: initial, lastSerial: lastSerial)
     }
 
     private func handle(_ event: CoreEvent) {

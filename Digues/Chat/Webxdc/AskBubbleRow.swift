@@ -728,6 +728,11 @@ private struct AskMultiCard<Meta: View>: View {
                 meta: meta
             )
         }
+        .onChange(of: snapshot.seq) { _, _ in
+            advanceTask?.cancel()
+            advanceTask = nil
+            isAdvancing = false
+        }
         .onDisappear {
             advanceTask?.cancel()
             advanceTask = nil
@@ -769,9 +774,14 @@ private struct AskMultiCard<Meta: View>: View {
         isAdvancing = true
         advanceTask?.cancel()
         let nextPage = activePage + 1
+        let expectedSeq = snapshot.seq
         advanceTask = Task {
             do { try await Task.sleep(for: .milliseconds(200)) } catch { return }
-            var nextDraft = store.draft(accountId: accountId, messageId: messageId, seq: snapshot.seq)
+            guard !Task.isCancelled, snapshot.seq == expectedSeq else {
+                isAdvancing = false
+                return
+            }
+            var nextDraft = store.draft(accountId: accountId, messageId: messageId, seq: expectedSeq)
             nextDraft.currentPage = nextPage
             store.setDraft(nextDraft, accountId: accountId, messageId: messageId)
             isAdvancing = false

@@ -96,57 +96,20 @@ enum AskJSONValue: Sendable, Equatable {
 
 /// Plain-text sanitization per `webxdc-native` Core Spec section 5.
 enum AskTextSanitizer {
-    /// Matches ECMAScript `String.prototype.trim()` whitespace + line terminators (notably excludes U+200B).
-    private nonisolated static func isECMAScriptWhitespace(_ scalar: Unicode.Scalar) -> Bool {
-        switch scalar.value {
-        case 0x0009...0x000D, 0x0020, 0x00A0, 0x1680, 0x2000...0x200A, 0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF:
-            return true
-        default:
-            return false
-        }
-    }
-
-    private nonisolated static func trimECMAScript(_ scalars: String.UnicodeScalarView) -> String {
-        var start = scalars.startIndex
-        var end = scalars.endIndex
-        while start < end && isECMAScriptWhitespace(scalars[start]) {
-            start = scalars.index(after: start)
-        }
-        while end > start {
-            let prev = scalars.index(before: end)
-            guard isECMAScriptWhitespace(scalars[prev]) else { break }
-            end = prev
-        }
-        return String(scalars[start..<end])
-    }
-
     nonisolated static func isBidiControl(_ scalar: Unicode.Scalar) -> Bool {
-        let v = scalar.value
-        return v == 0x061C
-            || v == 0x200E || v == 0x200F
-            || (0x202A...0x202E).contains(v)
-            || (0x2066...0x2069).contains(v)
+        WebxdcTextSanitizer.isBidiControl(scalar)
     }
 
     nonisolated static func isDisallowedControl(_ scalar: Unicode.Scalar, multiline: Bool) -> Bool {
-        let v = scalar.value
-        if multiline && v == 0x000A { return false }
-        return v <= 0x001F || (0x007F...0x009F).contains(v)
+        WebxdcTextSanitizer.isDisallowedControl(scalar, multiline: multiline, stripLineSeparators: false)
     }
 
     /// Strips Unicode `Cc` (keeping `\n` when `multiline` is true) and bidi marks, keeps ZWJ and variation selectors,
     /// trims ECMAScript whitespace, and enforces `1...maxCodePoints` in Unicode scalar count.
     nonisolated static func sanitize(_ value: String, maxCodePoints: Int, multiline: Bool = false) -> String? {
-        var scalars = String.UnicodeScalarView()
-        scalars.reserveCapacity(value.unicodeScalars.count)
-        for scalar in value.unicodeScalars {
-            if isBidiControl(scalar) || isDisallowedControl(scalar, multiline: multiline) { continue }
-            scalars.append(scalar)
-        }
-        let cleaned = trimECMAScript(scalars)
-        let count = cleaned.unicodeScalars.count
-        guard count >= 1, count <= maxCodePoints else { return nil }
-        return cleaned
+        WebxdcTextSanitizer.sanitize(
+            value, minCodePoints: 1, maxCodePoints: maxCodePoints, multiline: multiline,
+            stripLineSeparators: false)
     }
 }
 
@@ -299,16 +262,40 @@ enum AskReducer {
     }
 
     nonisolated static func decodeAndReduce(json: String) -> AskReducedState {
-        guard let data = json.data(using: .utf8),
-            let root = AskJSONValue.parse(data),
-            case .array(let updates) = root
-        else { return .empty }
-        return reduce(updates)
+        decodeAndReduceIncremental(json: json, initial: .empty, lastSerial: 0).state
     }
 
-    nonisolated static func reduce(_ updates: [AskJSONValue]) -> AskReducedState {
-        var snapshot: AskSnapshot?
-        var pendingAction: AskPendingAction?
+    nonisolated static func decodeAndReduceIncremental(
+        json: String, initial: AskReducedState, lastSerial: Int
+    ) -> (state: AskReducedState, lastSerial: Int) {
+        guard let data = json.data(using: .utf8),
+            String(data: data, encoding: .utf8) != nil,
+            let rawUpdates = try? JSONSerialization.jsonObject(with: data, options: []) as? [Any]
+        else { return (initial, lastSerial) }
+        var maxSerial = lastSerial
+        var parsedUpdates: [AskJSONValue] = []
+        parsedUpdates.reserveCapacity(rawUpdates.count)
+        for item in rawUpdates {
+            guard let dict = item as? [String: Any] else { continue }
+            if let num = dict["serial"] as? NSNumber,
+                CFGetTypeID(num) != CFBooleanGetTypeID(),
+                let serial = Int(exactly: num.doubleValue),
+                serial > maxSerial
+            {
+                maxSerial = serial
+            }
+            if let itemData = try? JSONSerialization.data(withJSONObject: dict),
+                let parsed = AskJSONValue.parse(itemData)
+            {
+                parsedUpdates.append(parsed)
+            }
+        }
+        return (reduce(parsedUpdates, initial: initial), maxSerial)
+    }
+
+    nonisolated static func reduce(_ updates: [AskJSONValue], initial: AskReducedState = .empty) -> AskReducedState {
+        var snapshot: AskSnapshot? = initial.snapshot
+        var pendingAction: AskPendingAction? = initial.pendingAction
 
         for update in updates {
             guard let updateObject = update.objectValue,

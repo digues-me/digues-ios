@@ -154,12 +154,14 @@ struct BotConfigSheet: View {
         let id: String
         let label: String
         let isLegacySetting: Bool
+        let messageId: Int
+        let seq: Int
     }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @State private var timedOut = false
-    @State private var retryNonce = 0
+    @State private var isDiscovering = true
+    @State private var requestedConfig = false
     @State private var selectedTab: BotConfigTab = .identity
     @State private var openedDocumentId: String?
     @State private var selectedRoutineId: String?
@@ -222,13 +224,16 @@ struct BotConfigSheet: View {
         snapshot.settings.filter { !$0.id.hasPrefix("allow_") }
     }
 
-    private func allPermissions(in snapshot: BotConfigSnapshot) -> [(id: String, label: String, grantedAt: String?, isLegacy: Bool)] {
+    private func allPermissions(in snapshot: BotConfigSnapshot) -> [(
+        id: String, label: String, grantedAt: String?, isLegacy: Bool
+    )] {
         if !snapshot.permissions.isEmpty {
             return snapshot.permissions.map { ($0.id, $0.label, $0.grantedAt, false) }
         }
         return snapshot.settings.compactMap { setting in
             guard setting.id.hasPrefix("allow_") else { return nil }
-            let cleanLabel = setting.label.hasPrefix("Allow: ")
+            let cleanLabel =
+                setting.label.hasPrefix("Allow: ")
                 ? String(setting.label.dropFirst("Allow: ".count))
                 : setting.label
             return (setting.id, cleanLabel, nil, true)
@@ -240,32 +245,24 @@ struct BotConfigSheet: View {
             Group {
                 if let activeMessageId, let snapshot = reduced?.snapshot {
                     openContent(snapshot: snapshot, activeMessageId: activeMessageId)
-                } else if timedOut {
-                    timedOutView
-                } else {
+                } else if isDiscovering {
                     ProgressView()
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                         .background(Color(.systemGroupedBackground))
+                } else {
+                    requestConfigView
                 }
             }
-            .task(id: retryNonce) {
-                guard messageId == nil else { return }
-                timedOut = false
-                if await BotConfigStore.shared.discoverLatest(
-                    in: messages(), accountId: accountId, chatId: chatId) != nil
-                {
+            .task {
+                guard messageId == nil else {
+                    isDiscovering = false
                     return
                 }
-                onRequestConfig()
-                for _ in 0..<20 {
-                    do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
-                    if await BotConfigStore.shared.discoverLatest(
-                        in: messages(), accountId: accountId, chatId: chatId) != nil
-                    {
-                        return
-                    }
-                }
-                timedOut = true
+                isDiscovering = true
+                _ = await BotConfigStore.shared.discoverLatest(
+                    in: messages(), accountId: accountId, chatId: chatId)
+                guard !Task.isCancelled else { return }
+                isDiscovering = false
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -282,14 +279,23 @@ struct BotConfigSheet: View {
         }
     }
 
-    private var timedOutView: some View {
+    private var requestConfigView: some View {
         VStack(spacing: 12) {
-            Image(systemName: "gearshape")
-                .font(.system(size: 32))
-                .foregroundStyle(.secondary)
-            Button(String(localized: "Retry")) {
-                timedOut = false
-                retryNonce += 1
+            if requestedConfig {
+                ProgressView()
+                Text(String(localized: "Waiting for bot settings…"))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 32))
+                    .foregroundStyle(.secondary)
+                Text(String(localized: "No settings loaded yet"))
+                    .font(.headline)
+            }
+            Button(requestedConfig ? String(localized: "Request again") : String(localized: "Request settings")) {
+                requestedConfig = true
+                onRequestConfig()
             }
             .buttonStyle(.borderedProminent)
         }
@@ -380,7 +386,9 @@ struct BotConfigSheet: View {
 
     private func confirmRevoke(_ item: PendingRevokePermission) {
         guard let currentMsgId = self.activeMessageId,
+            currentMsgId == item.messageId,
             let currentSnap = self.reduced?.snapshot,
+            currentSnap.seq == item.seq,
             currentSnap.state == .open,
             self.reduced?.pendingAction == nil
         else { return }
@@ -403,7 +411,7 @@ struct BotConfigSheet: View {
         }
     }
 
-    // MARK: - Header & Tab Bar (O1 Muse style)
+    // MARK: - Header & Tab Bar
 
     @ViewBuilder
     private func profileHeader(snapshot: BotConfigSnapshot) -> some View {
@@ -419,14 +427,15 @@ struct BotConfigSheet: View {
                             endPoint: .bottomTrailing
                         )
                     )
-                Text(initial.isEmpty ? "B" : initial)
-                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                Text(verbatim: initial.isEmpty ? "B" : initial)
+                    .font(.largeTitle.weight(.bold))
+                    .fontDesign(.rounded)
                     .foregroundStyle(.white)
             }
             .frame(width: 88, height: 88)
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.35 : 0.12), radius: 10, y: 4)
 
-            Text(name)
+            Text(verbatim: name)
                 .font(.title.weight(.bold))
                 .multilineTextAlignment(.center)
 
@@ -437,7 +446,7 @@ struct BotConfigSheet: View {
                 if let model = activeModelLabel(in: snapshot) {
                     Text(
                         snapshot.state == .open
-                            ? "\(String(localized: "Connected")) · \(model)"
+                            ? String(localized: "Connected · \(model)")
                             : String(localized: "Closed")
                     )
                     .font(.subheadline)
@@ -504,7 +513,7 @@ struct BotConfigSheet: View {
             )
     }
 
-    // MARK: - Tab 1: Identity (Muse SOUL / MEMORY / RULES cards)
+    // MARK: - Tab 1: Identity
 
     @ViewBuilder
     private func identitySection(snapshot: BotConfigSnapshot) -> some View {
@@ -523,20 +532,20 @@ struct BotConfigSheet: View {
                 if soulDoc != nil || memoryDoc != nil {
                     HStack(spacing: 12) {
                         if let soulDoc {
-                            museDocumentCard(
+                            documentCard(
                                 doc: soulDoc,
                                 title: "SOUL",
-                                subtitle: String(localized: "PERSONALITY"),
+                                subtitle: String(localized: "Personality"),
                                 symbol: "heart.fill",
                                 colors: [Color(red: 0.49, green: 0.30, blue: 0.77), Color(red: 0.71, green: 0.53, blue: 0.87)],
                                 minHeight: 132
                             )
                         }
                         if let memoryDoc {
-                            museDocumentCard(
+                            documentCard(
                                 doc: memoryDoc,
                                 title: "MEMORY",
-                                subtitle: String(localized: "WHAT IT REMEMBERS"),
+                                subtitle: String(localized: "What it remembers"),
                                 symbol: "bubble.left.fill",
                                 colors: [Color(red: 0.46, green: 0.56, blue: 0.17), Color(red: 0.74, green: 0.60, blue: 0.22)],
                                 minHeight: 132
@@ -546,10 +555,10 @@ struct BotConfigSheet: View {
                 }
                 ForEach(otherDocs) { doc in
                     let isRules = doc.id == "rules"
-                    museDocumentCard(
+                    documentCard(
                         doc: doc,
                         title: isRules ? "RULES" : doc.name.replacingOccurrences(of: ".md", with: "").uppercased(),
-                        subtitle: isRules ? String(localized: "LIMITS & BEHAVIOR") : doc.name,
+                        subtitle: isRules ? String(localized: "Limits & behavior") : doc.name,
                         symbol: isRules ? "list.bullet.rectangle.fill" : "doc.text.fill",
                         colors: [Color(red: 0.18, green: 0.40, blue: 0.78), Color(red: 0.33, green: 0.65, blue: 0.86)],
                         minHeight: 92
@@ -559,7 +568,7 @@ struct BotConfigSheet: View {
         }
     }
 
-    private func museDocumentCard(
+    private func documentCard(
         doc: BotConfigDocument,
         title: String,
         subtitle: String,
@@ -574,8 +583,9 @@ struct BotConfigSheet: View {
         } label: {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
-                    Text(title)
-                        .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    Text(verbatim: title)
+                        .font(.title3.weight(.heavy))
+                        .fontDesign(.rounded)
                         .foregroundStyle(.white)
                     if !doc.editable {
                         Image(systemName: "lock.fill")
@@ -585,14 +595,15 @@ struct BotConfigSheet: View {
                     Spacer(minLength: 0)
                 }
                 Text(subtitle)
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(.caption2.monospaced().weight(.medium))
+                    .textCase(.uppercase)
                     .tracking(1.1)
                     .foregroundStyle(.white.opacity(0.8))
                     .lineLimit(1)
                 Spacer(minLength: 10)
                 HStack {
-                    Text("\(lineCount) \(String(localized: "lines"))")
-                        .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    Text("\(lineCount) lines")
+                        .font(.caption.monospaced().weight(.medium))
                         .foregroundStyle(.white.opacity(0.85))
                     Spacer()
                     Image(systemName: symbol)
@@ -615,7 +626,7 @@ struct BotConfigSheet: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Tab 2: Routines (Grok Bot list: tap text -> detail, independent Toggle, NO swipe)
+    // MARK: - Tab 2: Routines
 
     @ViewBuilder
     private func routinesSection(snapshot: BotConfigSnapshot, activeMessageId: Int, isBusy: Bool) -> some View {
@@ -738,8 +749,10 @@ struct BotConfigSheet: View {
                             }
                             Spacer(minLength: 8)
                             Button(String(localized: "Revoke"), role: .destructive) {
+                                guard let currentMsgId = activeMessageId else { return }
                                 pendingRevoke = PendingRevokePermission(
-                                    id: perm.id, label: perm.label, isLegacySetting: perm.isLegacy)
+                                    id: perm.id, label: perm.label, isLegacySetting: perm.isLegacy,
+                                    messageId: currentMsgId, seq: snapshot.seq)
                             }
                             .buttonStyle(.bordered)
                             .controlSize(.small)
@@ -857,7 +870,7 @@ struct BotConfigSheet: View {
                                     Divider().padding(.leading, 16)
                                 }
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("/\(cmd.name)")
+                                    Text(verbatim: "/\(cmd.name)")
                                         .font(.subheadline.monospaced().weight(.medium))
                                     if !cmd.description.isEmpty {
                                         Text(cmd.description)
@@ -896,7 +909,7 @@ struct BotConfigSheet: View {
     }
 }
 
-// MARK: - Muse Editorial Document Reader & Editor
+// MARK: - Document Reader & Editor
 
 private struct BotConfigDocumentReaderSheet: View {
     let accountId: Int
@@ -908,6 +921,8 @@ private struct BotConfigDocumentReaderSheet: View {
     @State private var draft = ""
     @State private var baseRev = ""
     @State private var waitingForSaveSeq: Int?
+    @State private var submittedBaseRev: String?
+    @State private var submittedContent: String?
     @State private var saveError: String?
 
     private var reduced: BotConfigReducedState? {
@@ -927,7 +942,9 @@ private struct BotConfigDocumentReaderSheet: View {
     private func aboutCopy(for doc: BotConfigDocument) -> String {
         switch doc.id {
         case "soul":
-            return String(localized: "Defines how the bot speaks and behaves. Read at the start of every conversation. You can edit it anytime.")
+            return String(
+                localized:
+                    "Defines how the bot speaks and behaves. Read at the start of every conversation. You can edit it anytime.")
         case "memory":
             return String(localized: "Stores what the bot remembers about you and your preferences across chats.")
         case "rules":
@@ -935,6 +952,14 @@ private struct BotConfigDocumentReaderSheet: View {
         default:
             return String(localized: "Configuration document shared by this bot.")
         }
+    }
+
+    private func aboutText(for doc: BotConfigDocument) -> AttributedString {
+        var prefix = AttributedString(String(localized: "About this file."))
+        prefix.inlinePresentationIntent = [.stronglyEmphasized, .emphasized]
+        var body = AttributedString(" " + aboutCopy(for: doc))
+        body.inlinePresentationIntent = .emphasized
+        return prefix + body
     }
 
     var body: some View {
@@ -965,7 +990,7 @@ private struct BotConfigDocumentReaderSheet: View {
                                 .disabled(isBusy)
                                 .padding(.horizontal, 12)
                             HStack {
-                                Text("\(draft.unicodeScalars.count) / \(BotConfigReducer.maxDocContentCodePoints)")
+                                Text(verbatim: "\(draft.unicodeScalars.count) / \(BotConfigReducer.maxDocContentCodePoints)")
                                     .font(.caption.monospacedDigit())
                                     .foregroundStyle(
                                         draft.unicodeScalars.count > BotConfigReducer.maxDocContentCodePoints
@@ -983,26 +1008,30 @@ private struct BotConfigDocumentReaderSheet: View {
                         .onChange(of: snapshot.seq) { _, newSeq in
                             guard let waiting = waitingForSaveSeq, newSeq > waiting else { return }
                             waitingForSaveSeq = nil
-                            let notice = snapshot.notice ?? ""
-                            if notice.localizedCaseInsensitiveContains("conflict")
-                                || notice.localizedCaseInsensitiveContains("changed on disk")
-                                || notice.localizedCaseInsensitiveContains("unknown")
-                            {
-                                saveError = notice
-                            } else {
+                            // A new revision confirms the save even if the bot trimmed content to fit the snapshot budget.
+                            let revChanged = submittedBaseRev != nil && doc.rev != submittedBaseRev
+                            let unchangedContentApplied =
+                                submittedContent == doc.content && (snapshot.notice ?? "").isEmpty
+                            let applied = revChanged || unchangedContentApplied
+                            submittedBaseRev = nil
+                            submittedContent = nil
+                            if applied {
                                 saveError = nil
                                 isEditing = false
+                            } else {
+                                let notice = snapshot.notice?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                                saveError = notice.isEmpty ? String(localized: "Could not save document.") : notice
                             }
                         }
                     } else {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 18) {
-                                Text("\(Text(String(localized: "About this file.")).bold().italic()) \(Text(aboutCopy(for: doc)).italic())")
+                                Text(aboutText(for: doc))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
 
                                 if !doc.editable {
-                                    Text(String(localized: "Read-only on mobile because this document exceeds the sync size limit."))
+                                    Text(String(localized: "This document is read-only."))
                                         .font(.footnote)
                                         .foregroundStyle(.orange)
                                 }
@@ -1036,6 +1065,8 @@ private struct BotConfigDocumentReaderSheet: View {
                     if isEditing {
                         Button(String(localized: "Cancel")) {
                             waitingForSaveSeq = nil
+                            submittedBaseRev = nil
+                            submittedContent = nil
                             saveError = nil
                             isEditing = false
                         }
@@ -1055,19 +1086,26 @@ private struct BotConfigDocumentReaderSheet: View {
                             Button(String(localized: "Save")) {
                                 saveError = nil
                                 let seq = snapshot.seq
+                                let contentToSave = draft
+                                let revToSave = baseRev
                                 waitingForSaveSeq = seq
+                                submittedBaseRev = revToSave
+                                submittedContent = contentToSave
                                 Task {
                                     let ok = await BotConfigStore.shared.sendAction(
                                         .updateDocument(
-                                            seq: seq, id: doc.id, baseRev: baseRev, content: draft),
+                                            seq: seq, id: doc.id, baseRev: revToSave, content: contentToSave),
                                         summary: "Updated \(doc.name)",
                                         accountId: accountId,
                                         messageId: messageId
                                     )
                                     if !ok {
                                         waitingForSaveSeq = nil
-                                        saveError = BotConfigStore.shared.errorMessage(
-                                            accountId: accountId, messageId: messageId)
+                                        submittedBaseRev = nil
+                                        submittedContent = nil
+                                        saveError =
+                                            BotConfigStore.shared.errorMessage(
+                                                accountId: accountId, messageId: messageId)
                                             ?? String(localized: "Could not save document.")
                                     }
                                 }
@@ -1095,12 +1133,21 @@ private struct BotConfigDocumentReaderSheet: View {
 }
 
 private struct EditorialMarkdownView: View {
+    private struct MarkdownLine: Identifiable {
+        let id: Int
+        let text: String
+    }
+
     let markdown: String
 
+    private var indexedLines: [MarkdownLine] {
+        markdown.components(separatedBy: .newlines).enumerated().map { MarkdownLine(id: $0.offset, text: $0.element) }
+    }
+
     var body: some View {
-        let lines = markdown.components(separatedBy: .newlines)
         VStack(alignment: .leading, spacing: 8) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { _, rawLine in
+            ForEach(indexedLines) { item in
+                let rawLine = item.text
                 let trimmed = rawLine.trimmingCharacters(in: .whitespaces)
                 if trimmed.isEmpty {
                     Spacer().frame(height: 4)
@@ -1118,7 +1165,7 @@ private struct EditorialMarkdownView: View {
                         .padding(.top, 6)
                 } else if trimmed.hasPrefix("- ") || trimmed.hasPrefix("* ") {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text("•")
+                        Text(verbatim: "•")
                             .font(.body.weight(.semibold))
                             .foregroundStyle(.secondary)
                         inlineText(String(trimmed.dropFirst(2)))
@@ -1136,17 +1183,21 @@ private struct EditorialMarkdownView: View {
     }
 
     private func inlineText(_ text: String) -> Text {
-        if let attributed = try? AttributedString(
+        if var attributed = try? AttributedString(
             markdown: text,
             options: AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
         ) {
+            // Strip link attributes so bot-supplied Markdown cannot disguise clickable URLs or custom schemes.
+            for run in attributed.runs where run.link != nil {
+                attributed[run.range].link = nil
+            }
             return Text(attributed)
         }
-        return Text(text)
+        return Text(verbatim: text)
     }
 }
 
-// MARK: - Grok Bot Routine Detail & Editor
+// MARK: - Routine Detail & Editor
 
 private struct BotConfigRoutineDetailView: View {
     let accountId: Int
@@ -1155,8 +1206,9 @@ private struct BotConfigRoutineDetailView: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var showingDeleteConfirm = false
+    @State private var pendingDeleteSeq: Int?
     @State private var showingEditor = false
-    @State private var requestedDetailForRev: String?
+    @State private var requestedDetail = false
     @State private var cachedDetail: BotConfigRoutineDetail?
 
     private var reduced: BotConfigReducedState? {
@@ -1322,11 +1374,29 @@ private struct BotConfigRoutineDetailView: View {
                             }
                             .disabled(isBusy || (detail == nil && routine.spec == nil))
                         }
+                        if supportsDetail(routine), detail == nil, !isBusy {
+                            Button {
+                                guard let currentSnap = self.reduced?.snapshot, !isBusy else { return }
+                                requestedDetail = true
+                                Task {
+                                    await BotConfigStore.shared.sendAction(
+                                        .openRoutine(seq: currentSnap.seq, id: routine.id),
+                                        summary: "Opened \(routine.label)",
+                                        accountId: accountId,
+                                        messageId: messageId
+                                    )
+                                }
+                            } label: {
+                                Label(String(localized: "Reload details"), systemImage: "arrow.clockwise")
+                            }
+                            .disabled(isBusy)
+                        }
                     }
 
                     if routine.canDelete {
                         Section {
                             Button(role: .destructive) {
+                                pendingDeleteSeq = snapshot.seq
                                 showingDeleteConfirm = true
                             } label: {
                                 Text(String(localized: "Delete routine"))
@@ -1343,15 +1413,14 @@ private struct BotConfigRoutineDetailView: View {
                         cachedDetail = newDetail
                     }
                 }
-                .task(id: "\(snapshot.seq)-\(isBusy)") {
+                .task(id: "\(routineId)-\(isBusy)") {
                     if let liveDetail {
                         cachedDetail = liveDetail
                         return
                     }
-                    guard supportsDetail(routine), detail == nil, !isBusy else { return }
-                    let revKey = routine.rev ?? "seq-\(snapshot.seq)"
-                    guard requestedDetailForRev != revKey else { return }
-                    requestedDetailForRev = revKey
+                    // Send at most one automatic `open_routine` per explicit navigation; retries are user-initiated.
+                    guard supportsDetail(routine), detail == nil, !isBusy, !requestedDetail else { return }
+                    requestedDetail = true
                     await BotConfigStore.shared.sendAction(
                         .openRoutine(seq: snapshot.seq, id: routine.id),
                         summary: "Opened \(routine.label)",
@@ -1373,7 +1442,9 @@ private struct BotConfigRoutineDetailView: View {
                     titleVisibility: .visible
                 ) {
                     Button(String(localized: "Delete"), role: .destructive) {
-                        guard let currentSnap = self.reduced?.snapshot,
+                        guard let expectedSeq = pendingDeleteSeq,
+                            let currentSnap = self.reduced?.snapshot,
+                            currentSnap.seq == expectedSeq,
                             currentSnap.state == .open,
                             self.reduced?.pendingAction == nil
                         else { return }
@@ -1447,6 +1518,9 @@ private struct BotConfigRoutineEditorSheet: View {
     @State private var timeZoneId: String
     @State private var scheduleTouched = false
     @State private var waitingForSaveSeq: Int?
+    @State private var submittedBaseRev: String?
+    @State private var submittedPrompt: String?
+    @State private var submittedSpec: BotConfigRoutineScheduleSpec?
     @State private var saveError: String?
 
     private let initialPrompt: String
@@ -1605,28 +1679,40 @@ private struct BotConfigRoutineEditorSheet: View {
                     Text(String(localized: "Instruction"))
                 } footer: {
                     if !canEditPrompt {
-                        Text(String(localized: "Prompt is read-only because it could not be loaded in full. You can still update the schedule."))
-                            .foregroundStyle(.orange)
+                        Text(
+                            String(
+                                localized:
+                                    "Prompt is read-only because it could not be loaded in full. You can still update the schedule."
+                            )
+                        )
+                        .foregroundStyle(.orange)
                     } else {
                         let count = promptDraft.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
-                        Text("\(count) / \(BotConfigReducer.maxRoutinePromptCodePoints)")
+                        Text(verbatim: "\(count) / \(BotConfigReducer.maxRoutinePromptCodePoints)")
                             .foregroundStyle(
                                 count > BotConfigReducer.maxRoutinePromptCodePoints ? Color.red : Color.secondary)
                     }
                 }
             }
+            .disabled(waitingForSaveSeq != nil)
             .onChange(of: liveSnapshot?.seq ?? 0) { _, newSeq in
                 guard let waiting = waitingForSaveSeq, newSeq > waiting else { return }
                 waitingForSaveSeq = nil
-                let notice = liveSnapshot?.notice ?? ""
-                if notice.localizedCaseInsensitiveContains("conflict")
-                    || notice.localizedCaseInsensitiveContains("changed on disk")
-                    || notice.localizedCaseInsensitiveContains("invalid")
-                    || notice.localizedCaseInsensitiveContains("not found")
-                {
-                    saveError = notice
-                } else {
+                let updatedRoutine = liveSnapshot?.routines.first(where: { $0.id == routine.id })
+                let updatedDetail = liveSnapshot?.routineDetail?.id == routine.id ? liveSnapshot?.routineDetail : nil
+                let currentRev = updatedDetail?.rev ?? updatedRoutine?.rev
+                // A new revision confirms the save even if the bot trimmed `routineDetail.prompt` to fit the snapshot budget.
+                let revChanged = currentRev != nil && currentRev != submittedBaseRev
+                let specMatches = submittedSpec == nil || updatedRoutine?.spec == submittedSpec
+                let applied = revChanged && specMatches
+                submittedBaseRev = nil
+                submittedPrompt = nil
+                submittedSpec = nil
+                if applied {
                     dismiss()
+                } else {
+                    let notice = liveSnapshot?.notice?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    saveError = notice.isEmpty ? String(localized: "Could not save routine.") : notice
                 }
             }
             .navigationTitle(String(localized: "Edit routine"))
@@ -1642,9 +1728,12 @@ private struct BotConfigRoutineEditorSheet: View {
                         else { return }
                         saveError = nil
                         let seq = snap.seq
-                        waitingForSaveSeq = seq
                         let promptArg = promptToSend
                         let specArg = specToSend
+                        waitingForSaveSeq = seq
+                        submittedBaseRev = baseRev
+                        submittedPrompt = promptArg
+                        submittedSpec = specArg
                         Task {
                             let ok = await BotConfigStore.shared.sendAction(
                                 .updateRoutine(
@@ -1660,8 +1749,12 @@ private struct BotConfigRoutineEditorSheet: View {
                             )
                             if !ok {
                                 waitingForSaveSeq = nil
-                                saveError = BotConfigStore.shared.errorMessage(
-                                    accountId: accountId, messageId: messageId)
+                                submittedBaseRev = nil
+                                submittedPrompt = nil
+                                submittedSpec = nil
+                                saveError =
+                                    BotConfigStore.shared.errorMessage(
+                                        accountId: accountId, messageId: messageId)
                                     ?? String(localized: "Could not save routine.")
                             }
                         }

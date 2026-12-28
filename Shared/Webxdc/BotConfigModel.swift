@@ -177,15 +177,29 @@ enum BotConfigReducer {
     nonisolated static let maxRoutinePromptCodePoints = 2_000
 
     nonisolated static func decodeAndReduce(json: String) -> BotConfigReducedState {
-        guard let data = json.data(using: .utf8),
-            let array = try? JSONSerialization.jsonObject(with: data) as? [Any]
-        else { return .empty }
-        return reduce(array)
+        decodeAndReduceIncremental(json: json, initial: .empty, lastSerial: 0).state
     }
 
-    nonisolated static func reduce(_ updates: [Any]) -> BotConfigReducedState {
-        var snapshot: BotConfigSnapshot?
-        var pendingAction: BotConfigPendingAction?
+    nonisolated static func decodeAndReduceIncremental(
+        json: String, initial: BotConfigReducedState, lastSerial: Int
+    ) -> (state: BotConfigReducedState, lastSerial: Int) {
+        guard let data = json.data(using: .utf8),
+            let array = try? JSONSerialization.jsonObject(with: data) as? [Any]
+        else { return (initial, lastSerial) }
+        var maxSerial = lastSerial
+        for item in array {
+            if let obj = item as? [String: Any], let serial = strictInt(obj["serial"]), serial > maxSerial {
+                maxSerial = serial
+            }
+        }
+        return (reduce(array, initial: initial), maxSerial)
+    }
+
+    nonisolated static func reduce(
+        _ updates: [Any], initial: BotConfigReducedState = .empty
+    ) -> BotConfigReducedState {
+        var snapshot: BotConfigSnapshot? = initial.snapshot
+        var pendingAction: BotConfigPendingAction? = initial.pendingAction
 
         for item in updates {
             guard let obj = item as? [String: Any],
@@ -617,26 +631,15 @@ enum BotConfigReducer {
 
     private nonisolated static func sanitize(_ value: Any?, min: Int, max: Int, multiline: Bool) -> String? {
         guard let str = value as? String else { return nil }
-        let normalized =
-            multiline ? str.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n") : str
-        var scalars = String.UnicodeScalarView()
-        for scalar in normalized.unicodeScalars {
-            let v = scalar.value
-            if multiline && (v == 0x0A || v == 0x09) {
-                scalars.append(scalar)
-                continue
-            }
-            if v <= 0x1F || (v >= 0x7F && v <= 0x9F) || v == 0x2028 || v == 0x2029 { continue }
-            if v == 0x061C || v == 0x200E || v == 0x200F || (v >= 0x202A && v <= 0x202E)
-                || (v >= 0x2066 && v <= 0x2069)
-            {
-                continue
-            }
-            scalars.append(scalar)
-        }
-        let cleaned = multiline ? String(scalars) : String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
-        let count = cleaned.unicodeScalars.count
-        guard count >= min, count <= max else { return nil }
-        return cleaned
+        return WebxdcTextSanitizer.sanitize(
+            str,
+            minCodePoints: min,
+            maxCodePoints: max,
+            multiline: multiline,
+            allowTab: multiline,
+            normalizeLineEndings: multiline,
+            trim: !multiline,
+            stripLineSeparators: true
+        )
     }
 }

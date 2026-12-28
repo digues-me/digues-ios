@@ -271,7 +271,6 @@ def match_symbols_in_code(symbols: list[str]) -> dict[str, list[str]]:
     search_roots = [
         REPO_ROOT / "Shared",
         REPO_ROOT / "Digues",
-        REPO_ROOT / "DiguesMac",
         CHATMAIL_SWIFT_ROOT / "Sources",
     ]
     variants: dict[str, set[str]] = {}

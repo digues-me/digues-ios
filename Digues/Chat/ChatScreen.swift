@@ -391,7 +391,7 @@ private struct ChatScreenContent: View {
                     },
                     onSetMuted: { setChatMuted(seconds: $0) },
                     onRequestBotConfig: { [store] in
-                        Task { _ = await store.send("/config") }
+                        Task { _ = await store.sendAuxiliaryCommand("/config") }
                     }
                 )
             }
@@ -988,7 +988,8 @@ private struct ChatScreenContent: View {
                                 let silent = await MessageNotification.isSilentNativeBotPack(
                                     chat, accountId: accountId, msgId: msgId, client: client)
                                 guard !silent, store.isVisible, !VoicePlayback.shared.recording else { return }
-                                let mutedNow = (store.chat?.isMuted ?? true)
+                                let mutedNow =
+                                    (store.chat?.isMuted ?? true)
                                     || NotificationPreferences.isSilent(accountId: accountId, chatId: chatId)
                                 guard !mutedNow else { return }
                                 DiguesHaptics.incomingMessage()
@@ -1009,7 +1010,9 @@ private struct ChatScreenContent: View {
                     store.isVisible = model.scenePhase == .active
                     // Webxdc notifications don't increment fresh count, so core may not emit `MsgsNoticed` on open.
                     model.clearDeliveredNotifications(accountId: store.accountId, chatId: store.chatId)
-                    if store.chat?.chatType == "Single", store.peer?.isBot == true {
+                    if store.chat?.chatType == "Single", store.chat?.isContactRequest != true,
+                        store.chat?.canSend == true, store.peer?.isBot == true
+                    {
                         PresenceStore.shared.syncBotChat(
                             accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
                         PresenceStore.shared.downloadPendingNativePacks(
@@ -1216,8 +1219,9 @@ private struct ChatScreenContent: View {
 
     private func syncWebxdcNativeBotChannels() {
         let isSingle = store.chat?.chatType == "Single"
+        let isAccepted = store.chat?.isContactRequest != true && store.chat?.canSend == true
         let isBot = store.peer?.isBot == true
-        guard isSingle, isBot else { return }
+        guard isSingle, isAccepted, isBot else { return }
         PresenceStore.shared.syncBotChat(
             accountId: store.accountId,
             chatId: store.chatId,

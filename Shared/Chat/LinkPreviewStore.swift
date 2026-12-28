@@ -241,7 +241,6 @@ enum LinkPreviewStore {
 
     static func warm(_ url: URL) -> LinkPreview? { memory[key(for: url)] }
     static func isWarm(_ url: URL) -> Bool { warm(url) != nil }
-    static func hasFailed(_ url: URL) -> Bool { failed.contains(key(for: url)) }
 
     static func cached(_ url: URL) -> LinkPreview? {
         let key = key(for: url)

@@ -373,21 +373,28 @@ extension MessageNotification {
             let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
             !message.isOutgoing
         else { return false }
-        var isSilent = message.isSilentNativeWebxdcCandidate
-        if !isSilent, message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
-            let b64 = try? await client.request(
-                "get_webxdc_blob", [accountId, msgId, "native.json"], as: String.self),
-            let data = Data(base64Encoded: b64),
-            data.count <= 1_024,
-            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+        let isDownloadedWebxdc = message.viewType == "Webxdc" && (message.downloadState ?? "Done") == "Done"
+        guard message.isSilentNativeWebxdcCandidate || isDownloadedWebxdc else { return false }
+        // Verify bot identity before touching any archive on disk.
+        guard (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+        else { return false }
+        if isDownloadedWebxdc, let file = message.file, FileManager.default.fileExists(atPath: file) {
+            return await Self.isSilentArchiveOnDisk(file)
+        }
+        return message.isSilentNativeWebxdcCandidate
+    }
+
+    @concurrent private nonisolated static func isSilentArchiveOnDisk(_ file: String) async -> Bool {
+        guard let data = try? Data(contentsOf: URL(fileURLWithPath: file), options: .alwaysMapped),
+            let archive = StickerPackArchive(data),
+            let manifestData = archive.read("native.json", limit: 1_024),
+            String(data: manifestData, encoding: .utf8) != nil,
+            let obj = try? JSONSerialization.jsonObject(with: manifestData) as? [String: Any],
             let schema = obj["schema"] as? Int, schema == 1,
             let version = obj["version"] as? Int, version == 1,
             let type = obj["type"] as? String
-        {
-            isSilent = type == "presence" || type == "bot-avatar" || type == "bot-config"
-        }
-        guard isSilent else { return false }
-        return (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+        else { return false }
+        return type == "presence" || type == "bot-avatar" || type == "bot-config"
     }
 
     /// A muted chat stays silent, except a group message quoting one of yours or mentioning you (`@name` / `@addr`),

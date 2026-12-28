@@ -94,6 +94,7 @@ struct BotAvatarPack: Sendable {
     let rev: Int
     let posterImage: CGImage
     let states: [PresenceKind: StateClip]
+    let estimatedDecodedBytes: Int
 
     func clip(for kind: PresenceKind) -> StateClip? {
         if let exact = states[kind] { return exact }
@@ -138,29 +139,45 @@ enum BotAvatarLoader {
         else { return nil }
 
         var clips: [PresenceKind: BotAvatarPack.StateClip] = [:]
+        var decodedByFile: [String: BotAvatarPack.Media] = [:]
+        var decodedBytes = posterImage.bytesPerRow * posterImage.height
+        let maxPackDecodedBytes = 16 * 1024 * 1024
         for (kind, spec) in manifest.states {
-            guard let raw = archive.read(spec.file, limit: BotAvatarManifest.maxLottieBytes) else { return nil }
-            let media: BotAvatarPack.Media?
-            if spec.file.hasSuffix(".tgs") {
-                media = LottieSticker.gunzip(raw, limit: BotAvatarManifest.maxLottieBytes)
-                    .flatMap(LottieSticker.parseJSON)
-                    .map(BotAvatarPack.Media.lottie)
-            } else if spec.file.hasSuffix(".json") {
-                media = LottieSticker.parseJSON(raw).map(BotAvatarPack.Media.lottie)
-            } else if spec.file.hasSuffix(".png") {
-                media = decodeValidAnimatedFrames(raw, maxFrames: 1).map(BotAvatarPack.Media.frames)
+            let media: BotAvatarPack.Media
+            if let reused = decodedByFile[spec.file] {
+                media = reused
             } else {
-                media = decodeValidAnimatedFrames(raw).map(BotAvatarPack.Media.frames)
+                guard let raw = archive.read(spec.file, limit: BotAvatarManifest.maxLottieBytes) else { return nil }
+                let parsed: BotAvatarPack.Media?
+                if spec.file.hasSuffix(".tgs") {
+                    parsed = LottieSticker.gunzip(raw, limit: BotAvatarManifest.maxLottieBytes)
+                        .flatMap(LottieSticker.parseJSON)
+                        .map(BotAvatarPack.Media.lottie)
+                } else if spec.file.hasSuffix(".json") {
+                    parsed = LottieSticker.parseJSON(raw).map(BotAvatarPack.Media.lottie)
+                } else if spec.file.hasSuffix(".png") {
+                    parsed = decodeValidAnimatedFrames(raw, maxFrames: 1).map(BotAvatarPack.Media.frames)
+                } else {
+                    parsed = decodeValidAnimatedFrames(raw).map(BotAvatarPack.Media.frames)
+                }
+                guard let parsed else { return nil }
+                if case .frames(let frames) = parsed {
+                    let frameBytes = frames.reduce(0) { $0 + $1.image.bytesPerRow * $1.image.height }
+                    decodedBytes += frameBytes
+                    guard decodedBytes <= maxPackDecodedBytes else { return nil }
+                }
+                decodedByFile[spec.file] = parsed
+                media = parsed
             }
-            guard let media else { return nil }
             clips[kind] = BotAvatarPack.StateClip(
                 media: media,
                 loop: spec.loop,
-                cacheKey: "\(keyPrefix)#rev\(manifest.rev)#\(kind.rawValue)"
+                cacheKey: "\(keyPrefix)#rev\(manifest.rev)#\(spec.file)"
             )
         }
 
-        return BotAvatarPack(rev: manifest.rev, posterImage: posterImage, states: clips)
+        return BotAvatarPack(
+            rev: manifest.rev, posterImage: posterImage, states: clips, estimatedDecodedBytes: decodedBytes)
     }
 
     private nonisolated static func decodeValidPosterImage(_ data: Data) -> CGImage? {

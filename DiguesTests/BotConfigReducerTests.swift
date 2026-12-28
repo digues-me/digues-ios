@@ -299,4 +299,35 @@ struct BotConfigReducerTests {
             .revokePermission(seq: 1, id: "allow_abc123"), summary: "Revoked Read T3 threads", snapshot: snap)
         #expect(revokeEncoded != nil)
     }
+
+    @Test func incrementalReductionTracksSerialAndState() {
+        let firstBatch = """
+            [
+              {"serial": 4, "payload": {"v": 1, "seq": 1, "state": "open", "title": "Bot", "documents": [], "routines": [], "settings": []}}
+            ]
+            """
+        let step1 = BotConfigReducer.decodeAndReduceIncremental(json: firstBatch, initial: .empty, lastSerial: 0)
+        #expect(step1.lastSerial == 4)
+        #expect(step1.state.snapshot?.seq == 1)
+
+        let secondBatch = """
+            [
+              {"serial": 7, "payload": {"v": 1, "seq": 2, "state": "open", "title": "Bot v2", "documents": [], "routines": [], "settings": []}}
+            ]
+            """
+        let step2 = BotConfigReducer.decodeAndReduceIncremental(
+            json: secondBatch, initial: step1.state, lastSerial: step1.lastSerial)
+        #expect(step2.lastSerial == 7)
+        #expect(step2.state.snapshot?.seq == 2)
+        #expect(step2.state.snapshot?.title == "Bot v2")
+    }
+
+    @MainActor @Test func forgetClearsPersistedLatestKeysForProfile() {
+        let key = "digues.botConfig.latest.98765.42"
+        UserDefaults.standard.set(123, forKey: key)
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+
+        BotConfigStore.shared.forget(accountId: 98_765)
+        #expect(UserDefaults.standard.object(forKey: key) == nil)
+    }
 }

@@ -88,19 +88,36 @@ struct StorageItem: Identifiable {
             let chatMap = entries.compactMapValues { if case .chat(let chat) = $0 { chat } else { nil } }
             var protectedIds: Set<Int> = []
             if kind == .apps {
-                var botBySender: [Int: Bool] = [:]
+                var botBySender: [Int: Bool?] = [:]
                 for message in messages where !message.isOutgoing {
                     guard let chat = chatMap[message.chatId],
                         chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk
                     else { continue }
-                    if botBySender[message.fromId] == nil {
-                        let isBot =
-                            (try? await client.peerContact(accountId: accountId, contactId: message.fromId))?.isBot == true
-                        botBySender[message.fromId] = isBot
+                    let knownBot: Bool?
+                    if let cached = botBySender[message.fromId] {
+                        knownBot = cached
+                    } else if let peer = try? await client.peerContact(accountId: accountId, contactId: message.fromId) {
+                        botBySender[message.fromId] = peer.isBot
+                        knownBot = peer.isBot
+                    } else {
+                        botBySender[message.fromId] = .some(nil)
+                        knownBot = nil
                     }
+                    guard let isBot = knownBot else {
+                        // Fail closed when contact lookup fails so silent bot anchors are never exposed for deletion.
+                        protectedIds.insert(message.id)
+                        continue
+                    }
+                    guard isBot else { continue }
                     if await WebxdcNativeStore.isSilentPack(
-                        message, client: client, accountId: accountId, knownBot: botBySender[message.fromId])
+                        message, client: client, accountId: accountId, knownBot: true)
                     {
+                        protectedIds.insert(message.id)
+                    } else if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+                        let file = message.file, FileManager.default.fileExists(atPath: file),
+                        WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) == nil
+                    {
+                        // Fail closed when a downloaded bot archive could not be read so silent anchors stay protected.
                         protectedIds.insert(message.id)
                     }
                 }
