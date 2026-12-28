@@ -80,6 +80,8 @@ final class ChatListStore {
         let refusedCheckPath: String?
     }
     private var summaryCache: [Int: CachedSummary] = [:]
+    /// Maps chatId -> silent pack messageId cached in `summaryCache` so edits/deletions in that chat invalidate it.
+    @ObservationIgnored private var silentFallbackByChat: [Int: Int] = [:]
     /// Core's last answer for each listed chat; asking it again for every chat costs about 0.35 ms per chat.
     @ObservationIgnored private var itemCache: [Int: ChatListSearch.SearchEntry] = [:]
     /// Chats whose cached item is out of date; nil when all of them are.
@@ -204,6 +206,16 @@ final class ChatListStore {
         let edit = edits
         let stale = dirty
         dirty = []  // events from here on mark chats for the next load
+        if let stale {
+            for chatId in stale {
+                if let msgId = silentFallbackByChat.removeValue(forKey: chatId) {
+                    summaryCache.removeValue(forKey: msgId)
+                }
+            }
+        } else {
+            for msgId in silentFallbackByChat.values { summaryCache.removeValue(forKey: msgId) }
+            silentFallbackByChat.removeAll()
+        }
         var committed = false
         defer { if !committed { dirty = stale.flatMap { dirty?.union($0) } } }
         do {
@@ -282,18 +294,86 @@ final class ChatListStore {
         return (updated, enriched.previews)
     }
 
+    private static func isSilentNativeSummaryCandidate(_ chat: ChatListItem, lastMessageType: String?) -> Bool {
+        guard chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk else { return false }
+        if lastMessageType == "Webxdc" { return true }
+        // Core formats pending Webxdc pre-messages in the chat list as `"📱 <manifest name>"` with `lastMessageType == "Text"`.
+        if lastMessageType == "Text", chat.summaryText2.hasPrefix("📱 ") { return true }
+        if chat.summaryText2.contains("[Mini App – ") { return true }
+        let lower = chat.summaryText2.lowercased()
+        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc")
+    }
+
+    private func isSilentNativeBotMessage(_ message: ChatMessage, knownBot: Bool? = nil) async -> Bool {
+        guard !message.isOutgoing else { return false }
+        let isSilentPack: Bool
+        if message.isSilentNativeWebxdcCandidate {
+            isSilentPack = true
+        } else if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+            let nativeType = await WebxdcNativeStore.shared.load(
+                accountId: accountId, messageId: message.id, file: message.file)
+        {
+            isSilentPack = nativeType == .presenceV1 || nativeType == .botAvatarV1
+        } else {
+            isSilentPack = false
+        }
+        guard isSilentPack else { return false }
+        if let knownBot { return knownBot }
+        return (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+    }
+
+    /// Finds the newest visible message before a silent bot pack so the chat list doesn't display "Bot Avatar" or "📱 Bot Avatar".
+    /// Returns nil on RPC failure so a transient read error is never cached as an empty preview.
+    private func previousVisibleSummary(in chatId: Int, before messageId: Int) async -> (
+        text: String, media: ChatListMediaPreview?
+    )? {
+        guard let ids = try? await client.request("get_message_ids", [accountId, chatId, 0, 0], as: [Int].self) else {
+            return nil
+        }
+        let earlier: ArraySlice<Int>
+        if let index = ids.firstIndex(of: messageId) {
+            earlier = ids[..<index].suffix(16)
+        } else {
+            earlier = ids.filter { $0 < messageId }.suffix(16)
+        }
+        guard !earlier.isEmpty else { return ("", nil) }
+        guard let byId = try? await client.getMessages(accountId: accountId, messageIds: Array(earlier)) else {
+            return nil
+        }
+
+        for id in earlier.reversed() {
+            guard case .message(let message) = byId[id] else { continue }
+            if await isSilentNativeBotMessage(message, knownBot: true) { continue }
+            let rawSummary =
+                (try? await client.request("get_message_summary_text", [accountId, message.id, true, true, 160], as: String.self))
+                ?? message.text
+            if message.isLocation, rawSummary.isEmpty {
+                return (String(localized: "Location"), nil)
+            }
+            if let sticker = message.stickerSummary() {
+                return (sticker, nil)
+            }
+            if let media = ChatListMediaSummary.preview(for: message, coreSummary: rawSummary) {
+                return (media.text, media.media)
+            }
+            return (rawSummary, nil)
+        }
+        return ("", nil)
+    }
+
     private func enrichSummaries(
         for chats: [ChatListItem], messageTypes: [Int: String], warmLimit: Int = 0
     ) async -> (texts: [Int: String], previews: [Int: ChatListMediaPreview]) {
-        var candidates: [(chatId: Int, messageId: Int, coreSummary: String, isEmpty: Bool)] = []
+        var candidates: [(chatId: Int, messageId: Int, coreSummary: String, isEmpty: Bool, isSingle: Bool)] = []
         for chat in chats where chat.summaryStatus != 19 {  // not a draft
             guard let msgId = chat.lastMessageId else { continue }
             let isEmpty = chat.summaryText2.isEmpty
             let msgType = messageTypes[chat.id]
-            if isEmpty || StickerSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
+            let isSilentCandidate = Self.isSilentNativeSummaryCandidate(chat, lastMessageType: msgType)
+            if isEmpty || isSilentCandidate || StickerSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
                 || ChatListMediaSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
             {
-                candidates.append((chat.id, msgId, chat.summaryText2, isEmpty))
+                candidates.append((chat.id, msgId, chat.summaryText2, isEmpty, chat.chatType == "Single"))
             }
         }
         guard !candidates.isEmpty else { return ([:], [:]) }
@@ -312,15 +392,29 @@ final class ChatListStore {
             }
         }
 
+        var provisional: [Int: (text: String, media: ChatListMediaPreview?)] = [:]
         if !missing.isEmpty {
             let uniqueMissing = Array(Set(missing))
             // A failed read leaves those previews as core gave them without caching the failure.
             if let messages = try? await client.getMessages(accountId: accountId, messageIds: uniqueMissing) {
                 let emptyIds = Set(candidates.filter(\.isEmpty).map(\.messageId))
+                let singleIds = Set(candidates.filter(\.isSingle).map(\.messageId))
                 for (msgId, result) in messages {
                     guard case .message(let message) = result else { continue }
                     let coreSummary = coreSummaries[msgId] ?? ""
-                    if message.isLocation, emptyIds.contains(msgId) {
+                    if singleIds.contains(msgId), await isSilentNativeBotMessage(message) {
+                        if let fallback = await previousVisibleSummary(in: message.chatId, before: msgId) {
+                            if message.isPendingWebxdcPreMessage {
+                                // Pending pre-message: keep provisional so completion re-evaluates the real archive.
+                                provisional[msgId] = fallback
+                            } else {
+                                summaryCache[msgId] = CachedSummary(
+                                    coreSummary: coreSummary, text: fallback.text, mediaPreview: fallback.media,
+                                    refusedCheckPath: nil)
+                                silentFallbackByChat[message.chatId] = msgId
+                            }
+                        }
+                    } else if message.isLocation, emptyIds.contains(msgId) {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary, text: String(localized: "Location"), mediaPreview: nil,
                             refusedCheckPath: nil)
@@ -345,6 +439,11 @@ final class ChatListStore {
         var patches: [Int: String] = [:]
         var previews: [Int: ChatListMediaPreview] = [:]
         for candidate in candidates {
+            if let pending = provisional[candidate.messageId] {
+                patches[candidate.chatId] = pending.text
+                if let media = pending.media { previews[candidate.chatId] = media }
+                continue
+            }
             guard let cached = summaryCache[candidate.messageId], cached.coreSummary == candidate.coreSummary else { continue }
             if let text = cached.text { patches[candidate.chatId] = text }
             if let media = cached.mediaPreview { previews[candidate.chatId] = media }

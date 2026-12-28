@@ -71,17 +71,23 @@ extension ChatStore {
                 case .file where message.viewType == "Webxdc" && !message.isOutgoing && isOneToOneBotChat:
                     if let accountId {
                         let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id)
-                        let needsAskLoad =
+                        let needsNativeLoad =
                             resolution == nil
                             || (resolution == .supported(.askV1)
                                 && AskStore.shared.state(accountId: accountId, messageId: message.id) == nil)
-                        if needsAskLoad {
+                            || (resolution == .supported(.botAvatarV1)
+                                && BotAvatarStore.shared.pack(accountId: accountId, chatId: message.chatId) == nil)
+                        if needsNativeLoad {
                             group.addTask {
                                 let nativeType = await WebxdcNativeStore.shared.load(
                                     accountId: accountId, messageId: message.id, file: file)
                                 if nativeType == .askV1 {
                                     await AskStore.shared.load(
                                         accountId: accountId, messageId: message.id, client: client)
+                                } else if nativeType == .botAvatarV1 {
+                                    await BotAvatarStore.shared.ingest(
+                                        accountId: accountId, chatId: message.chatId, messageId: message.id,
+                                        file: file, isOutgoing: false, isOneToOne: true, isPeerBot: true)
                                 }
                             }
                             running += 1

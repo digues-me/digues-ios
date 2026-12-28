@@ -800,3 +800,108 @@ private final class MediaPreviewListCore: CoreClient, @unchecked Sendable {
         return try JSONDecoder().decode(R.self, from: Data(json.utf8))
     }
 }
+
+@MainActor
+struct ChatListSilentNativeSummaryTests {
+    @Test func silentBotWebxdcLastMessageFallsBackToPreviousVisibleSummary() async {
+        let core = SilentNativeSummaryCore()
+        let store = ChatListStore(client: core, accountId: 1)
+        await store.load()
+
+        let byId = Dictionary(uniqueKeysWithValues: store.rows.compactMap(\.chat).map { ($0.id, $0) })
+        // Chat 1 (bot): pending Mini App + earlier .presence.xdc skipped -> falls back to "Hello from bot".
+        #expect(byId[1]?.summaryText2 == "Hello from bot")
+        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview.
+        #expect(byId[2]?.summaryText2 == "")
+        // Chat 3 (human): pending Mini App stays untouched.
+        #expect(byId[3]?.summaryText2 == "📱 Bot Avatar")
+    }
+}
+
+private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_chatlist_entries":
+            json = "[1,2,3]"
+        case "get_chatlist_items_by_entries":
+            json = """
+                {
+                  "1":{"kind":"ChatListItem","id":1,"name":"Bot 1","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":3,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":103,"lastMessageType":"Text"},
+                  "2":{"kind":"ChatListItem","id":2,"name":"Bot 2","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":2,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":201,"lastMessageType":"Webxdc"},
+                  "3":{"kind":"ChatListItem","id":3,"name":"Human","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":1,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":301,"lastMessageType":"Text"}
+                }
+                """
+        case "get_message_ids":
+            let chatId = params[1] as? Int ?? 0
+            switch chatId {
+            case 1: json = "[101,102,103]"
+            case 2: json = "[201]"
+            default: json = "[301]"
+            }
+        case "get_contact":
+            let contactId = params[1] as? Int ?? 0
+            let isBot = contactId == 5
+            json = """
+                {"id":\(contactId),"displayName":"Peer","address":"peer@example.org","color":"#876492","status":"",
+                 "isBlocked":false,"isBot":\(isBot),"lastSeen":0}
+                """
+        case "get_message_summary_text":
+            let id = params[1] as? Int ?? 0
+            json = id == 101 ? #""Hello from bot""# : #""""#
+        case "get_messages":
+            let specs: [Int: String] = [
+                101: """
+                {"kind":"message","id":101,"chatId":1,"fromId":5,"text":"Hello from bot","state":10,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                 "sender":{"id":5,"displayName":"Bot 1","address":"b1@example.org","color":"#876492"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                102: """
+                {"kind":"message","id":102,"chatId":1,"fromId":5,"text":"","state":10,
+                 "timestamp":2,"sortTimestamp":2,"receivedTimestamp":2,"downloadState":"Done",
+                 "fileName":"live.presence.xdc",
+                 "sender":{"id":5,"displayName":"Bot 1","address":"b1@example.org","color":"#876492"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                103: """
+                {"kind":"message","id":103,"chatId":1,"fromId":5,"text":" [Mini App – 247 KiB]","state":10,
+                 "timestamp":3,"sortTimestamp":3,"receivedTimestamp":3,"downloadState":"Available",
+                 "fileBytes":253000,"fileName":"Bot Avatar",
+                 "sender":{"id":5,"displayName":"Bot 1","address":"b1@example.org","color":"#876492"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                201: """
+                {"kind":"message","id":201,"chatId":2,"fromId":5,"text":"","state":10,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                 "fileName":"mascot.avatar.xdc",
+                 "sender":{"id":5,"displayName":"Bot 2","address":"b2@example.org","color":"#876492"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                301: """
+                {"kind":"message","id":301,"chatId":3,"fromId":6,"text":" [Mini App – 247 KiB]","state":10,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Available",
+                 "fileBytes":253000,"fileName":"Mini App",
+                 "sender":{"id":6,"displayName":"Human","address":"h@example.org","color":"#876492"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+            ]
+            let ids = params[1] as? [Int] ?? []
+            json = "{" + ids.compactMap { id in specs[id].map { "\"\(id)\":\($0)" } }.joined(separator: ",") + "}"
+        default:
+            throw CoreError.rpc(code: -32601, message: method)
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+    }
+}

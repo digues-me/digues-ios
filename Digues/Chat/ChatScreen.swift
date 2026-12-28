@@ -151,6 +151,7 @@ private struct ChatScreenContent: View {
         _bots = State(initialValue: store.members.filter(\.isBot))
         // Needed on frame 0 so `sizeForItemAt` reserves webxdc icon slots and native cards before `bindActions()` runs.
         AskStore.shared.attach(client: session.client, events: session.events)
+        BotConfigStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
@@ -798,6 +799,7 @@ private struct ChatScreenContent: View {
                 }
                 .onChange(of: store.members, initial: true) { onSyncMembers() }
                 .onChange(of: store.messages.last?.id) { onUpdateBotCommands() }
+                .onChange(of: store.pendingWebxdcIds) { onUpdateBotCommands() }
         }
     }
 
@@ -978,6 +980,8 @@ private struct ChatScreenContent: View {
                     if store.chat?.chatType == "Single", store.peer?.isBot == true {
                         PresenceStore.shared.syncBotChat(
                             accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
+                        PresenceStore.shared.downloadPendingNativePacks(
+                            accountId: store.accountId, chatId: store.chatId, messageIds: store.pendingWebxdcIds)
                     }
                 }
                 .task { locations.reload() }
@@ -1176,6 +1180,11 @@ private struct ChatScreenContent: View {
             isBot: true,
             isGroup: false
         )
+        PresenceStore.shared.downloadPendingNativePacks(
+            accountId: store.accountId,
+            chatId: store.chatId,
+            messageIds: store.pendingWebxdcIds
+        )
     }
 
     private var replyTarget: ChatMessage? {
@@ -1360,6 +1369,7 @@ private struct ChatScreenContent: View {
             WebxdcStore.shared.attach(client: client, events: session.events)
             PollStore.shared.attach(client: client, events: session.events)
             AskStore.shared.attach(client: client, events: session.events)
+            BotConfigStore.shared.attach(client: client, events: session.events)
             PresenceStore.shared.attach(client: client, events: session.events)
         }
         syncWebxdcNativeBotChannels()

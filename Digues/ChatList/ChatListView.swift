@@ -548,7 +548,7 @@ struct ChatPreviewCard: View {
 
     var body: some View {
         ChatHistoryView(
-            items: HistoryItem.build(store.messages, isGroup: store.chat?.chatType == "Group"),
+            items: store.historyItems,
             topInset: 60, bottomInset: 8, actions: ChatActions(), jumpTarget: .constant(nil)
         )
         .background { ChatWallpaperView() }

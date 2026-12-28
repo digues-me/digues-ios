@@ -777,6 +777,73 @@ struct ChatStoreTests {
         #expect(core.deletedForMe == [[1]])
     }
 
+    @Test func pendingMiniAppPreMessageIsHiddenInOneToOneBotChatAndReappearsIfUnsupported() async throws {
+        let core = FakeChatCore(singleContactId: 5, isBotPeer: true)
+        core.setIds([1, 2, 3])
+        core.setIncoming([1, 2, 3])
+        core.setText(2, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 253_000)
+        core.setFileName(2, "Bot Avatar")
+        core.setFresh(10, 2)
+        core.setFirstUnread(2)
+
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        store.opensAtFirstUnread = true
+        await store.loadNow()
+
+        #expect(store.pendingWebxdcIds == [2])
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1, 3])
+        // The unread divider shifts past the hidden pending pack onto message 3.
+        let unreadIndex = try #require(
+            store.historyItems.firstIndex(where: {
+                if case .unread = $0 { return true }
+                return false
+            }))
+        if case .message(let afterUnread, _, _, _, _, _, _, _, _) = store.historyItems[unreadIndex + 1] {
+            #expect(afterUnread.id == 3)
+        } else {
+            Issue.record("Expected message 3 directly after unread separator")
+        }
+
+        // Once downloaded as an ordinary Webxdc app, it leaves pendingWebxdcIds and becomes visible.
+        core.setDownloadState(2, "Done")
+        core.setViewType(2, "Webxdc")
+        core.setText(2, "", summary: "")
+        core.setFileName(2, "game.xdc")
+        await store.loadNow()
+
+        #expect(store.pendingWebxdcIds.isEmpty)
+        let afterDownloadIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(afterDownloadIds == [1, 2, 3])
+    }
+
+    @Test func pendingMiniAppPreMessageStaysVisibleInNonBotChat() async {
+        let core = FakeChatCore(singleContactId: 5, isBotPeer: false)
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setText(2, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 253_000)
+        core.setFileName(2, "Bot Avatar")
+
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        await store.loadNow()
+
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1, 2])
+    }
+
     private func quotable(viewType: String, extra: String, system: String = "Unknown") throws -> ChatMessage {
         try JSONDecoder().decode(
             ChatMessage.self,

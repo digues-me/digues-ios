@@ -46,6 +46,10 @@ import Observation
     @ObservationIgnored private var secondAdvertiseTasks: [WebxdcStore.Key: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastFrameAtByChat: [ChatKey: Date] = [:]
     @ObservationIgnored private var avatarIngestTasks: [ChatKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var requestedDownloads: Set<WebxdcStore.Key> = []
+    @ObservationIgnored private var inFlightDownloads: Set<WebxdcStore.Key> = []
+    @ObservationIgnored private var pendingDownloadQueue: [ChatKey: [Int]] = [:]
+    @ObservationIgnored private var downloadTasks: [ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
     @ObservationIgnored private var token: UUID?
@@ -87,6 +91,11 @@ import Observation
         expiryTasks = expiryTasks.filter { $0.key.accountId != accountId }
         for (key, task) in avatarIngestTasks where key.accountId == accountId { task.cancel() }
         avatarIngestTasks = avatarIngestTasks.filter { $0.key.accountId != accountId }
+        for (key, task) in downloadTasks where key.accountId == accountId { task.cancel() }
+        downloadTasks = downloadTasks.filter { $0.key.accountId != accountId }
+        pendingDownloadQueue = pendingDownloadQueue.filter { $0.key.accountId != accountId }
+        inFlightDownloads = inFlightDownloads.filter { $0.accountId != accountId }
+        requestedDownloads = requestedDownloads.filter { $0.accountId != accountId }
         for (key, task) in secondAdvertiseTasks where key.accountId == accountId { task.cancel() }
         secondAdvertiseTasks = secondAdvertiseTasks.filter { $0.key.accountId != accountId }
         syncCoalescers = syncCoalescers.filter { $0.key.accountId != accountId }
@@ -190,12 +199,60 @@ import Observation
         }
     }
 
+    /// Triggers bounded, session-deduped downloads for pending `webxdc-native` pre-messages in a 1:1 bot chat.
+    func downloadPendingNativePacks(accountId: Int, chatId: Int, messageIds: Set<Int>) {
+        guard let client, !messageIds.isEmpty else { return }
+        let chatKey = ChatKey(accountId: accountId, chatId: chatId)
+        let eligible = Array(
+            messageIds
+                .sorted(by: >)
+                .filter { id in
+                    let key = WebxdcStore.Key(accountId: accountId, messageId: id)
+                    return !requestedDownloads.contains(key) && !inFlightDownloads.contains(key)
+                }
+                .prefix(4)
+        )
+        guard !eligible.isEmpty else { return }
+        var queue = pendingDownloadQueue[chatKey] ?? []
+        for id in eligible where !queue.contains(id) {
+            queue.append(id)
+        }
+        pendingDownloadQueue[chatKey] = queue
+        guard downloadTasks[chatKey] == nil else { return }
+        downloadTasks[chatKey] = Task { [weak self] in
+            defer { self?.downloadTasks.removeValue(forKey: chatKey) }
+            while let self, !Task.isCancelled {
+                guard var queue = self.pendingDownloadQueue[chatKey], !queue.isEmpty else {
+                    self.pendingDownloadQueue.removeValue(forKey: chatKey)
+                    return
+                }
+                let id = queue.removeFirst()
+                self.pendingDownloadQueue[chatKey] = queue
+                let key = WebxdcStore.Key(accountId: accountId, messageId: id)
+                guard !self.requestedDownloads.contains(key), !self.inFlightDownloads.contains(key) else { continue }
+                self.inFlightDownloads.insert(key)
+                do {
+                    try await client.downloadFullMessage(accountId: accountId, messageId: id)
+                    self.inFlightDownloads.remove(key)
+                    if !Task.isCancelled {
+                        self.requestedDownloads.insert(key)
+                    }
+                } catch {
+                    // Transient failure or cancellation leaves the id eligible for retry on the next visit.
+                    self.inFlightDownloads.remove(key)
+                }
+            }
+        }
+    }
+
     /// Leaves active `webxdc_realtime` channels for a chat when leaving the conversation.
     func leave(accountId: Int, chatId: Int) {
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
         activeChatIds.remove(chatKey)
         expiryTasks.removeValue(forKey: chatKey)?.cancel()
         avatarIngestTasks.removeValue(forKey: chatKey)?.cancel()
+        downloadTasks.removeValue(forKey: chatKey)?.cancel()
+        pendingDownloadQueue.removeValue(forKey: chatKey)
         activeByChat.removeValue(forKey: chatKey)
 
         let anchorId = anchorMsgIdByChat.removeValue(forKey: chatKey)

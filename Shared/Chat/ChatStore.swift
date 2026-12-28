@@ -27,6 +27,9 @@ final class ChatStore {
     /// Save links (`savedMessageId` on originals, `originalMsgId` on copies in Saved Messages) by message id.
     private(set) var saveLinks: [Int: MessageSaveLink] = [:]
     private(set) var unencryptedIds: Set<Int> = []
+    private(set) var pendingWebxdcIds: Set<Int> = [] {
+        didSet { if oldValue != pendingWebxdcIds { historyItemsRevision += 1 } }
+    }
     /// The draft core holds for this chat (typed earlier, or written by a link), until a send uses it.
     private(set) var hasReadDraft = false
     private(set) var draftReadError: String?
@@ -199,9 +202,11 @@ final class ChatStore {
     }
 
     private static func isSilentNativeWebxdc(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool, pendingWebxdcIds: Set<Int>
     ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc" else { return false }
+        guard isSingle, isPeerBot, !message.isOutgoing else { return false }
+        if pendingWebxdcIds.contains(message.id) { return true }
+        guard message.viewType == "Webxdc" else { return false }
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(let type) = resolution {
                 return type == .presenceV1 || type == .botAvatarV1
@@ -216,11 +221,13 @@ final class ChatStore {
         let group = chat?.chatType == "Group"
         let isSingle = chat?.chatType == "Single"
         let isPeerBot = peer?.isBot == true
+        let pendingNativeIds = pendingWebxdcIds
         var effectiveUnreadBoundary = unreadBoundaryId
         var seenUnreadBoundary = false
         let visibleMessages = messages.filter { message in
             if message.id == unreadBoundaryId { seenUnreadBoundary = true }
-            let hidden = Self.isSilentNativeWebxdc(message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
+            let hidden = Self.isSilentNativeWebxdc(
+                message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot, pendingWebxdcIds: pendingNativeIds)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
             } else if !hidden, seenUnreadBoundary, effectiveUnreadBoundary == nil {
@@ -1229,6 +1236,7 @@ final class ChatStore {
             var fetched: [Int: ChatMessage] = reuse ? previous : [:]
             var fetchedSaveLinks: [Int: MessageSaveLink] = reuse ? saveLinks : [:]
             var fetchedUnencryptedIds: Set<Int> = reuse ? unencryptedIds : []
+            var fetchedPendingWebxdcIds: Set<Int> = reuse ? pendingWebxdcIds : []
             var fallbacks: [Int: RecoveredMessage] = reuse ? fallbackRows.filter { page.contains($0.key) } : [:]
             let missing = page.filter { fetched[$0] == nil && fallbacks[$0] == nil }
             let chunks: [[Int]] = stride(from: 0, to: missing.count, by: Self.messageFetchChunkSize).map { start in
@@ -1262,6 +1270,11 @@ final class ChatStore {
                 guard let value = loadedById[id] else { continue }
                 switch value {
                 case .message(let message, let saveLink, let isEncrypted):
+                    if message.isPendingWebxdcPreMessage {
+                        fetchedPendingWebxdcIds.insert(id)
+                    } else {
+                        fetchedPendingWebxdcIds.remove(id)
+                    }
                     fetched[id] = message.showingPendingAttachment()
                     if saveLink.savedMessageId != nil || saveLink.originalMsgId != nil {
                         fetchedSaveLinks[id] = saveLink
@@ -1278,6 +1291,7 @@ final class ChatStore {
                         fetched[id] = cached
                         if let link = saveLinks[id] { fetchedSaveLinks[id] = link }
                         if unencryptedIds.contains(id) { fetchedUnencryptedIds.insert(id) }
+                        if pendingWebxdcIds.contains(id) { fetchedPendingWebxdcIds.insert(id) }
                     } else {
                         fallbacks[id] = await fallbackMessage(id, chat: chat) ?? fallbackRows[id]
                     }
@@ -1349,6 +1363,7 @@ final class ChatStore {
             self.quoteSpoilerState = nextQuoteSpoilers
             self.saveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }
             self.unencryptedIds = fetchedUnencryptedIds.intersection(loadedIds)
+            self.pendingWebxdcIds = fetchedPendingWebxdcIds.intersection(loadedIds)
             hasNewer = range.upperBound < ids.count
             newestId = ids.last
             hasOlder = range.lowerBound > 0

@@ -480,6 +480,47 @@ struct MessageNotificationTests {
         let afterOk = try #require(await CoreIOLock.acquire(within: .zero, file: lockFile))
         CoreIOLock.release(afterOk)
     }
+
+    @Test func silentBotWebxdcPacksDoNotNotify() async throws {
+        let singleChat = try JSONDecoder().decode(
+            ChatInfo.self,
+            from: Data(
+                """
+                {"id":10,"name":"Bot","color":"#876492","chatType":"Single","archived":false,"pinned":false,
+                 "isMuted":false,"isSelfTalk":false,"isDeviceChat":false,"isContactRequest":false}
+                """.utf8))
+
+        let botCore = FakeChatCore(singleContactId: 5, isBotPeer: true)
+        botCore.setIncoming([1, 2, 3, 4])
+        botCore.setText(1, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
+        botCore.setDownloadState(1, "Available")
+        botCore.setFileBytes(1, 253_000)
+        botCore.setFileName(1, "Bot Avatar")
+
+        botCore.setViewType(2, "Webxdc")
+        botCore.setDownloadState(2, "Done")
+        botCore.setFileName(2, "mascot.avatar.xdc")
+
+        botCore.setText(3, "Hello", summary: "Hello")
+
+        // Ordinary interactive Mini App from a bot must still notify.
+        botCore.setText(4, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
+        botCore.setDownloadState(4, "Available")
+        botCore.setFileBytes(4, 253_000)
+        botCore.setFileName(4, "Chess")
+
+        #expect(try await !MessageNotification.notifies(singleChat, accountId: 1, msgId: 1, client: botCore))
+        #expect(try await !MessageNotification.notifies(singleChat, accountId: 1, msgId: 2, client: botCore))
+        #expect(try await MessageNotification.notifies(singleChat, accountId: 1, msgId: 3, client: botCore))
+        #expect(try await MessageNotification.notifies(singleChat, accountId: 1, msgId: 4, client: botCore))
+
+        let humanCore = FakeChatCore(singleContactId: 5, isBotPeer: false)
+        humanCore.setIncoming([1])
+        humanCore.setText(1, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
+        humanCore.setDownloadState(1, "Available")
+        humanCore.setFileBytes(1, 253_000)
+        #expect(try await MessageNotification.notifies(singleChat, accountId: 1, msgId: 1, client: humanCore))
+    }
 }
 
 private final class ReplyStubCore: CoreClient, @unchecked Sendable {
