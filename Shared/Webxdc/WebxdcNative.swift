@@ -55,6 +55,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
     case askV1
     case presenceV1
     case botAvatarV1
+    case botConfigV1
 
     enum TrustRule: Sendable, Equatable {
         /// Incoming message in a 1:1 chat with a bot (`isBot == true`).
@@ -65,7 +66,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
 
     nonisolated var trustRule: TrustRule {
         switch self {
-        case .askV1, .botAvatarV1: .singleAuthorityBot
+        case .askV1, .botAvatarV1, .botConfigV1: .singleAuthorityBot
         case .presenceV1: .presenceChannel
         }
     }
@@ -76,6 +77,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         case ("ask", 1): return .askV1
         case ("presence", 1): return .presenceV1
         case ("bot-avatar", 1): return .botAvatarV1
+        case ("bot-config", 1): return .botConfigV1
         default: return nil
         }
     }

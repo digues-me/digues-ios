@@ -23851,10 +23851,22 @@
     },
     "Animated avatar pack": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حزمة صورة رمزية متحركة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Paquet d'avatar animat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animiertes Avatar-Paket"
           }
         },
         "es": {
@@ -23869,16 +23881,10 @@
             "value": "Avatar animatuen paketea"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paquete de avatar animado"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paquet d'avatar animat"
+            "value": "بسته آواتار متحرک"
           }
         },
         "fr": {
@@ -23887,46 +23893,16 @@
             "value": "Pack d'avatar animé"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pacchetto avatar animato"
+            "value": "Paquete de avatar animado"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pachet de avatar animat"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pacote de avatar animado"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Animiertes Avatar-Paket"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geanimeerd avatarpakket"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pakiet animowanego awatara"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Animasyonlu avatar paketi"
+            "value": "एनिमेटेड अवतार पैक"
           }
         },
         "id": {
@@ -23935,16 +23911,76 @@
             "value": "Paket avatar animasi"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacchetto avatar animato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アニメーションアバターパック"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "애니메이션 아바타 팩"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geanimeerd avatarpakket"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paquet d'avatar animat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pakiet animowanego awatara"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pacote de avatar animado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pachet de avatar animat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Набор анимированного аватара"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Animasyonlu avatar paketi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Набір анімованого аватара"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Gói ảnh đại diện động"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "एनिमेटेड अवतार पैक"
           }
         },
         "zh-Hans": {
@@ -23957,42 +23993,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "動態大頭貼套件"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アニメーションアバターパック"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Набір анімованого аватара"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Набор анимированного аватара"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "애니메이션 아바타 팩"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "حزمة صورة رمزية متحركة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بسته آواتار متحرک"
           }
         }
       }
@@ -89960,10 +89960,22 @@
     },
     "Error": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "خطأ"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Error"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fehler"
           }
         },
         "es": {
@@ -89978,16 +89990,10 @@
             "value": "Errorea"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erro"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Error"
+            "value": "خطا"
           }
         },
         "fr": {
@@ -89996,46 +90002,16 @@
             "value": "Erreur"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Errore"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Eroare"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Erro"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fehler"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fout"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Błąd"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hata"
+            "value": "त्रुटि"
           }
         },
         "id": {
@@ -90044,16 +90020,76 @@
             "value": "Kesalahan"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Errore"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오류"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fout"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Error"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Błąd"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erro"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eroare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ошибка"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hata"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Помилка"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Lỗi"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "त्रुटि"
           }
         },
         "zh-Hans": {
@@ -90066,42 +90102,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "錯誤"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "エラー"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Помилка"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ошибка"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "오류"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خطأ"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خطا"
           }
         }
       }
@@ -117908,10 +117908,22 @@
     },
     "Live status channel": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قناة الحالة المباشرة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Canal d'estat en directe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Statuskanal"
           }
         },
         "es": {
@@ -117926,16 +117938,10 @@
             "value": "Zuzeneko egoera-kanala"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canle de estado en directo"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canau d'estat en dirècte"
+            "value": "کانال وضعیت زنده"
           }
         },
         "fr": {
@@ -117944,46 +117950,16 @@
             "value": "Canal d'état en direct"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canale di stato in tempo reale"
+            "value": "Canle de estado en directo"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canal de stare în direct"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canal de estado em tempo real"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Statuskanal"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live statuskanaal"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kanał statusu na żywo"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canlı durum kanalı"
+            "value": "लाइव स्थिति चैनल"
           }
         },
         "id": {
@@ -117992,16 +117968,76 @@
             "value": "Saluran status langsung"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canale di stato in tempo reale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータスチャンネル"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태 채널"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live statuskanaal"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canau d'estat en dirècte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kanał statusu na żywo"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canal de estado em tempo real"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canal de stare în direct"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Канал статуса в реальном времени"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durum kanalı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Канал стану наживо"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Kênh trạng thái trực tiếp"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लाइव स्थिति चैनल"
           }
         },
         "zh-Hans": {
@@ -118014,42 +118050,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "即時狀態頻道"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブステータスチャンネル"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Канал стану наживо"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Канал статуса в реальном времени"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실시간 상태 채널"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "قناة الحالة المباشرة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "کانال وضعیت زنده"
           }
         }
       }
@@ -135705,10 +135705,22 @@
     },
     "Next question": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السؤال التالي"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Pregunta següent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Frage"
           }
         },
         "es": {
@@ -135723,16 +135735,10 @@
             "value": "Hurrengo galdera"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta seguinte"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregunta següenta"
+            "value": "پرسش بعدی"
           }
         },
         "fr": {
@@ -135741,46 +135747,16 @@
             "value": "Question suivante"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domanda successiva"
+            "value": "Pregunta seguinte"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Întrebarea următoare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próxima pergunta"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nächste Frage"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Volgende vraag"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Następne pytanie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sonraki soru"
+            "value": "अगला प्रश्न"
           }
         },
         "id": {
@@ -135789,16 +135765,76 @@
             "value": "Pertanyaan berikutnya"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domanda successiva"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の質問"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다음 질문"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volgende vraag"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta següenta"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Następne pytanie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima pergunta"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Întrebarea următoare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Следующий вопрос"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sonraki soru"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наступне питання"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Câu hỏi tiếp theo"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अगला प्रश्न"
           }
         },
         "zh-Hans": {
@@ -135811,42 +135847,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一個問題"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "次の質問"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наступне питання"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Следующий вопрос"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "다음 질문"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السؤال التالي"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پرسش بعدی"
           }
         }
       }
@@ -161210,10 +161210,22 @@
     },
     "Previous question": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "السؤال السابق"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Pregunta anterior"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Frage"
           }
         },
         "es": {
@@ -161228,16 +161240,10 @@
             "value": "Aurreko galdera"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregunta anterior"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pregunta anteriora"
+            "value": "پرسش قبلی"
           }
         },
         "fr": {
@@ -161246,46 +161252,16 @@
             "value": "Question précédente"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Domanda precedente"
+            "value": "Pregunta anterior"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Întrebarea anterioară"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pergunta anterior"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorherige Frage"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorige vraag"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poprzednie pytanie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Önceki soru"
+            "value": "पिछला प्रश्न"
           }
         },
         "id": {
@@ -161294,16 +161270,76 @@
             "value": "Pertanyaan sebelumnya"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Domanda precedente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の質問"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 질문"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorige vraag"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregunta anteriora"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poprzednie pytanie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pergunta anterior"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Întrebarea anterioară"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Предыдущий вопрос"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önceki soru"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Попереднє питання"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Câu hỏi trước"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पिछला प्रश्न"
           }
         },
         "zh-Hans": {
@@ -161316,42 +161352,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "上一個問題"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前の質問"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Попереднє питання"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Предыдущий вопрос"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이전 질문"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "السؤال السابق"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پرسش قبلی"
           }
         }
       }
@@ -170292,10 +170292,22 @@
     },
     "Recording video…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسجّل فيديو…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Està enregistrant un vídeo…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nimmt Video auf…"
           }
         },
         "es": {
@@ -170310,16 +170322,10 @@
             "value": "Bideoa grabatzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gravando vídeo…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A enregistrar un vidèo…"
+            "value": "در حال ضبط ویدیو…"
           }
         },
         "fr": {
@@ -170328,46 +170334,16 @@
             "value": "Enregistre une vidéo…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Registra un video…"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Înregistrează un videoclip…"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Gravando vídeo…"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nimmt Video auf…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video opnemen…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nagrywa wideo…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Video kaydediyor…"
+            "value": "वीडियो रिकॉर्ड हो रहा है…"
           }
         },
         "id": {
@@ -170376,16 +170352,76 @@
             "value": "Merekam video…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un video…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ビデオを録画中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "동영상 녹화 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video opnemen…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A enregistrar un vidèo…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nagrywa wideo…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravando vídeo…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înregistrează un videoclip…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записывает видео…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video kaydediyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записує відео…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang quay video…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वीडियो रिकॉर्ड हो रहा है…"
           }
         },
         "zh-Hans": {
@@ -170399,51 +170435,27 @@
             "state": "translated",
             "value": "正在錄製影片…"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ビデオを録画中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Записує відео…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Записывает видео…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "동영상 녹화 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يسجّل فيديو…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال ضبط ویدیو…"
-          }
         }
       }
     },
     "Recording voice…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يسجّل رسالة صوتية…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Està enregistrant àudio…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nimmt Sprachnachricht auf…"
           }
         },
         "es": {
@@ -170458,16 +170470,10 @@
             "value": "Audioa grabatzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gravando audio…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A enregistrar àudio…"
+            "value": "در حال ضبط صدا…"
           }
         },
         "fr": {
@@ -170476,46 +170482,16 @@
             "value": "Enregistre un message vocal…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Registra un messaggio vocale…"
+            "value": "Gravando audio…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Înregistrează un mesaj vocal…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gravando áudio…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nimmt Sprachnachricht auf…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spraakbericht opnemen…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nagrywa wiadomość głosową…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ses kaydediyor…"
+            "value": "वॉइस रिकॉर्ड हो रहा है…"
           }
         },
         "id": {
@@ -170524,16 +170500,76 @@
             "value": "Merekam suara…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registra un messaggio vocale…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声を録音中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "음성 녹음 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spraakbericht opnemen…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A enregistrar àudio…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nagrywa wiadomość głosową…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gravando áudio…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Înregistrează un mesaj vocal…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записывает голосовое…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ses kaydediyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Записує голосове…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang ghi âm…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "वॉइस रिकॉर्ड हो रहा है…"
           }
         },
         "zh-Hans": {
@@ -170546,42 +170582,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在錄音…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "音声を録音中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Записує голосове…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Записывает голосовое…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "음성 녹음 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يسجّل رسالة صوتية…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال ضبط صدا…"
           }
         }
       }
@@ -177759,10 +177759,22 @@
     },
     "Reply is too long to send": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرد طويل جدًا ولا يمكن إرساله"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "La resposta és massa llarga per enviar-la"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Antwort ist zum Senden zu lang"
           }
         },
         "es": {
@@ -177777,16 +177789,10 @@
             "value": "Erantzuna luzeegia da bidaltzeko"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "A resposta é longa de máis para enviala"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Era responsa ei tròp longa entà enviar-la"
+            "value": "پاسخ برای ارسال بیش از حد طولانی است"
           }
         },
         "fr": {
@@ -177795,46 +177801,16 @@
             "value": "La réponse est trop longue pour être envoyée"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "La risposta è troppo lunga per essere inviata"
+            "value": "A resposta é longa de máis para enviala"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Răspunsul este prea lung pentru a fi trimis"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A resposta é longa demais para enviar"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Die Antwort ist zum Senden zu lang"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Het antwoord is te lang om te versturen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odpowiedź jest za długa, aby ją wysłać"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yanıt gönderilemeyecek kadar uzun"
+            "value": "भेजने के लिए जवाब बहुत लंबा है"
           }
         },
         "id": {
@@ -177843,16 +177819,76 @@
             "value": "Balasan terlalu panjang untuk dikirim"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La risposta è troppo lunga per essere inviata"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返信が長すぎるため送信できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "답장이 너무 길어 보낼 수 없습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Het antwoord is te lang om te versturen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Era responsa ei tròp longa entà enviar-la"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odpowiedź jest za długa, aby ją wysłać"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A resposta é longa demais para enviar"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Răspunsul este prea lung pentru a fi trimis"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ответ слишком длинный для отправки"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yanıt gönderilemeyecek kadar uzun"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відповідь занадто довга для надсилання"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Câu trả lời quá dài để gửi"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "भेजने के लिए जवाब बहुत लंबा है"
           }
         },
         "zh-Hans": {
@@ -177865,42 +177901,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "回覆過長，無法傳送"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "返信が長すぎるため送信できません"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відповідь занадто довга для надсилання"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ответ слишком длинный для отправки"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "답장이 너무 길어 보낼 수 없습니다"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الرد طويل جدًا ولا يمكن إرساله"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پاسخ برای ارسال بیش از حد طولانی است"
           }
         }
       }
@@ -190824,10 +190824,22 @@
     },
     "Searching…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Cercant…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sucht…"
           }
         },
         "es": {
@@ -190842,16 +190854,10 @@
             "value": "Bilatzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscando…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A cercar…"
+            "value": "در حال جستجو…"
           }
         },
         "fr": {
@@ -190860,46 +190866,16 @@
             "value": "Recherche en cours…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ricerca in corso…"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Caută…"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Buscando…"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sucht…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zoeken…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wyszukiwanie…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arıyor…"
+            "value": "खोज रहा है…"
           }
         },
         "id": {
@@ -190908,16 +190884,76 @@
             "value": "Mencari…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ricerca in corso…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "검색 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoeken…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cercar…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyszukiwanie…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buscando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caută…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Поиск…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arıyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Пошук…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang tìm kiếm…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "खोज रहा है…"
           }
         },
         "zh-Hans": {
@@ -190930,42 +190966,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在搜尋…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "検索中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Пошук…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Поиск…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "검색 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ البحث…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال جستجو…"
           }
         }
       }
@@ -209221,10 +209221,22 @@
     },
     "Speaking…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتحدث…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Parlant…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spricht…"
           }
         },
         "es": {
@@ -209239,16 +209251,10 @@
             "value": "Hizketan…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Falando…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A parlar…"
+            "value": "در حال صحبت…"
           }
         },
         "fr": {
@@ -209257,46 +209263,16 @@
             "value": "Parle…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sta parlando…"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vorbește…"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Falando…"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spricht…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Spreekt…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mówi…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konuşuyor…"
+            "value": "बोल रहा है…"
           }
         },
         "id": {
@@ -209305,16 +209281,76 @@
             "value": "Berbicara…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta parlando…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発話中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "말하는 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spreekt…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A parlar…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mówi…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Falando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorbește…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говорит…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konuşuyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Говорить…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang nói…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बोल रहा है…"
           }
         },
         "zh-Hans": {
@@ -209327,42 +209363,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在說話…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "発話中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Говорить…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Говорит…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "말하는 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتحدث…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال صحبت…"
           }
         }
       }
@@ -224811,10 +224811,22 @@
     },
     "Thinking…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يفكّر…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Pensant…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denkt nach…"
           }
         },
         "es": {
@@ -224829,16 +224841,10 @@
             "value": "Pentsatzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pensando…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pensar…"
+            "value": "در حال فکر کردن…"
           }
         },
         "fr": {
@@ -224847,46 +224853,16 @@
             "value": "Réfléchit…"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sta pensando…"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Se gândește…"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Pensando…"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Denkt nach…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denkt na…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Myśli…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Düşünüyor…"
+            "value": "सोच रहा है…"
           }
         },
         "id": {
@@ -224895,16 +224871,76 @@
             "value": "Berpikir…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta pensando…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "考え中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "생각하는 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denkt na…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pensar…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Myśli…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pensando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se gândește…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Думает…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düşünüyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Думає…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang suy nghĩ…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सोच रहा है…"
           }
         },
         "zh-Hans": {
@@ -224917,42 +224953,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在思考…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "考え中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Думає…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Думает…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "생각하는 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يفكّر…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال فکر کردن…"
           }
         }
       }
@@ -236847,10 +236847,22 @@
     },
     "Typing…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يكتب…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Està escrivint…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibt…"
           }
         },
         "es": {
@@ -236865,16 +236877,10 @@
             "value": "Idazten…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escribindo…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A escríuer…"
+            "value": "در حال نوشتن…"
           }
         },
         "fr": {
@@ -236883,46 +236889,16 @@
             "value": "Écrit…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sta scrivendo…"
+            "value": "Escribindo…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrie…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Digitando…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Schreibt…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Typt…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pisze…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yazıyor…"
+            "value": "टाइप कर रहा है…"
           }
         },
         "id": {
@@ -236931,16 +236907,76 @@
             "value": "Mengetik…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sta scrivendo…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Typt…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A escríuer…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pisze…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digitando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrie…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Печатает…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yazıyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Друкує…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang nhập…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टाइप कर रहा है…"
           }
         },
         "zh-Hans": {
@@ -236953,42 +236989,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在輸入…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "入力中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Друкує…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Печатает…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "입력 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يكتب…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال نوشتن…"
           }
         }
       }
@@ -241662,10 +241662,22 @@
     },
     "Uploading…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ الرفع…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Pujant…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lädt hoch…"
           }
         },
         "es": {
@@ -241680,16 +241692,10 @@
             "value": "Igotzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subindo…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A pujar…"
+            "value": "در حال بارگذاری…"
           }
         },
         "fr": {
@@ -241698,46 +241704,16 @@
             "value": "Envoi en cours…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Caricamento…"
+            "value": "Subindo…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se încarcă…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enviando…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lädt hoch…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uploaden…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Przesyłanie…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yükleniyor…"
+            "value": "अपलोड हो रहा है…"
           }
         },
         "id": {
@@ -241746,16 +241722,76 @@
             "value": "Mengunggah…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caricamento…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップロード中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업로드 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploaden…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A pujar…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przesyłanie…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se încarcă…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Загрузка…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yükleniyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завантаження…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang tải lên…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अपलोड हो रहा है…"
           }
         },
         "zh-Hans": {
@@ -241768,42 +241804,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在上傳…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アップロード中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завантаження…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Загрузка…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "업로드 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ الرفع…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال بارگذاری…"
           }
         }
       }
@@ -247886,10 +247886,22 @@
     },
     "Waiting for you…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بانتظارك…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "T'espera…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wartet auf dich…"
           }
         },
         "es": {
@@ -247904,16 +247916,10 @@
             "value": "Zure zain…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agardando por ti…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "T'espèra…"
+            "value": "منتظر شماست…"
           }
         },
         "fr": {
@@ -247922,46 +247928,16 @@
             "value": "En attente de votre réponse…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "In attesa di una risposta…"
+            "value": "Agardando por ti…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Așteaptă răspunsul tău…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aguardando você…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wartet auf dich…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wacht op jou…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Czeka na ciebie…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Seni bekliyor…"
+            "value": "आपकी प्रतीक्षा में…"
           }
         },
         "id": {
@@ -247970,16 +247946,76 @@
             "value": "Menunggu Anda…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In attesa di una risposta…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "応答を待っています…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "응답을 기다리는 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wacht op jou…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "T'espèra…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Czeka na ciebie…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguardando você…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Așteaptă răspunsul tău…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ждёт вас…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seni bekliyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чекає на вас…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang chờ bạn…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "आपकी प्रतीक्षा में…"
           }
         },
         "zh-Hans": {
@@ -247992,42 +248028,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在等待你的回覆…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "応答を待っています…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Чекає на вас…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ждёт вас…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "응답을 기다리는 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بانتظارك…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "منتظر شماست…"
           }
         }
       }
@@ -249663,10 +249663,22 @@
     },
     "Working…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ العمل…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Treballant…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arbeitet…"
           }
         },
         "es": {
@@ -249681,16 +249693,10 @@
             "value": "Lanean…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traballando…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A trabalhar…"
+            "value": "در حال کار…"
           }
         },
         "fr": {
@@ -249699,46 +249705,16 @@
             "value": "En cours de traitement…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "In elaborazione…"
+            "value": "Traballando…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lucrează…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trabalhando…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Arbeitet…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bezig…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pracuje…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çalışıyor…"
+            "value": "काम कर रहा है…"
           }
         },
         "id": {
@@ -249747,16 +249723,76 @@
             "value": "Sedang bekerja…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In elaborazione…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "処理中…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "작업 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bezig…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A trabalhar…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pracuje…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trabalhando…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lucrează…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Работает…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalışıyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Працює…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang xử lý…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "काम कर रहा है…"
           }
         },
         "zh-Hans": {
@@ -249769,42 +249805,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在處理…"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "処理中…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Працює…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Работает…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "작업 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ العمل…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال کار…"
           }
         }
       }
@@ -263991,6 +263991,598 @@
           "stringUnit": {
             "state": "translated",
             "value": "已關閉「封鎖截圖」10 分鐘"
+          }
+        }
+      }
+    },
+    "Closed": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tancat"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerrado"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Itxita"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pechado"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Barrat"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fermé"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiuso"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închis"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechado"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geschlossen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesloten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknięte"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kapalı"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ditutup"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã đóng"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "बंद"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已關閉"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了済み"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрито"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыто"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "닫힘"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مغلق"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "بسته"
+          }
+        }
+      }
+    },
+    "Documents": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumentuak"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documents"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documenti"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documente"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documentos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Documenten"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumenty"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Belgeler"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumen"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tài liệu"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दस्तावेज़"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文档"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "書類"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документи"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Документы"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문서"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المستندات"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسناد"
+          }
+        }
+      }
+    },
+    "Routines": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutines"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinas"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Errutinak"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinas"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutines"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routines"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routine"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutine"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotinas"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routinen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Routines"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutyny"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinler"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rutinitas"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tác vụ định kỳ"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "रूटीन"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例程"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例行任務"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルーチン"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рутини"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рутины"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "루틴"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الروتين"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "روتین‌ها"
+          }
+        }
+      }
+    },
+    "Run": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executa"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ejecutar"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exekutatu"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exécuter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esegui"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rulează"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Executar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausführen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uitvoeren"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uruchom"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çalıştır"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jalankan"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chạy"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चलाएं"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "執行"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустити"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Запустить"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실행"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تشغيل"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اجرا"
           }
         }
       }

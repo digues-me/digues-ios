@@ -39,6 +39,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
         if nativeType == .botAvatarV1 {
             return String(localized: "Animated avatar pack")
         }
+        if nativeType == .botConfigV1 {
+            return String(localized: "Settings")
+        }
         return info?.summary ?? String(localized: "App")
     }
     private var buttonTitle: LocalizedStringKey {
@@ -131,6 +134,17 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
+    private var nativeBotConfigState: BotConfigReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .botConfigV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = BotConfigStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
@@ -140,6 +154,13 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 .id(message.id)
             } else if let nativeAskState {
                 AskBubbleRow(message: message, state: nativeAskState, maxWidth: maxWidth, showsMeta: showsMeta) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeBotConfigState {
+                BotConfigBubbleRow(
+                    message: message, state: nativeBotConfigState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
                     meta
                 }
                 .id(message.id)
@@ -161,6 +182,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 accountId: actions.accountId, messageId: message.id, file: message.file)
             if nativeType == .askV1 {
                 await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            } else if nativeType == .botConfigV1 {
+                await BotConfigStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {
