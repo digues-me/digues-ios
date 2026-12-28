@@ -32,6 +32,49 @@ struct PageMetadataTests {
         #expect(page == PageMetadata(site: nil, title: "Just a title", description: nil, image: nil))
     }
 
+    @Test func ignoresTagsInsideScriptsStylesAndComments() {
+        let html = """
+            <!doctype html><html><head>
+            <style>/* <meta name="description" content="fake"> */</style >
+            <!-- <script> legacy note without closing tag -->
+            <SCRIPT type="text/javascript">
+              // Titling before the <title> below parses keeps Electron happy.
+              const comment = "<!--";
+              const desktopDisplayName = window.desktopBridge?.getAppBranding?.()?.displayName;
+              if (desktopDisplayName) document.title = desktopDisplayName;
+            </SCRIPT \n>
+            <!-- <title>Commented title</title> -->
+            <title>T3 Code</title>
+            <meta name="description" content="Real description">
+            <script>unclosed at end of truncated head <title>Ignored</title>
+            """
+        let page = PageMetadata.parse(html: html, base: base)
+        #expect(page == PageMetadata(site: nil, title: "T3 Code", description: "Real description", image: nil))
+    }
+
+    @Test func unclosedScriptOpenersStayLinear() {
+        let hostile = String(repeating: "<script src=x ", count: 10_000)
+        let page = PageMetadata.parse(html: "<title>Before</title>" + hostile, base: base)
+        #expect(page == PageMetadata(site: nil, title: "Before", description: nil, image: nil))
+    }
+
+    @Test func linkPreviewRequiresDescriptionOrImage() {
+        let titleOnly = LinkPreview(
+            url: base, site: "app.t3.codes", title: "T3 Code", description: nil,
+            imageFile: nil, imageWidth: 0, imageHeight: 0)
+        #expect(!titleOnly.hasBody)
+
+        let withDescription = LinkPreview(
+            url: base, site: "example.com", title: "Title", description: "Summary",
+            imageFile: nil, imageWidth: 0, imageHeight: 0)
+        #expect(withDescription.hasBody)
+
+        let withImage = LinkPreview(
+            url: base, site: "example.com", title: "Title", description: nil,
+            imageFile: "abc.jpg", imageWidth: 640, imageHeight: 360)
+        #expect(withImage.hasBody)
+    }
+
     @Test func entitiesAreDecoded() {
         #expect(
             PageMetadata.decodeEntities("Tom &amp; Jerry &lt;3 &#8220;hi&#x201D; caf&eacute; &bogus; &#39;")
