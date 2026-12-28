@@ -401,6 +401,7 @@ final class ChatListStore {
             if let messages = try? await client.getMessages(accountId: accountId, messageIds: uniqueMissing) {
                 let emptyIds = Set(candidates.filter(\.isEmpty).map(\.messageId))
                 let singleIds = Set(candidates.filter(\.isSingle).map(\.messageId))
+                let chatNames = Dictionary(chats.map { ($0.id, $0.name) }, uniquingKeysWith: { _, last in last })
                 for (msgId, result) in messages {
                     guard case .message(let message) = result else { continue }
                     let coreSummary = coreSummaries[msgId] ?? ""
@@ -418,6 +419,17 @@ final class ChatListStore {
                                 silentFallbackByChat[message.chatId] = msgId
                             }
                         }
+                    } else if singleIds.contains(msgId),
+                        await WebxdcNativeStore.isLiveStatusAnchor(
+                            message, accountId: accountId, isSingle: true, isPeerBot: false)
+                    {
+                        let peerName =
+                            !message.isOutgoing && !message.sender.displayName.isEmpty
+                            ? message.sender.displayName : (chatNames[message.chatId] ?? "")
+                        summaryCache[msgId] = CachedSummary(
+                            coreSummary: coreSummary,
+                            text: LivePresence.serviceText(isOutgoing: message.isOutgoing, peerName: peerName),
+                            mediaPreview: nil, refusedCheckPath: nil, isAnchorOnly: false)
                     } else if message.isLocation, emptyIds.contains(msgId) {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary, text: String(localized: "Location"), mediaPreview: nil,

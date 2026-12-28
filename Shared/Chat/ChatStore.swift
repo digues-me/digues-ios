@@ -220,12 +220,21 @@ final class ChatStore {
         return lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".config.xdc")
     }
 
+    func isLiveStatusAnchor(messageId: Int) -> Bool {
+        guard chat?.chatType == "Single", peer?.isBot != true,
+            let message = messages.first(where: { $0.id == messageId })
+        else { return false }
+        return WebxdcNativeStore.shared.isCachedLiveStatusAnchor(
+            message, accountId: accountId, isSingle: true, isPeerBot: false)
+    }
+
     private func buildHistoryItems() -> [HistoryItem] {
         let group = chat?.chatType == "Group"
         let isSingle = chat?.chatType == "Single"
         let isPeerBot = peer?.isBot == true
         let pendingNativeIds = pendingWebxdcIds
         var hiddenNativeParentIds: Set<Int> = []
+        var liveStatusAnchorIds: Set<Int> = []
         if isSingle, isPeerBot {
             for message in messages
             where Self.isSilentNativeWebxdc(
@@ -233,16 +242,28 @@ final class ChatStore {
             {
                 hiddenNativeParentIds.insert(message.id)
             }
+        } else if isSingle, !isPeerBot {
+            for message in messages
+            where WebxdcNativeStore.shared.isCachedLiveStatusAnchor(
+                message, accountId: accountId, isSingle: true, isPeerBot: false)
+            {
+                liveStatusAnchorIds.insert(message.id)
+            }
         }
+        let liveStatusPeerName = peer?.displayName ?? chat?.name ?? ""
         var effectiveUnreadBoundary = unreadBoundaryId
         var seenUnreadBoundary = false
         let visibleMessages = messages.filter { message in
             if message.id == unreadBoundaryId { seenUnreadBoundary = true }
             let isHiddenSilentPill =
-                isSingle && isPeerBot && message.systemMessageType == "WebxdcInfoMessage"
+                isSingle && message.systemMessageType == "WebxdcInfoMessage"
                 && message.parentId.map { parentId in
-                    hiddenNativeParentIds.contains(parentId)
-                        || WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: parentId)?.isSilent == true
+                    if isPeerBot {
+                        return hiddenNativeParentIds.contains(parentId)
+                            || WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: parentId)?.isSilent
+                                == true
+                    }
+                    return liveStatusAnchorIds.contains(parentId)
                 } == true
             let hidden =
                 isHiddenSilentPill
@@ -258,7 +279,8 @@ final class ChatStore {
         }
         guard !fallbackRows.isEmpty else {
             return HistoryItem.build(
-                visibleMessages, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary)
+                visibleMessages, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary,
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName)
         }
         let byId = Dictionary(visibleMessages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [HistoryItem] = []
@@ -267,7 +289,10 @@ final class ChatStore {
         func appendRun() {
             // build never opens a run with the separator; here a recovered row is already above it.
             if !items.isEmpty, let boundary = effectiveUnreadBoundary, run.first?.id == boundary { items.append(.unread) }
-            for item in HistoryItem.build(run, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary) {
+            for item in HistoryItem.build(
+                run, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary,
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName)
+            {
                 if case .day(let day, _) = item {
                     if day == lastDay { continue }
                     lastDay = day
@@ -560,7 +585,15 @@ final class ChatStore {
         -> [OutgoingAttachment]
     {
         var sent = 0
-        if !attachments.isEmpty { scrollToNewestRevision += 1 }
+        if !attachments.isEmpty {
+            scrollToNewestRevision += 1
+            PresenceStore.shared.publish(kind: .uploading, accountId: accountId, chatId: chatId)
+        }
+        defer {
+            if !attachments.isEmpty {
+                PresenceStore.shared.publish(kind: .idle, accountId: accountId, chatId: chatId)
+            }
+        }
         resetPage(to: nil)  // What is sent belongs after the newest message.
         let batching = attachments.count > 1
         if batching { batchReloadDepth += 1 }

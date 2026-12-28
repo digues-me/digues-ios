@@ -89,10 +89,18 @@ struct StorageItem: Identifiable {
             var protectedIds: Set<Int> = []
             if kind == .apps {
                 var botBySender: [Int: Bool?] = [:]
-                for message in messages where !message.isOutgoing {
+                for message in messages {
                     guard let chat = chatMap[message.chatId],
                         chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk
                     else { continue }
+                    if message.isOutgoing {
+                        if await WebxdcNativeStore.isLiveStatusAnchor(
+                            message, accountId: accountId, isSingle: true, isPeerBot: false)
+                        {
+                            protectedIds.insert(message.id)
+                        }
+                        continue
+                    }
                     let knownBot: Bool?
                     if let cached = botBySender[message.fromId] {
                         knownBot = cached
@@ -108,7 +116,14 @@ struct StorageItem: Identifiable {
                         protectedIds.insert(message.id)
                         continue
                     }
-                    guard isBot else { continue }
+                    if !isBot {
+                        if await WebxdcNativeStore.isLiveStatusAnchor(
+                            message, accountId: accountId, isSingle: true, isPeerBot: false)
+                        {
+                            protectedIds.insert(message.id)
+                        }
+                        continue
+                    }
                     if await WebxdcNativeStore.isSilentApp(
                         message, client: client, accountId: accountId, knownBot: true)
                     {

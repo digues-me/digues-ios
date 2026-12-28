@@ -99,6 +99,16 @@ extension ChatStore {
                             running += 1
                         }
                     }
+                case .file where message.viewType == "Webxdc":
+                    if let accountId,
+                        WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) == nil
+                    {
+                        group.addTask {
+                            _ = await WebxdcNativeStore.shared.load(
+                                accountId: accountId, messageId: message.id, file: file)
+                        }
+                        running += 1
+                    }
                 case .text, .file, .call, .location:
                     break
                 }

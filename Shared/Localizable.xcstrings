@@ -268003,10 +268003,22 @@
     },
     "Identity": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الهوية"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Identitat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identität"
           }
         },
         "es": {
@@ -268021,16 +268033,10 @@
             "value": "Nortasuna"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identidade"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identitat"
+            "value": "هویت"
           }
         },
         "fr": {
@@ -268039,46 +268045,16 @@
             "value": "Identité"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identità"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identitate"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Identidade"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Identität"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Identiteit"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tożsamość"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kimlik"
+            "value": "पहचान"
           }
         },
         "id": {
@@ -268087,16 +268063,76 @@
             "value": "Identitas"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identità"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アイデンティティ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "정체성"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identiteit"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identitat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tożsamość"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identidade"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Identitate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Личность"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kimlik"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ідентичність"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Danh tính"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पहचान"
           }
         },
         "zh-Hans": {
@@ -268109,42 +268145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "身分"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アイデンティティ"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ідентичність"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Личность"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "정체성"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الهوية"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هویت"
           }
         }
       }
@@ -268595,10 +268595,22 @@
     },
     "Limits & behavior": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحدود والسلوك"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Límits i comportament"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grenzen & Verhalten"
           }
         },
         "es": {
@@ -268613,16 +268625,10 @@
             "value": "Mugak eta portaera"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Límites e comportamento"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limits e comportament"
+            "value": "محدودیت‌ها و رفتار"
           }
         },
         "fr": {
@@ -268631,46 +268637,16 @@
             "value": "Limites et comportement"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Limiti e comportamento"
+            "value": "Límites e comportamento"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Limite și comportament"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limites e comportamento"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grenzen & Verhalten"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grenzen en gedrag"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Limity i zachowanie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sınırlar ve davranış"
+            "value": "सीमाएँ और व्यवहार"
           }
         },
         "id": {
@@ -268679,16 +268655,76 @@
             "value": "Batasan & perilaku"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limiti e comportamento"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "制限と振る舞い"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제한 및 동작"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grenzen en gedrag"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limits e comportament"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limity i zachowanie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limites e comportamento"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limite și comportament"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ограничения и поведение"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sınırlar ve davranış"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обмеження та поведінка"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Giới hạn & hành vi"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सीमाएँ और व्यवहार"
           }
         },
         "zh-Hans": {
@@ -268701,42 +268737,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "限制與行為"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "制限と振る舞い"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Обмеження та поведінка"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ограничения и поведение"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "제한 및 동작"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الحدود والسلوك"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "محدودیت‌ها و رفتار"
           }
         }
       }
@@ -269335,10 +269335,22 @@
     },
     "No documents shared": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد مستندات مشتركة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Cap document compartit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Dokumente geteilt"
           }
         },
         "es": {
@@ -269353,16 +269365,10 @@
             "value": "Ez dago partekatutako dokumenturik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ningún documento compartido"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cap document compartit"
+            "value": "سندی به اشتراک گذاشته نشده است"
           }
         },
         "fr": {
@@ -269371,46 +269377,16 @@
             "value": "Aucun document partagé"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessun documento condiviso"
+            "value": "Ningún documento compartido"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niciun document partajat"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum documento compartilhado"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Dokumente geteilt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geen gedeelde documenten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak udostępnionych dokumentów"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Paylaşılan belge yok"
+            "value": "कोई दस्तावेज़ साझा नहीं किया गया"
           }
         },
         "id": {
@@ -269419,16 +269395,76 @@
             "value": "Belum ada dokumen dibagikan"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessun documento condiviso"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有ドキュメントはありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유된 문서 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen gedeelde documenten"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cap document compartit"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak udostępnionych dokumentów"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum documento compartilhado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niciun document partajat"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет общих документов"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paylaşılan belge yok"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає наданих документів"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Chưa có tài liệu nào được chia sẻ"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कोई दस्तावेज़ साझा नहीं किया गया"
           }
         },
         "zh-Hans": {
@@ -269442,51 +269478,27 @@
             "state": "translated",
             "value": "未分享文件"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "共有ドキュメントはありません"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Немає наданих документів"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет общих документов"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "공유된 문서 없음"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد مستندات مشتركة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سندی به اشتراک گذاشته نشده است"
-          }
         }
       }
     },
     "No permanent permissions": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد أذونات دائمة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Cap permís permanent"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine dauerhaften Berechtigungen"
           }
         },
         "es": {
@@ -269501,16 +269513,10 @@
             "value": "Ez dago baimen iraunkorrik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sen permisos permanentes"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Cap permís permanent"
+            "value": "مجوز دائمی وجود ندارد"
           }
         },
         "fr": {
@@ -269519,46 +269525,16 @@
             "value": "Aucune autorisation permanente"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna autorizzazione permanente"
+            "value": "Sen permisos permanentes"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicio permisiune permanentă"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sem permissões permanentes"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine dauerhaften Berechtigungen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geen permanente rechten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak stałych uprawnień"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kalıcı izin yok"
+            "value": "कोई स्थायी अनुमति नहीं"
           }
         },
         "id": {
@@ -269567,16 +269543,76 @@
             "value": "Tidak ada izin permanen"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna autorizzazione permanente"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常時許可はありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "영구 권한 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen permanente rechten"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cap permís permanent"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak stałych uprawnień"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sem permissões permanentes"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicio permisiune permanentă"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет постоянных разрешений"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalıcı izin yok"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає постійних дозволів"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Không có quyền vĩnh viễn"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कोई स्थायी अनुमति नहीं"
           }
         },
         "zh-Hans": {
@@ -269589,42 +269625,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "無永久權限"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "常時許可はありません"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Немає постійних дозволів"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет постоянных разрешений"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "영구 권한 없음"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد أذونات دائمة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجوز دائمی وجود ندارد"
           }
         }
       }
@@ -269779,10 +269779,22 @@
     },
     "No routines yet": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد روتينات بعد"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Encara no hi ha rutines"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Routinen"
           }
         },
         "es": {
@@ -269797,16 +269809,10 @@
             "value": "Oraindik ez dago errutinarik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aínda non hai rutinas"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Encara non i a rutines"
+            "value": "هنوز روتینی وجود ندارد"
           }
         },
         "fr": {
@@ -269815,46 +269821,16 @@
             "value": "Aucune routine pour l'instant"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna routine"
+            "value": "Aínda non hai rutinas"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Încă nu există rutine"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhuma rotina ainda"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Noch keine Routinen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nog geen routines"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak rutyn"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Henüz rutin yok"
+            "value": "अभी कोई रूटीन नहीं"
           }
         },
         "id": {
@@ -269863,16 +269839,76 @@
             "value": "Belum ada rutinitas"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna routine"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ルーティンはまだありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 루틴 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nog geen routines"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Encara non i a rutines"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak rutyn"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhuma rotina ainda"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Încă nu există rutine"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рутин пока нет"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Henüz rutin yok"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рутин ще немає"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Chưa có lịch trình nào"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अभी कोई रूटीन नहीं"
           }
         },
         "zh-Hans": {
@@ -269886,51 +269922,27 @@
             "state": "translated",
             "value": "尚無例行公事"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ルーティンはまだありません"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рутин ще немає"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Рутин пока нет"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아직 루틴 없음"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد روتينات بعد"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "هنوز روتینی وجود ندارد"
-          }
         }
       }
     },
     "No settings available": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد إعدادات متاحة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "No hi ha configuració disponible"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Einstellungen verfügbar"
           }
         },
         "es": {
@@ -269945,16 +269957,10 @@
             "value": "Ez dago ezarpenik erabilgarri"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non hai axustes dispoñibles"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non i a parametres disponibles"
+            "value": "تنظیماتی در دسترس نیست"
           }
         },
         "fr": {
@@ -269963,46 +269969,16 @@
             "value": "Aucun réglage disponible"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nessuna impostazione disponibile"
+            "value": "Non hai axustes dispoñibles"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nu există configurări disponibile"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nenhum ajuste disponível"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine Einstellungen verfügbar"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Geen instellingen beschikbaar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Brak dostępnych ustawień"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kullanılabilir ayar yok"
+            "value": "कोई सेटिंग उपलब्ध नहीं"
           }
         },
         "id": {
@@ -270011,16 +269987,76 @@
             "value": "Tidak ada pengaturan tersedia"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nessuna impostazione disponibile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "利用できる設定はありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용 가능한 설정 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geen instellingen beschikbaar"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non i a parametres disponibles"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brak dostępnych ustawień"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nenhum ajuste disponível"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu există configurări disponibile"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет доступных настроек"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kullanılabilir ayar yok"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Немає доступних налаштувань"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Không có cài đặt nào"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कोई सेटिंग उपलब्ध नहीं"
           }
         },
         "zh-Hans": {
@@ -270033,42 +270069,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "無可用設定"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "利用できる設定はありません"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Немає доступних налаштувань"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет доступных настроек"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "사용 가능한 설정 없음"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا توجد إعدادات متاحة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تنظیماتی در دسترس نیست"
           }
         }
       }
@@ -270519,10 +270519,22 @@
     },
     "Permissions": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الأذونات"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Permisos"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berechtigungen"
           }
         },
         "es": {
@@ -270537,16 +270549,10 @@
             "value": "Baimenak"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permisos"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permisi"
+            "value": "مجوزها"
           }
         },
         "fr": {
@@ -270555,46 +270561,16 @@
             "value": "Autorisations"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorizzazioni"
+            "value": "Permisos"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permisiuni"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permissões"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigungen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uprawnienia"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İzinler"
+            "value": "अनुमतियाँ"
           }
         },
         "id": {
@@ -270603,16 +270579,76 @@
             "value": "Izin"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Autorizzazioni"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "権限"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "권한"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechten"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permisi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uprawnienia"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissões"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permisiuni"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешения"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzinler"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволи"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Quyền"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "अनुमतियाँ"
           }
         },
         "zh-Hans": {
@@ -270626,51 +270662,27 @@
             "state": "translated",
             "value": "權限"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "権限"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дозволи"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешения"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "권한"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الأذونات"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجوزها"
-          }
         }
       }
     },
     "Permissions appear here when you tap Always allow on an approval card.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تظهر الأذونات هنا عند النقر على السماح دائمًا في بطاقة الموافقة."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Els permisos apareixen aquí quan toques Permet sempre en una targeta d'aprovació."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berechtigungen erscheinen hier, wenn du auf einer Bestätigungskarte auf „Immer erlauben“ tippst."
           }
         },
         "es": {
@@ -270685,16 +270697,10 @@
             "value": "Baimenak hemen agertzen dira onarpen-txartel batean Beti baimendu sakatzean."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Os permisos aparecen aquí cando tocas Permitir sempre nunha tarxeta de aprobación."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Es permisi apareishen ací quan tòques Perméter tostemp en ua carta d'aprovacion."
+            "value": "وقتی روی کارت تأیید گزینهٔ همیشه مجاز را بزنید، مجوزها اینجا نمایش داده می‌شوند."
           }
         },
         "fr": {
@@ -270703,46 +270709,16 @@
             "value": "Les autorisations apparaissent ici lorsque vous touchez Toujours autoriser sur une carte d'approbation."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le autorizzazioni appaiono qui quando tocchi Consenti sempre su una scheda di approvazione."
+            "value": "Os permisos aparecen aquí cando tocas Permitir sempre nunha tarxeta de aprobación."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permisiunile apar aici când atingi Permite întotdeauna pe un card de aprobare."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "As permissões aparecem aqui quando você toca em Sempre permitir em um cartão de aprovação."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigungen erscheinen hier, wenn du auf einer Bestätigungskarte auf „Immer erlauben“ tippst."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Rechten verschijnen hier wanneer je op Altijd toestaan tikt op een goedkeuringskaart."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uprawnienia pojawiają się tutaj po stuknięciu Zawsze zezwalaj na karcie zatwierdzenia."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bir onay kartında Her zaman izin ver seçeneğine dokunduğunda izinler burada görünür."
+            "value": "जब आप किसी स्वीकृति कार्ड पर हमेशा अनुमति दें टैप करते हैं, तो अनुमतियाँ यहाँ दिखाई देती हैं।"
           }
         },
         "id": {
@@ -270751,16 +270727,76 @@
             "value": "Izin muncul di sini saat kamu mengetuk Selalu izinkan pada kartu persetujuan."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le autorizzazioni appaiono qui quando tocchi Consenti sempre su una scheda di approvazione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認カードで「常に許可」をタップすると、ここに権限が表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "승인 카드에서 항상 허용을 탭하면 권한이 여기에 표시됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechten verschijnen hier wanneer je op Altijd toestaan tikt op een goedkeuringskaart."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es permisi apareishen ací quan tòques Perméter tostemp en ua carta d'aprovacion."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uprawnienia pojawiają się tutaj po stuknięciu Zawsze zezwalaj na karcie zatwierdzenia."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As permissões aparecem aqui quando você toca em Sempre permitir em um cartão de aprovação."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permisiunile apar aici când atingi Permite întotdeauna pe un card de aprobare."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешения появляются здесь, когда вы нажимаете «Всегда разрешать» на карточке подтверждения."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bir onay kartında Her zaman izin ver seçeneğine dokunduğunda izinler burada görünür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволи з'являються тут, коли ви натискаєте «Завжди дозволяти» на картці підтвердження."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Quyền sẽ xuất hiện tại đây khi bạn chạm Luôn cho phép trên thẻ xác nhận."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "जब आप किसी स्वीकृति कार्ड पर हमेशा अनुमति दें टैप करते हैं, तो अनुमतियाँ यहाँ दिखाई देती हैं।"
           }
         },
         "zh-Hans": {
@@ -270773,42 +270809,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在核准卡片上點一下「一律允許」後，權限會顯示在這裡。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "承認カードで「常に許可」をタップすると、ここに権限が表示されます。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дозволи з'являються тут, коли ви натискаєте «Завжди дозволяти» на картці підтвердження."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешения появляются здесь, когда вы нажимаете «Всегда разрешать» на карточке подтверждения."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "승인 카드에서 항상 허용을 탭하면 권한이 여기에 표시됩니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تظهر الأذونات هنا عند النقر على السماح دائمًا في بطاقة الموافقة."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "وقتی روی کارت تأیید گزینهٔ همیشه مجاز را بزنید، مجوزها اینجا نمایش داده می‌شوند."
           }
         }
       }
@@ -272295,10 +272295,22 @@
     },
     "This bot has no configurable settings.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يحتوي هذا البوت على إعدادات قابلة للتعديل."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Aquest bot no té cap opció configurable."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Bot hat keine konfigurierbaren Einstellungen."
           }
         },
         "es": {
@@ -272313,16 +272325,10 @@
             "value": "Bot honek ez du ezarpen konfiguragarririk."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este bot non ten axustes configurables."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aguest bot non a cap parametre configurable."
+            "value": "این ربات تنظیمات قابل تغییری ندارد."
           }
         },
         "fr": {
@@ -272331,46 +272337,16 @@
             "value": "Ce bot n'a aucun réglage configurable."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo bot non ha impostazioni configurabili."
+            "value": "Este bot non ten axustes configurables."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acest bot nu are configurări modificabile."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este bot não tem ajustes configuráveis."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Bot hat keine konfigurierbaren Einstellungen."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deze bot heeft geen aanpasbare instellingen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ten bot nie ma konfigurowalnych ustawień."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu botun yapılandırılabilir ayarı yok."
+            "value": "इस बॉट में कोई कॉन्फ़िगर करने योग्य सेटिंग नहीं है।"
           }
         },
         "id": {
@@ -272379,16 +272355,76 @@
             "value": "Bot ini tidak memiliki pengaturan yang dapat dikonfigurasi."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo bot non ha impostazioni configurabili."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このボットには変更できる設定がありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 봇에는 변경할 수 있는 설정이 없습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze bot heeft geen aanpasbare instellingen."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguest bot non a cap parametre configurable."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten bot nie ma konfigurowalnych ustawień."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este bot não tem ajustes configuráveis."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest bot nu are configurări modificabile."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У этого бота нет настраиваемых параметров."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu botun yapılandırılabilir ayarı yok."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей бот не має налаштувань."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Bot này không có cài đặt nào có thể tùy chỉnh."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इस बॉट में कोई कॉन्फ़िगर करने योग्य सेटिंग नहीं है।"
           }
         },
         "zh-Hans": {
@@ -272402,51 +272438,27 @@
             "state": "translated",
             "value": "此機器人沒有可設定的項目。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このボットには変更できる設定がありません。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей бот не має налаштувань."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "У этого бота нет настраиваемых параметров."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 봇에는 변경할 수 있는 설정이 없습니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا يحتوي هذا البوت على إعدادات قابلة للتعديل."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این ربات تنظیمات قابل تغییری ندارد."
-          }
         }
       }
     },
     "This bot has not shared personality or memory files.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يشارك هذا البوت ملفات الشخصية أو الذاكرة."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Aquest bot no ha compartit fitxers de personalitat ni de memòria."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Bot hat keine Persönlichkeits- oder Speicherdateien geteilt."
           }
         },
         "es": {
@@ -272461,16 +272473,10 @@
             "value": "Bot honek ez du nortasun- edo memoria-fitxategirik partekatu."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este bot non compartiu ficheiros de personalidade nin de memoria."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aguest bot non a compartit fichièrs de personalitat ne de memòria."
+            "value": "این ربات فایل شخصیت یا حافظه‌ای به اشتراک نگذاشته است."
           }
         },
         "fr": {
@@ -272479,46 +272485,16 @@
             "value": "Ce bot n'a partagé aucun fichier de personnalité ou de mémoire."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo bot non ha condiviso file di personalità o memoria."
+            "value": "Este bot non compartiu ficheiros de personalidade nin de memoria."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acest bot nu a partajat fișiere de personalitate sau memorie."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este bot não compartilhou arquivos de personalidade ou memória."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Bot hat keine Persönlichkeits- oder Speicherdateien geteilt."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deze bot heeft geen persoonlijkheids- of geheugenbestanden gedeeld."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ten bot nie udostępnił plików osobowości ani pamięci."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu bot kişilik veya bellek dosyası paylaşmadı."
+            "value": "इस बॉट ने व्यक्तित्व या मेमोरी फ़ाइलें साझा नहीं की हैं।"
           }
         },
         "id": {
@@ -272527,16 +272503,76 @@
             "value": "Bot ini belum membagikan file kepribadian atau memori."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo bot non ha condiviso file di personalità o memoria."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このボットはパーソナリティやメモリのファイルを共有していません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 봇은 성격이나 기억 파일을 공유하지 않았습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze bot heeft geen persoonlijkheids- of geheugenbestanden gedeeld."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguest bot non a compartit fichièrs de personalitat ne de memòria."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten bot nie udostępnił plików osobowości ani pamięci."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este bot não compartilhou arquivos de personalidade ou memória."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest bot nu a partajat fișiere de personalitate sau memorie."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот бот не поделился файлами характера или памяти."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu bot kişilik veya bellek dosyası paylaşmadı."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей бот не надав файлів особистості або пам'яті."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Bot này chưa chia sẻ tệp tính cách hoặc bộ nhớ."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इस बॉट ने व्यक्तित्व या मेमोरी फ़ाइलें साझा नहीं की हैं।"
           }
         },
         "zh-Hans": {
@@ -272549,42 +272585,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "此機器人尚未分享個性或記憶檔案。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このボットはパーソナリティやメモリのファイルを共有していません。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей бот не надав файлів особистості або пам'яті."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Этот бот не поделился файлами характера или памяти."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 봇은 성격이나 기억 파일을 공유하지 않았습니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لم يشارك هذا البوت ملفات الشخصية أو الذاكرة."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این ربات فایل شخصیت یا حافظه‌ای به اشتراک نگذاشته است."
           }
         }
       }
@@ -273627,10 +273627,22 @@
     },
     "What it remembers": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ما يتذكره"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Què recorda"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was er sich merkt"
           }
         },
         "es": {
@@ -273645,16 +273657,10 @@
             "value": "Zer gogoratzen duen"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Que lembra"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Qué rebrembe"
+            "value": "آنچه به خاطر دارد"
           }
         },
         "fr": {
@@ -273663,46 +273669,16 @@
             "value": "Ce qu'il retient"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cosa ricorda"
+            "value": "Que lembra"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ce își amintește"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O que lembra"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Was er sich merkt"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wat hij onthoudt"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Co pamięta"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hatırladıkları"
+            "value": "यह क्या याद रखता है"
           }
         },
         "id": {
@@ -273711,16 +273687,76 @@
             "value": "Yang diingat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cosa ricorda"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "記憶していること"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기억하는 내용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat hij onthoudt"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qué rebrembe"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Co pamięta"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que lembra"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce își amintește"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Что помнит"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hatırladıkları"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Що пам'ятає"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Điều bot nhớ"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "यह क्या याद रखता है"
           }
         },
         "zh-Hans": {
@@ -273733,42 +273769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "記憶內容"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "記憶していること"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Що пам'ятає"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Что помнит"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "기억하는 내용"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ما يتذكره"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "آنچه به خاطر دارد"
           }
         }
       }
@@ -281625,10 +281625,22 @@
     },
     "Copies command": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ينسخ الأمر"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Copia l'ordre"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiert den Befehl"
           }
         },
         "es": {
@@ -281643,16 +281655,10 @@
             "value": "Komandoa kopiatzen du"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia a orde"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Còpia la comanda"
+            "value": "دستور را کپی می‌کند"
           }
         },
         "fr": {
@@ -281661,46 +281667,16 @@
             "value": "Copie la commande"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia il comando"
+            "value": "Copia a orde"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copiază comanda"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Copia o comando"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiert den Befehl"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopieert de opdracht"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopiuje polecenie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Komutu kopyalar"
+            "value": "कमांड कॉपी करता है"
           }
         },
         "id": {
@@ -281709,16 +281685,76 @@
             "value": "Menyalin perintah"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia il comando"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コマンドをコピーします"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "명령어를 복사합니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieert de opdracht"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Còpia la comanda"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopiuje polecenie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia o comando"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiază comanda"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копирует команду"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Komutu kopyalar"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Копіює команду"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sao chép lệnh"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कमांड कॉपी करता है"
           }
         },
         "zh-Hans": {
@@ -281732,51 +281768,27 @@
             "state": "translated",
             "value": "複製指令"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コマンドをコピーします"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копіює команду"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Копирует команду"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "명령어를 복사합니다"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ينسخ الأمر"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "دستور را کپی می‌کند"
-          }
         }
       }
     },
     "Wait for the previous change to finish, then try again.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتظر حتى يكتمل التغيير السابق، ثم حاول مرة أخرى."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Espera que s'acabi el canvi anterior i torna-ho a provar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warte, bis die vorherige Änderung abgeschlossen ist, und versuche es erneut."
           }
         },
         "es": {
@@ -281791,16 +281803,10 @@
             "value": "Itxaron aurreko aldaketa amaitu arte eta saiatu berriro."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Agarda a que remate o cambio anterior e téntao de novo."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Esperatz que lo cambiament precedent s'acabe e tornatz ensajar."
+            "value": "صبر کنید تا تغییر قبلی کامل شود، سپس دوباره تلاش کنید."
           }
         },
         "fr": {
@@ -281809,46 +281815,16 @@
             "value": "Attendez la fin de la modification précédente, puis réessayez."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attendi il completamento della modifica precedente, quindi riprova."
+            "value": "Agarda a que remate o cambio anterior e téntao de novo."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Așteaptă finalizarea modificării anterioare, apoi încearcă din nou."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aguarde a conclusão da alteração anterior e tente novamente."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Warte, bis die vorherige Änderung abgeschlossen ist, und versuche es erneut."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wacht tot de vorige wijziging is voltooid en probeer het opnieuw."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Poczekaj na zakończenie poprzedniej zmiany, a potem spróbuj ponownie."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Önceki değişikliğin tamamlanmasını bekleyin ve yeniden deneyin."
+            "value": "पिछले बदलाव के पूरा होने की प्रतीक्षा करें, फिर प्रयास करें।"
           }
         },
         "id": {
@@ -281857,16 +281833,76 @@
             "value": "Tunggu perubahan sebelumnya selesai, lalu coba lagi."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attendi il completamento della modifica precedente, quindi riprova."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の変更が完了するまで待ってからやり直してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이전 변경 사항이 완료될 때까지 기다린 후 다시 시도하세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wacht tot de vorige wijziging is voltooid en probeer het opnieuw."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esperatz que lo cambiament precedent s'acabe e tornatz ensajar."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Poczekaj na zakończenie poprzedniej zmiany, a potem spróbuj ponownie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aguarde a conclusão da alteração anterior e tente novamente."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Așteaptă finalizarea modificării anterioare, apoi încearcă din nou."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дождитесь завершения предыдущего изменения и повторите попытку."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Önceki değişikliğin tamamlanmasını bekleyin ve yeniden deneyin."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Зачекайте завершення попередньої зміни та спробуйте знову."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Hãy đợi thay đổi trước hoàn tất rồi thử lại."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "पिछले बदलाव के पूरा होने की प्रतीक्षा करें, फिर प्रयास करें।"
           }
         },
         "zh-Hans": {
@@ -281880,41 +281916,1485 @@
             "state": "translated",
             "value": "請等待上一次更改完成後再試。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前の変更が完了するまで待ってからやり直してください。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Зачекайте завершення попередньої зміни та спробуйте знову."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дождитесь завершения предыдущего изменения и повторите попытку."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이전 변경 사항이 완료될 때까지 기다린 후 다시 시도하세요."
-          }
-        },
+        }
+      }
+    },
+    "%@ shares live status. Turn it on to see each other's.": {
+      "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "انتظر حتى يكتمل التغيير السابق، ثم حاول مرة أخرى."
+            "value": "يشارك %@ الحالة المباشرة. فعّلها لرؤية حالة كل منكما."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ comparteix l'estat en directe. Activa-ho per veure el de l'altre."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ teilt den Live-Status. Aktiviere ihn, um den Status gegenseitig zu sehen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ comparte el estado en directo. Actívalo para ver el del otro."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(e)k zuzeneko egoera partekatzen du. Aktibatu elkarrena ikusteko."
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "صبر کنید تا تغییر قبلی کامل شود، سپس دوباره تلاش کنید."
+            "value": "%@ وضعیت زنده را به اشتراک می‌گذارد. برای دیدن وضعیت یکدیگر آن را روشن کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ partage le statut en direct. Activez-le pour voir celui de l'autre."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ comparte o estado en directo. Actívao para ver o do outro."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ लाइव स्थिति साझा करते हैं। एक-दूसरे की स्थिति देखने के लिए इसे चालू करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ membagikan status langsung. Aktifkan untuk saling melihat."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ condivide lo stato in tempo reale. Attivalo per vedere quello dell'altro."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ はライブステータスを共有しています。オンにすると互いに表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 님이 실시간 상태를 공유하고 있습니다. 서로 확인하려면 켜세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ deelt de livestatus. Schakel deze in om die van elkaar te zien."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ compartís er estat en dirècte. Activa-lo entà veir eth der aute."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ udostępnia status na żywo. Włącz go, aby widzieć swój nawzajem."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ compartilha o status em tempo real. Ative para ver o um do outro."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ partajează starea în timp real. Activează pentru a vedea starea celuilalt."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ делится статусом в реальном времени. Включите, чтобы видеть статус друг друга."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ canlı durumu paylaşıyor. Birbirinizinkini görmek için açın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ділиться статусом наживо. Увімкніть, щоб бачити статус одне одного."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ chia sẻ trạng thái trực tiếp. Bật để xem trạng thái của nhau."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已共享实时状态。开启后即可互相查看。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已分享即時狀態。開啟後即可互相查看。"
+          }
+        }
+      }
+    },
+    "%@ turned on live status": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قام %@ بتفعيل الحالة المباشرة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha activat l'estat en directe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat den Live-Status aktiviert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha activado el estado en directo"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(e)k zuzeneko egoera aktibatu du"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ وضعیت زنده را روشن کرد"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a activé le statut en direct"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ activou o estado en directo"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ने लाइव स्थिति चालू की"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mengaktifkan status langsung"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ha attivato lo stato in tempo reale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ がライブステータスをオンにしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 님이 실시간 상태를 켰습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ heeft de livestatus ingeschakeld"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a activat er estat en dirècte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ włączył(a) status na żywo"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ ativou o status em tempo real"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ a activat starea în timp real"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ включил(а) статус в реальном времени"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ canlı durumu açtı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ увімкнув(-ла) статус наживо"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ đã bật trạng thái trực tiếp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 开启了实时状态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已開啟即時狀態"
+          }
+        }
+      }
+    },
+    "Live Status": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحالة المباشرة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estat en directe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Status"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado en directo"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuzeneko egoera"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضعیت زنده"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Statut en direct"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado en directo"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लाइव स्थिति"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status langsung"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stato in tempo reale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livestatus"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estat en dirècte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status na żywo"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status em tempo real"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stare în timp real"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус в реальном времени"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durum"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Статус наживо"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trạng thái trực tiếp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时状态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即時狀態"
+          }
+        }
+      }
+    },
+    "Show each other when you're typing, recording or sending files. Adds a small attachment to this chat.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra mútuament quan escriviu, graveu o envieu fitxers. Afegeix un fitxer adjunt petit a aquest xat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra mutuamente cuándo escribís, grabáis o enviáis archivos. Añade un pequeño archivo adjunto a este chat."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erakutsi elkarri noiz zaudeten idazten, grabatzen edo fitxategiak bidaltzen. Eranskin txiki bat gehitzen du txat honetan."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra mutuamente cando estades escribindo, gravando ou enviando ficheiros. Engade un pequeno anexo a este chat."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mòstra mutuaments quan escriuetz, enregistratz o enviatz fichièrs. Hèi a híger un petit fichièr adjunt ad aguest chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Affiche mutuellement lorsque vous écrivez, enregistrez ou envoyez des fichiers. Ajoute une petite pièce jointe à cette discussion."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra a vicenda quando stai scrivendo, registrando o inviando file. Aggiunge un piccolo allegato a questa chat."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afișează reciproc când scrieți, înregistrați sau trimiteți fișiere. Adaugă un mic atașament în această conversație."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra mutuamente quando vocês estão digitando, gravando ou enviando arquivos. Adiciona um pequeno anexo a esta conversa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt gegenseitig an, wenn ihr tippt, aufnehmt oder Dateien sendet. Fügt diesem Chat einen kleinen Anhang hinzu."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laat elkaar zien wanneer je typt, opneemt of bestanden verstuurt. Voegt een kleine bijlage toe aan deze chat."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokazuje nawzajem, gdy piszecie, nagrywacie lub wysyłacie pliki. Dodaje niewielki załącznik do tego czatu."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yazarken, kayıt yaparken veya dosya gönderirken birbirinize gösterir. Bu sohbete küçük bir ek gönderir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saling menampilkan saat mengetik, merekam, atau mengirim file. Menambahkan lampiran kecil ke obrolan ini."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị cho nhau khi đang nhập, ghi âm hoặc gửi tệp. Thêm một tệp đính kèm nhỏ vào cuộc trò chuyện này."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "एक-दूसरे को दिखाएं कि आप कब टाइप कर रहे हैं, रिकॉर्ड कर रहे हैं या फ़ाइलें भेज रहे हैं। इस चैट में एक छोटा अटैचमेंट जोड़ता है।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "互相显示正在输入、录音或发送文件的状态。会向此聊天添加一个小附件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "互相顯示正在輸入、錄音或傳送檔案的狀態。會在此對話中加入一個小型附件。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力中・録音中・ファイル送信中を互いに表示します。このチャットに小さな添付ファイルが追加されます。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показуйте одне одному, коли ви пишете, записуєте або надсилаєте файли. Додає невеликий вкладений файл до цього чату."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывайте друг другу, когда вы печатаете, записываете или отправляете файлы. Добавляет небольшое вложение в этот чат."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 중, 녹음 중 또는 파일 전송 중 상태를 서로 표시합니다. 이 대화에 작은 첨부 파일이 추가됩니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض لكل منكما عند الكتابة أو التسجيل أو إرسال الملفات. يضيف مرفقًا صغيرًا إلى هذه المحادثة."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنگام نوشتن، ضبط صدا یا ارسال فایل، وضعیت را به یکدیگر نشان دهید. یک پیوست کوچک به این گفتگو اضافه می‌کند."
+          }
+        }
+      }
+    },
+    "Shows %@ when you're typing, recording or sending files.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض لـ %@ عندما تكتب أو تسجّل أو ترسل ملفات."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra a %@ quan estàs escrivint, gravant o enviant fitxers."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt %@ an, wenn du tippst, aufnimmst oder Dateien sendest."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muestra a %@ cuándo estás escribiendo, grabando o enviando archivos."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@(r)i erakusten dio noiz zauden idazten, grabatzen edo fitxategiak bidaltzen."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هنگام نوشتن، ضبط صدا یا ارسال فایل به %@ نشان می‌دهد."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indique à %@ lorsque vous écrivez, enregistrez ou envoyez des fichiers."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra a %@ cando estás escribindo, gravando ou enviando ficheiros."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ को दिखाता है कि आप कब टाइप कर रहे हैं, रिकॉर्ड कर रहे हैं या फ़ाइलें भेज रहे हैं।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menampilkan kepada %@ saat Anda mengetik, merekam, atau mengirim file."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra a %@ quando stai scrivendo, registrando o inviando file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力中・録音中・ファイル送信中であることを %@ に表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력 중, 녹음 중 또는 파일 전송 중일 때 %@ 님에게 표시합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laat %@ zien wanneer je typt, opneemt of bestanden verstuurt."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mòstra a %@ quan ès a escríuer, enregistrar o enviar fichièrs."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pokazuje %@, gdy piszesz, nagrywasz lub wysyłasz pliki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mostra para %@ quando você está digitando, gravando ou enviando arquivos."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arată lui %@ când scrii, înregistrezi sau trimiți fișiere."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показывает %@, когда вы печатаете, записываете или отправляете файлы."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yazarken, kayıt yaparken veya dosya gönderirken %@ kişisine gösterir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Показує %@, коли ви пишете, записуєте або надсилаєте файли."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiển thị cho %@ khi bạn đang nhập, ghi âm hoặc gửi tệp."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向 %@ 显示你正在输入、录音或发送文件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向 %@ 顯示你正在輸入、錄音或傳送檔案。"
+          }
+        }
+      }
+    },
+    "Turn off disappearing messages to use live status.": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أوقف الرسائل المؤقتة لاستخدام الحالة المباشرة."
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactiva els missatges efímers per fer servir l'estat en directe."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deaktiviere verschwindende Nachrichten, um den Live-Status zu nutzen."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactiva los mensajes temporales para usar el estado en directo."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desaktibatu desagertzen diren mezuak zuzeneko egoera erabiltzeko."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای استفاده از وضعیت زنده، پیام‌های خودحذف‌شونده را خاموش کنید."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Désactivez les messages éphémères pour utiliser le statut en direct."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactiva as mensaxes temporais para usar o estado en directo."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लाइव स्थिति का उपयोग करने के लिए गायब होने वाले संदेश बंद करें।"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nonaktifkan pesan sementara untuk menggunakan status langsung."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disattiva i messaggi effimeri per usare lo stato in tempo reale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータスを使うには、消えるメッセージをオフにしてください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태를 사용하려면 사라지는 메시지를 끄세요."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schakel verdwijnende berichten uit om de livestatus te gebruiken."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desactiva es messatges efemèrs entà emplegar er estat en dirècte."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wyłącz znikające wiadomości, aby używać statusu na żywo."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desative as mensagens temporárias para usar o status em tempo real."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dezactivează mesajele temporare pentru a folosi starea în timp real."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отключите исчезающие сообщения, чтобы использовать статус в реальном времени."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durumu kullanmak için süreli mesajları kapatın."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вимкніть зникаючі повідомлення, щоб користуватися статусом наживо."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tắt tin nhắn tự hủy để sử dụng trạng thái trực tiếp."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭阅后即焚消息以使用实时状态。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "關閉自動消失訊息以使用即時狀態。"
+          }
+        }
+      }
+    },
+    "You turned on live status": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قمت بتفعيل الحالة المباشرة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has activat l'estat en directe"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast den Live-Status aktiviert"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has activado el estado en directo"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuzeneko egoera aktibatu duzu"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضعیت زنده را روشن کردید"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez activé le statut en direct"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activaches o estado en directo"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपने लाइव स्थिति चालू की"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda mengaktifkan status langsung"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai attivato lo stato in tempo reale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータスをオンにしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태를 켰습니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je hebt de livestatus ingeschakeld"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As activat er estat en dirècte"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włączono status na żywo"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você ativou o status em tempo real"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ai activat starea în timp real"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы включили статус в реальном времени"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durumu açtın"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви ввімкнули статус наживо"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã bật trạng thái trực tiếp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已开启实时状态"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已開啟即時狀態"
+          }
+        }
+      }
+    },
+    "Requires Digues on both phones. If %@ uses another client, they'll see a small attachment in this chat.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requereix Digues als dos mòbils. Si %@ fa servir un altre client, veurà un petit adjunt en aquest xat."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere Digues en ambos teléfonos. Si %@ usa otro cliente, verá un pequeño archivo adjunto en este chat."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digues behar du bi telefonoetan. %@(e)k beste bezero bat erabiltzen badu, eranskin txiki bat ikusiko du txat honetan."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require Digues nos dous teléfonos. Se %@ usa outro cliente, verá un pequeno anexo neste chat."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requerís Digues en toti dus telefòns. Se %@ emplega un aute client, veirà un petit fichièr adjunt en aguest chat."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessite Digues sur les deux téléphones. Si %@ utilise un autre client, une petite pièce jointe apparaîtra dans cette discussion."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiede Digues su entrambi i telefoni. Se %@ usa un altro client, vedrà un piccolo allegato in questa chat."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesită Digues pe ambele telefoane. Dacă %@ folosește alt client, va vedea un mic atașament în această conversație."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer Digues nos dois celulares. Se %@ usar outro cliente, verá um pequeno anexo nesta conversa."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfordert Digues auf beiden Geräten. Wenn %@ einen anderen Client nutzt, erscheint ein kleiner Anhang in diesem Chat."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist Digues op beide telefoons. Als %@ een andere client gebruikt, ziet die een kleine bijlage in deze chat."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wymaga Digues na obu telefonach. Jeśli %@ używa innego klienta, zobaczy niewielki załącznik w tym czacie."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her iki telefonda da Digues gerekir. %@ başka bir istemci kullanıyorsa bu sohbette küçük bir ek görür."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memerlukan Digues di kedua ponsel. Jika %@ menggunakan klien lain, mereka akan melihat lampiran kecil di obrolan ini."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cần có Digues trên cả hai điện thoại. Nếu %@ dùng ứng dụng khác, họ sẽ thấy một tệp đính kèm nhỏ trong cuộc trò chuyện này."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दोनों फ़ोन पर Digues आवश्यक है। यदि %@ किसी अन्य क्लाइंट का उपयोग करते हैं, तो उन्हें इस चैट में एक छोटा अटैचमेंट दिखाई देगा।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要两部手机都使用 Digues。如果 %@ 使用其他客户端，将会在此聊天中看到一个小附件。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要兩支手機皆使用 Digues。如果 %@ 使用其他用戶端，將在此對話中看到一個小型附件。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "両方の端末で Digues が必要です。%@ が別のクライアントを使っている場合、このチャットに小さな添付ファイルが表示されます。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібен Digues на обох телефонах. Якщо %@ користується іншим клієнтом, у цьому чаті буде видно невеликий вкладений файл."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется Digues на обоих телефонах. Если %@ использует другой клиент, в этом чате будет видно небольшое вложение."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양쪽 기기 모두 Digues가 필요합니다. %@ 님이 다른 클라이언트를 사용하면 이 대화에 작은 첨부 파일이 표시됩니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب Digues على كلا الهاتفين. إذا كان %@ يستخدم تطبيقًا آخر، فسيرى مرفقًا صغيرًا في هذه المحادثة."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "به Digues روی هر دو گوشی نیاز دارد. اگر %@ از برنامه دیگری استفاده کند، یک پیوست کوچک در این گفتگو خواهد دید."
+          }
+        }
+      }
+    },
+    "Requires Digues on both sides. Shows when you're typing, recording or sending files.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requereix Digues a totes dues bandes. Mostra quan escriviu, graveu o envieu fitxers."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requiere Digues en ambos lados. Muestra cuándo escribís, grabáis o enviáis archivos."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Digues behar du bi aldeetan. Noiz zaudeten idazten, grabatzen edo fitxategiak bidaltzen erakusten du."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Require Digues en ambos os lados. Mostra cando estades escribindo, gravando ou enviando ficheiros."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requerís Digues en toti dus costats. Mòstra quan escriuetz, enregistratz o enviatz fichièrs."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nécessite Digues des deux côtés. Indique lorsque vous écrivez, enregistrez ou envoyez des fichiers."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiede Digues da entrambi i lati. Mostra quando stai scrivendo, registrando o inviando file."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesită Digues pe ambele dispozitive. Afișează când scrieți, înregistrați sau trimiteți fișiere."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer Digues nos dois lados. Mostra quando vocês estão digitando, gravando ou enviando arquivos."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfordert Digues auf beiden Seiten. Zeigt an, wenn ihr tippt, aufnehmt oder Dateien sendet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist Digues aan beide kanten. Laat zien wanneer je typt, opneemt of bestanden verstuurt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wymaga Digues po obu stronach. Pokazuje, gdy piszecie, nagrywacie lub wysyłacie pliki."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her iki tarafta da Digues gerekir. Yazarken, kayıt yaparken veya dosya gönderirken gösterir."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Memerlukan Digues di kedua sisi. Menampilkan saat mengetik, merekam, atau mengirim file."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cần có Digues ở cả hai bên. Hiển thị khi đang nhập, ghi âm hoặc gửi tệp."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "दोनों ओर Digues आवश्यक है। दिखाता है कि आप कब टाइप कर रहे हैं, रिकॉर्ड कर रहे हैं या फ़ाइलें भेज रहे हैं।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要双方都使用 Digues。显示正在输入、录音或发送文件的状态。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要雙方皆使用 Digues。顯示正在輸入、錄音或傳送檔案的狀態。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双方で Digues が必要です。入力中・録音中・ファイル送信中を表示します。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібен Digues з обох боків. Показує, коли ви пишете, записуєте або надсилаєте файли."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется Digues с обеих сторон. Показывает, когда вы печатаете, записываете или отправляете файлы."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양쪽 모두 Digues가 필요합니다. 입력 중, 녹음 중 또는 파일 전송 중 상태를 표시합니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب Digues على كلا الطرفين. يعرض عند الكتابة أو التسجيل أو إرسال الملفات."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "به Digues در هر دو طرف نیاز دارد. هنگام نوشتن، ضبط صدا یا ارسال فایل نمایش می‌دهد."
+          }
+        }
+      }
+    },
+    "Turn On Live Status?": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vols activar l'estat en directe?"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "¿Activar el estado en directo?"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zuzeneko egoera aktibatu?"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar o estado en directo?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar er estat en dirècte?"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activer le statut en direct ?"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attivare lo stato in tempo reale?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activezi starea în timp real?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar status em tempo real?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Status aktivieren?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livestatus inschakelen?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włączyć status na żywo?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durum açılsın mı?"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktifkan status langsung?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật trạng thái trực tiếp?"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "लाइव स्थिति चालू करें?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启实时状态？"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開啟即時狀態？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータスをオンにしますか？"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути статус наживо?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить статус в реальном времени?"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태를 켤까요?"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفعيل الحالة المباشرة؟"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وضعیت زنده روشن شود؟"
           }
         }
       }

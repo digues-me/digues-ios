@@ -365,7 +365,8 @@ extension ChatMessage {
 }
 
 extension MessageNotification {
-    /// True when `msgId` is an incoming silent `webxdc-native` bot pack (`presence`, `bot-avatar`, `bot-config`) in a 1:1 bot chat.
+    /// True when `msgId` is an incoming silent `webxdc-native` bot pack (`presence`, `bot-avatar`, `bot-config`) in a 1:1 bot chat,
+    /// or a verified human 1:1 Live Status `.presenceV1` anchor on disk.
     static func isSilentNativeBotApp(
         _ chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient
     ) async -> Bool {
@@ -375,16 +376,22 @@ extension MessageNotification {
         else { return false }
         let isDownloadedWebxdc = message.viewType == "Webxdc" && (message.downloadState ?? "Done") == "Done"
         guard message.isSilentNativeWebxdcCandidate || isDownloadedWebxdc else { return false }
-        // Verify bot identity before touching any archive on disk.
-        guard (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
-        else { return false }
-        if isDownloadedWebxdc, let file = message.file, FileManager.default.fileExists(atPath: file) {
-            return await Self.isSilentArchiveOnDisk(file)
+        let isBot =
+            (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+        if isBot {
+            if isDownloadedWebxdc, let file = message.file, FileManager.default.fileExists(atPath: file) {
+                return await Self.isSilentArchiveOnDisk(file, allowBotTypes: true)
+            }
+            return message.isSilentNativeWebxdcCandidate
         }
-        return message.isSilentNativeWebxdcCandidate
+        // Human 1:1 chats: only silence verified `.presence` v1 archives on disk (never filename-only or pending pre-messages).
+        guard isDownloadedWebxdc, let file = message.file, FileManager.default.fileExists(atPath: file) else {
+            return false
+        }
+        return await Self.isSilentArchiveOnDisk(file, allowBotTypes: false)
     }
 
-    @concurrent private nonisolated static func isSilentArchiveOnDisk(_ file: String) async -> Bool {
+    @concurrent private nonisolated static func isSilentArchiveOnDisk(_ file: String, allowBotTypes: Bool) async -> Bool {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: file), options: .alwaysMapped),
             let archive = StickerPackArchive(data),
             let manifestData = archive.read("native.json", limit: 1_024),
@@ -394,7 +401,8 @@ extension MessageNotification {
             let version = obj["version"] as? Int, version == 1,
             let type = obj["type"] as? String
         else { return false }
-        return type == "presence" || type == "bot-avatar" || type == "bot-config"
+        if type == "presence" { return true }
+        return allowBotTypes && (type == "bot-avatar" || type == "bot-config")
     }
 
     /// A muted chat stays silent, except a group message quoting one of yours or mentioning you (`@name` / `@addr`),

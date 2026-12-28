@@ -675,6 +675,7 @@ final class AppModel {
             Task { await start() }
         }
         if scenePhase == .background {
+            PresenceStore.shared.suspendAll()
             iCloudRefreshTask?.cancel()
             iCloudRefreshTask = nil
             iCloudRefreshToken = nil

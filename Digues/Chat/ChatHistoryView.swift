@@ -2320,6 +2320,17 @@ struct HistoryRow: View {
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 16)
+            } else if actions.isLiveStatusServiceRow(id) {
+                Button {
+                    DiguesHaptics.tap()
+                    actions.openLiveStatusSettings()
+                } label: {
+                    ServicePillView(text, systemImage: systemImage)
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 4)
+                .padding(.horizontal, 16)
             } else {
                 ServicePillView(text, systemImage: systemImage)
                     .frame(maxWidth: .infinity)

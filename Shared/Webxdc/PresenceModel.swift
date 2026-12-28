@@ -105,6 +105,15 @@ struct PresenceEvent: Sendable, Equatable {
     let actor: String?
     let label: String?
     let ttlMs: Int
+    let from: String?
+
+    init(kind: PresenceKind, actor: String?, label: String?, ttlMs: Int, from: String? = nil) {
+        self.kind = kind
+        self.actor = actor
+        self.label = label
+        self.ttlMs = ttlMs
+        self.from = from
+    }
 
     nonisolated static func parse(_ data: Data, isBot: Bool, isGroup: Bool) -> PresenceEvent? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -148,7 +157,17 @@ struct PresenceEvent: Sendable, Equatable {
             actor = nil
         }
 
-        return PresenceEvent(kind: kind, actor: actor, label: label, ttlMs: ttlMs)
+        let from: String?
+        if !isBot, let rawFrom = root["from"], !(rawFrom is NSNull) {
+            guard let str = rawFrom as? String,
+                let clean = sanitizeSingleLine(str, minLength: 1, maxLength: 64)
+            else { return nil }
+            from = clean
+        } else {
+            from = nil
+        }
+
+        return PresenceEvent(kind: kind, actor: actor, label: label, ttlMs: ttlMs, from: from)
     }
 
     /// Plain-text sanitization per `spec/core.md` section 5 (strips Cc, bidi marks, U+2028/U+2029; preserves ZWJ/VS).

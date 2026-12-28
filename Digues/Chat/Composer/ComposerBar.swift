@@ -40,6 +40,7 @@ struct ComposerBar: View {
     /// Orders `@` suggestions by usage frequency.
     let rankSuggestions: ([ComposerSuggestion]) -> [ComposerSuggestion]
     let onCamera: ((String) -> Void)?
+    let onActivity: (PresenceKind) -> Void
 
     @Environment(\.diguesTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
@@ -98,6 +99,7 @@ struct ComposerBar: View {
         recording: VoiceRecording = VoiceRecording(),
         dictation: VoiceDictation = VoiceDictation(),
         onCamera: ((String) -> Void)? = nil,
+        onActivity: @escaping (PresenceKind) -> Void = { _ in },
         onLeave: @escaping (String, ComposerMode?) -> Void = { _, _ in }
     ) {
         self.aboveMinimizedApp = aboveMinimizedApp
@@ -128,6 +130,7 @@ struct ComposerBar: View {
         self.botCommands = botCommands
         self.rankSuggestions = rankSuggestions
         self.onCamera = onCamera
+        self.onActivity = onActivity
     }
 
     private var isKeyboardPresented: Bool { keyboardHold?.isPresented ?? keyboardPresented }
@@ -367,7 +370,8 @@ struct ComposerBar: View {
             isSearching: isSearching,
             onExpandPanel: expandPanel,
             onInterruptRecording: interruptRecording,
-            onCancelDictation: dictation.cancel
+            onCancelDictation: dictation.cancel,
+            onActivity: onActivity
         )
     }
 
@@ -494,6 +498,7 @@ struct ComposerBar: View {
         let onExpandPanel: (Bool) -> Void
         let onInterruptRecording: () -> Void
         let onCancelDictation: () -> Void
+        let onActivity: (PresenceKind) -> Void
 
         func body(content: Content) -> some View {
             content
@@ -520,6 +525,11 @@ struct ComposerBar: View {
                     panelLift = max(0, panelLift - grown)
                 }
                 .onChange(of: recordingPhase) { old, new in
+                    if new == .holding || new == .locked {
+                        onActivity(.recordingVoice)
+                    } else if old == .holding || old == .locked {
+                        onActivity(.idle)
+                    }
                     if (old == .locked || old == .holding) && new == .idle {
                         discardedAt = .now
                     } else if new == .arming {
@@ -763,8 +773,19 @@ struct ComposerBar: View {
     }
 
     private var field: some View {
-        ComposerTextView(
-            text: $text, focused: $focused, keyboard: $keyboard, hasSelection: $hasSelection, mention: $mention,
+        let editing = isEditing
+        let activityBinding = Binding<String>(
+            get: { text },
+            set: { newValue in
+                let changed = newValue != text
+                text = newValue
+                if changed, !editing {
+                    onActivity(newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .idle : .typing)
+                }
+            }
+        )
+        return ComposerTextView(
+            text: activityBinding, focused: $focused, keyboard: $keyboard, hasSelection: $hasSelection, mention: $mention,
             mentionInsert: mentionInsert,
             textColor: UIColor(theme.composer.inputText), tint: UIColor(theme.accent),
             inlineSearch: !isEditing && !panelActive, mentions: mentions, inputPaused: panelActive,

@@ -226,9 +226,15 @@ final class PeerInfoStore {
                                 == true
                             botBySender[message.fromId] = isBot
                         }
-                        let silent = await WebxdcNativeStore.isSilentApp(
+                        let isBot = botBySender[message.fromId] == true
+                        let silentBot = await WebxdcNativeStore.isSilentApp(
                             message, client: client, accountId: accountId, knownBot: botBySender[message.fromId])
-                        if !silent { visible.append(message) }
+                        let liveAnchor =
+                            silentBot
+                            ? false
+                            : await WebxdcNativeStore.isLiveStatusAnchor(
+                                message, accountId: accountId, isSingle: true, isPeerBot: isBot)
+                        if !silentBot && !liveAnchor { visible.append(message) }
                     }
                     media[pane] = visible
                 } else {

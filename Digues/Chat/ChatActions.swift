@@ -51,6 +51,10 @@ import SwiftUI
     var webxdcInfoParent: (Int) -> Int? = { _ in nil }
     /// Opens the parent webxdc app of a `WebxdcInfoMessage` row, at its `href` if set.
     var openWebxdcInfo: (Int) -> Void = { _ in }
+    /// True when a `.service` row represents a human 1:1 Live Status anchor.
+    var isLiveStatusServiceRow: (Int) -> Bool = { _ in false }
+    /// Opens Contact Info when tapping a Live Status service row.
+    var openLiveStatusSettings: () -> Void = {}
     /// Jumps to a reply quote, switching chats when the quote came from another conversation.
     var jumpToQuote: (MessageQuote) -> Void = { _ in }
     /// True when a reply quote's thumbnail belongs to a spoiler message (or could not be verified safe).

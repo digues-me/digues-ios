@@ -191,6 +191,29 @@ enum WebxdcNativeTrust {
         let retainedSilentAnchors: Bool
     }
 
+    /// Synchronous cached check for a verified human 1:1 Live Status anchor (`.presenceV1` via `native.json` on disk).
+    func isCachedLiveStatusAnchor(
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    ) -> Bool {
+        guard isSingle, !isPeerBot,
+            message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+            let file = message.file, FileManager.default.fileExists(atPath: file)
+        else { return false }
+        return nativeType(accountId: accountId, messageId: message.id) == .presenceV1
+    }
+
+    /// True for a verified human 1:1 Live Status anchor (`.presenceV1` via `native.json` on disk; never filename alone).
+    static func isLiveStatusAnchor(
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    ) async -> Bool {
+        guard isSingle, !isPeerBot,
+            message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+            let file = message.file, FileManager.default.fileExists(atPath: file)
+        else { return false }
+        return await WebxdcNativeStore.shared.load(accountId: accountId, messageId: message.id, file: file)
+            == .presenceV1
+    }
+
     /// True for an incoming silent `webxdc-native` bot pack (`.presence.xdc`, `.avatar.xdc`, `.config.xdc`),
     /// optionally including unresolved pending pre-messages under 1 MiB.
     static func isSilentApp(
@@ -240,7 +263,9 @@ enum WebxdcNativeTrust {
             throw ClearHistoryError.incompleteRead
         }
         let peer = try await client.peerContact(accountId: accountId, contactId: peerId)
-        guard peer.isBot else { return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false) }
+        if !peer.isBot {
+            return try await clearHumanHistoryPlan(client: client, accountId: accountId, chatId: chatId, ids: ids)
+        }
 
         // shortcut: clear keeps every silent pack and pending pre-message <= 1 MiB; prune superseded config cards if bots resend them per /config.
         var clearable: [Int] = []
@@ -272,6 +297,39 @@ enum WebxdcNativeTrust {
             }
         }
         return ClearHistoryPlan(deleteIds: clearable, retainedSilentAnchors: retained)
+    }
+
+    /// For 1:1 human chats, preserves only the winning verified `.presenceV1` anchor so Live Status survives Clear Chat.
+    private static func clearHumanHistoryPlan(
+        client: any CoreClient, accountId: Int, chatId: Int, ids: [Int]
+    ) async throws -> ClearHistoryPlan {
+        let webxdcIds =
+            (try? await client.request(
+                "get_chat_media", [accountId, chatId, "Webxdc", nil as String?, nil as String?], as: [Int].self)) ?? []
+        guard !webxdcIds.isEmpty else { return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false) }
+        let byId = try await client.getMessages(accountId: accountId, messageIds: Array(webxdcIds.suffix(64)))
+        let configuredAddr = try? await client.getConfig(accountId: accountId, key: "configured_addr")
+        let selfAddr: String
+        if let configuredAddr, !configuredAddr.isEmpty {
+            selfAddr = configuredAddr
+        } else {
+            selfAddr = (try? await client.getContact(accountId: accountId, contactId: 1))?.address ?? ""
+        }
+        let selfTag = LivePresence.selfTag(address: selfAddr)
+        var candidates: [LivePresence.AnchorCandidate] = []
+        for id in webxdcIds.suffix(64) {
+            guard case .message(let message) = byId[id] else { continue }
+            guard await isLiveStatusAnchor(message, accountId: accountId, isSingle: true, isPeerBot: false) else {
+                continue
+            }
+            let tag = message.isOutgoing ? selfTag : LivePresence.selfTag(address: message.sender.address)
+            candidates.append(LivePresence.AnchorCandidate(messageId: message.id, senderTag: tag))
+        }
+        guard let winner = LivePresence.chooseAnchor(candidates: candidates) else {
+            return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false)
+        }
+        let clearable = ids.filter { $0 != winner.messageId }
+        return ClearHistoryPlan(deleteIds: clearable, retainedSilentAnchors: true)
     }
 }
 
@@ -382,6 +440,11 @@ enum WebxdcOpenDestination: Sendable, Equatable {
             } else if target.isSilentNativeWebxdcCandidate {
                 return .ignore
             }
+        } else if !isOneToOneBotChat,
+            await WebxdcNativeStore.isLiveStatusAnchor(
+                target, accountId: accountId, isSingle: true, isPeerBot: false)
+        {
+            return .ignore
         }
         if StickerPackInstall.isPack(target.fileName) {
             return .scrollToMessage(target.id)

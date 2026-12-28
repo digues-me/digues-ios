@@ -52,6 +52,9 @@ struct PeerInfoScreen: View {
     @AppStorage(NotificationPreferences.enabledKey, store: NotificationPreferences.store) private var notificationsEnabled = true
     @AppStorage(ChatLockPreferences.lockedChatsKey, store: ChatLockPreferences.store) private var lockedChats = ""
     @State private var togglingLock = false
+    @State private var togglingLiveStatus = false
+    @State private var hasPeerLiveStatusAnchor = false
+    @State private var confirmingLiveStatus = false
     @Environment(\.tabRouter) private var router
     @Environment(\.diguesTheme) private var theme
     @Environment(\.openURL) private var openURL
@@ -992,6 +995,10 @@ struct PeerInfoScreen: View {
                     Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
                 }
                 lockChatRow
+                if showsLiveStatus {
+                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                    liveStatusRow
+                }
                 if showsEncryption {
                     Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
                     settingsRow("Encryption", value: "") {
@@ -1011,6 +1018,87 @@ struct PeerInfoScreen: View {
             )
             .padding(.horizontal, 16)
             .padding(.top, peerAddresses.isEmpty && shownDescription == nil ? 32 : 16)
+        }
+    }
+
+    private var showsLiveStatus: Bool {
+        guard let chat, chat.chatType == "Single",
+            !chat.isDeviceChat, !chat.isSelfTalk,
+            !chat.isContactRequest, chat.canSend != false,
+            peer?.isBot != true
+        else { return false }
+        return true
+    }
+
+    private var liveStatusPeerName: String {
+        peer?.displayName ?? chat?.name ?? ""
+    }
+
+    private var liveStatusEnabled: Bool {
+        LivePresence.shared.isEnabled(accountId: chatStore.accountId, chatId: chatStore.chatId)
+    }
+
+    private var liveStatusDetail: String {
+        if (store.ephemeralTimer ?? 0) > 0 {
+            return String(localized: "Turn off disappearing messages to use live status.")
+        }
+        if liveStatusEnabled {
+            return String(localized: "Shows \(liveStatusPeerName) when you're typing, recording or sending files.")
+        }
+        if hasPeerLiveStatusAnchor {
+            return String(localized: "\(liveStatusPeerName) shares live status. Turn it on to see each other's.")
+        }
+        return String(
+            localized: "Requires Digues on both sides. Shows when you're typing, recording or sending files.")
+    }
+
+    private var liveStatusRow: some View {
+        let ephemeralActive = (store.ephemeralTimer ?? 0) > 0
+        return Toggle(
+            isOn: Binding(
+                get: { liveStatusEnabled },
+                set: { enabled in
+                    if enabled, !hasPeerLiveStatusAnchor {
+                        confirmingLiveStatus = true
+                    } else {
+                        toggleLiveStatus(enabled)
+                    }
+                }
+            )
+        ) {
+            SettingsRowText(title: Text("Live Status"), detail: Text(liveStatusDetail))
+        }
+        .tint(theme.list.switchOn)
+        .disabled(togglingLiveStatus || ephemeralActive)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 52)
+        .alert("Turn On Live Status?", isPresented: $confirmingLiveStatus) {
+            Button("Turn On") { toggleLiveStatus(true) }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(
+                "Requires Digues on both phones. If \(liveStatusPeerName) uses another client, they'll see a small attachment in this chat."
+            )
+        }
+        .task(id: chatStore.chatId) {
+            hasPeerLiveStatusAnchor = await PresenceStore.shared.hasPeerLiveStatusAnchor(
+                accountId: chatStore.accountId, chatId: chatStore.chatId)
+        }
+    }
+
+    private func toggleLiveStatus(_ enabled: Bool) {
+        guard !togglingLiveStatus, enabled != liveStatusEnabled else { return }
+        togglingLiveStatus = true
+        let accountId = chatStore.accountId
+        let chatId = chatStore.chatId
+        let timer = store.ephemeralTimer ?? 0
+        let accepted = chat?.isContactRequest != true && chat?.canSend != false
+        Task {
+            defer { togglingLiveStatus = false }
+            await PresenceStore.shared.setLiveStatusEnabled(
+                enabled, accountId: accountId, chatId: chatId, ephemeralTimer: timer, isAccepted: accepted)
+            DiguesHaptics.tap()
         }
     }
 

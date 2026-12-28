@@ -168,6 +168,9 @@ private struct ChatScreenContent: View {
             else { return nil }
             return message.parentId
         }
+        initialActions.isLiveStatusServiceRow = { [weak store] messageId in
+            store?.isLiveStatusAnchor(messageId: messageId) == true
+        }
         _actions = State(initialValue: initialActions)
     }
 
@@ -236,7 +239,9 @@ private struct ChatScreenContent: View {
                     showsCenteredHeader: showsCenteredHeader,
                     isSelecting: selectedMessageIds != nil,
                     seed: seed,
-                    subtitle: subtitle,
+                    subtitle: baseSubtitle,
+                    activitySubtitle: activitySubtitle,
+                    reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     tabRouter: tabRouter,
                     forwardToast: forwardToast,
@@ -374,7 +379,9 @@ private struct ChatScreenContent: View {
                 ChatHeaderToolbar(
                     chat: store.chat,
                     seed: seed,
-                    subtitle: subtitle,
+                    subtitle: baseSubtitle,
+                    activitySubtitle: activitySubtitle,
+                    reserveLiveStatusWidth: reserveLiveStatusWidth,
                     effectiveStyle: effectiveHeaderStyle,
                     isOneToOneBotChat: showsBotConfigButton,
                     accountId: store.accountId,
@@ -840,6 +847,8 @@ private struct ChatScreenContent: View {
         let isSelecting: Bool
         let seed: ChatListItem?
         let subtitle: String?
+        let activitySubtitle: String?
+        let reserveLiveStatusWidth: Bool
         let isDeviceChat: Bool
         let tabRouter: TabRouter?
         let forwardToast: ForwardToast?
@@ -921,9 +930,12 @@ private struct ChatScreenContent: View {
                         chat: store.chat,
                         seed: seed,
                         subtitle: subtitle,
+                        activitySubtitle: activitySubtitle,
+                        reserveLiveStatusWidth: reserveLiveStatusWidth,
                         isBotHeader: store.isOneToOneBotChat,
                         botAvatar: BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId),
-                        presence: PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId),
+                        presence: store.isOneToOneBotChat
+                            ? PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId) : nil,
                         isDeviceChat: isDeviceChat,
                         isHiddenForSelection: isSelecting,
                         panelLift: panelLift,
@@ -984,8 +996,7 @@ private struct ChatScreenContent: View {
                     switch feedback {
                     case .incoming:
                         if let msgId = event.msgId, msgId > 0,
-                            let chat = store.chat, chat.chatType == "Single",
-                            store.peer?.isBot != false
+                            let chat = store.chat, chat.chatType == "Single"
                         {
                             let accountId = store.accountId
                             let chatId = store.chatId
@@ -1017,12 +1028,18 @@ private struct ChatScreenContent: View {
                     // Webxdc notifications don't increment fresh count, so core may not emit `MsgsNoticed` on open.
                     model.clearDeliveredNotifications(accountId: store.accountId, chatId: store.chatId)
                     if store.chat?.chatType == "Single", store.chat?.isContactRequest != true,
-                        store.chat?.canSend == true, store.peer?.isBot == true
+                        store.chat?.canSend == true
                     {
-                        PresenceStore.shared.syncBotChat(
-                            accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
-                        PresenceStore.shared.downloadPendingNativeApps(
-                            accountId: store.accountId, chatId: store.chatId, messageIds: store.pendingWebxdcIds)
+                        if store.peer?.isBot == true {
+                            PresenceStore.shared.syncBotChat(
+                                accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
+                            PresenceStore.shared.downloadPendingNativeApps(
+                                accountId: store.accountId, chatId: store.chatId, messageIds: store.pendingWebxdcIds)
+                        } else if store.peer != nil {
+                            PresenceStore.shared.syncHumanChat(
+                                accountId: store.accountId, chatId: store.chatId, isBot: false, isGroup: false,
+                                isAccepted: true)
+                        }
                     }
                 }
                 .task { locations.reload() }
@@ -1226,24 +1243,33 @@ private struct ChatScreenContent: View {
     private func syncWebxdcNativeBotChannels() {
         let isSingle = store.chat?.chatType == "Single"
         let isAccepted = store.chat?.isContactRequest != true && store.chat?.canSend == true
-        let isBot = store.peer?.isBot == true
-        guard isSingle, isAccepted, isBot else { return }
-        PresenceStore.shared.syncBotChat(
-            accountId: store.accountId,
-            chatId: store.chatId,
-            isBot: true,
-            isGroup: false
-        )
-        PresenceStore.shared.downloadPendingNativeApps(
-            accountId: store.accountId,
-            chatId: store.chatId,
-            messageIds: store.pendingWebxdcIds
-        )
-        let messages = store.messages
-        let accountId = store.accountId
-        let chatId = store.chatId
-        Task {
-            _ = await BotConfigStore.shared.discoverLatest(in: messages, accountId: accountId, chatId: chatId)
+        guard isSingle, isAccepted else { return }
+        if store.peer?.isBot == true {
+            PresenceStore.shared.syncBotChat(
+                accountId: store.accountId,
+                chatId: store.chatId,
+                isBot: true,
+                isGroup: false
+            )
+            PresenceStore.shared.downloadPendingNativeApps(
+                accountId: store.accountId,
+                chatId: store.chatId,
+                messageIds: store.pendingWebxdcIds
+            )
+            let messages = store.messages
+            let accountId = store.accountId
+            let chatId = store.chatId
+            Task {
+                _ = await BotConfigStore.shared.discoverLatest(in: messages, accountId: accountId, chatId: chatId)
+            }
+        } else if store.peer != nil {
+            PresenceStore.shared.syncHumanChat(
+                accountId: store.accountId,
+                chatId: store.chatId,
+                isBot: false,
+                isGroup: false,
+                isAccepted: true
+            )
         }
     }
 
@@ -1448,6 +1474,10 @@ private struct ChatScreenContent: View {
             else { return nil }
             return message.parentId
         }
+        actions.isLiveStatusServiceRow = { [weak store] messageId in
+            store?.isLiveStatusAnchor(messageId: messageId) == true
+        }
+        actions.openLiveStatusSettings = { openInfo(fromAvatar: false) }
         let webxdcInfoTask = $webxdcInfoTask
         actions.openWebxdcInfo = { [weak store, weak webxdcDock, model, theme] infoMsgId in
             guard let store, let session = model.session, let client = model.client, let webxdcDock,
@@ -2042,14 +2072,20 @@ private struct ChatScreenContent: View {
         }
     }
 
-    private var subtitle: String? {
-        if let presenceText = activePresence?.displayText {
-            return presenceText
-        }
+    private var baseSubtitle: String? {
         if usesCenteredBotHeader {
             return nil
         }
         return store.chat.flatMap { PeerStatus.subtitle(chat: $0, peer: store.peer, compact: true) }
+    }
+
+    private var activitySubtitle: String? {
+        activePresence?.displayText
+    }
+
+    private var reserveLiveStatusWidth: Bool {
+        store.chat?.chatType == "Single" && store.peer?.isBot != true
+            && LivePresence.shared.isEnabled(accountId: store.accountId, chatId: store.chatId)
     }
 
     /// Someone streams here: this device until its chosen end, others while their points stay fresh.
@@ -2289,6 +2325,7 @@ private struct ChatComposerContainerView: View {
                 mode: $composerMode, draft: store.draft ?? "", isSearching: isSearching,
                 keyboardHold: keyboardHold,
                 onSendText: { text, mode, hidesLinkPreview, linkPreview in
+                    PresenceStore.shared.publish(kind: .idle, accountId: store.accountId, chatId: store.chatId)
                     let sent = await store.send(
                         text, mode: mode, hidesLinkPreview: hidesLinkPreview, linkPreview: linkPreview)
                     if sent, case .edit = mode {
@@ -2344,6 +2381,9 @@ private struct ChatComposerContainerView: View {
                 mentions: mentions, botCommands: botCommands,
                 rankSuggestions: rankSuggestions,
                 onCamera: onCamera,
+                onActivity: { [store] kind in
+                    PresenceStore.shared.publish(kind: kind, accountId: store.accountId, chatId: store.chatId)
+                },
                 onLeave: { [store] text, mode in
                     let reply: ChatMessage? = if case .reply(let message) = mode { message } else { nil }
                     Task { await store.saveDraft(text, replyingTo: reply) }

@@ -33,11 +33,52 @@ struct ChatHeaderAvatarView: View {
     }
 }
 
+/// Zero-layout-shift subtitle that reserves width for human Live Status labels on frame 0 and cross-fades cleanly.
+struct ChatHeaderSubtitle: View {
+    let status: String?
+    let activity: String?
+    let reserveHumanLabels: Bool
+    let font: Font
+    var alignment: Alignment = .center
+
+    @Environment(\.diguesTheme) private var theme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack(alignment: alignment) {
+            if reserveHumanLabels {
+                ForEach(LivePresence.reserveLabels, id: \.self) { label in
+                    Text(label)
+                        .font(font)
+                        .lineLimit(1)
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
+            }
+            Text(status ?? "")
+                .font(font)
+                .foregroundStyle(theme.chrome.navBarSecondaryText)
+                .lineLimit(1)
+                .opacity(activity == nil ? 1 : 0)
+            Text(activity ?? "")
+                .font(font)
+                .foregroundStyle(theme.accent)
+                .lineLimit(1)
+                .opacity(activity == nil ? 0 : 1)
+        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: activity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(activity ?? status ?? "")
+    }
+}
+
 /// Top bar toolbar for a chat conversation, adapting to the user's chosen `ChatHeaderStyle` and trailing actions.
 struct ChatHeaderToolbar: ToolbarContent {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var activitySubtitle: String? = nil
+    var reserveLiveStatusWidth: Bool = false
     var effectiveStyle: ChatHeaderStyle? = nil
     var isOneToOneBotChat: Bool = false
     var accountId: Int = 0
@@ -93,6 +134,8 @@ struct ChatHeaderToolbar: ToolbarContent {
                     chat: chat,
                     seed: seed,
                     subtitle: subtitle,
+                    activitySubtitle: activitySubtitle,
+                    reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     hasTwoTrailingActions: resolvedActions.count >= 2,
                     tabRouter: tabRouter,
@@ -109,6 +152,8 @@ struct ChatHeaderToolbar: ToolbarContent {
                     chat: chat,
                     seed: seed,
                     subtitle: subtitle,
+                    activitySubtitle: activitySubtitle,
+                    reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     tabRouter: tabRouter,
                     onOpenInfo: { onOpenInfo(false) },
@@ -212,6 +257,8 @@ struct ChatCenteredHeaderView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var activitySubtitle: String? = nil
+    var reserveLiveStatusWidth: Bool = false
     var isBotHeader: Bool = false
     var botAvatar: BotAvatar? = nil
     var presence: PresenceStore.ActivePresence? = nil
@@ -242,7 +289,7 @@ struct ChatCenteredHeaderView: View {
                     seed: seed,
                     size: avatarSize,
                     avatar: botAvatar,
-                    presence: presence,
+                    presence: isBotHeader ? presence : nil,
                     elevated: isBotHeader
                 )
                 .contentShape(Circle())
@@ -255,7 +302,8 @@ struct ChatCenteredHeaderView: View {
             .zIndex(1)
 
             // Fixed-chrome pill: sleek single-line capsule for bots when idle, expands smoothly for live presence.
-            let compactBotPill = isBotHeader && subtitle == nil
+            let shownSubtitle = activitySubtitle ?? subtitle
+            let compactBotPill = isBotHeader && shownSubtitle == nil
             let pillHeight: CGFloat = compactBotPill ? 32 : (isBotHeader ? 44 : 48)
             let pillRadius: CGFloat = isBotHeader ? pillHeight / 2 : 22
             VStack(spacing: 1) {
@@ -268,11 +316,14 @@ struct ChatCenteredHeaderView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DiguesSystemFont.font(size: isBotHeader ? 11.5 : 12, weight: .medium))
-                        .foregroundStyle(theme.chrome.navBarSecondaryText)
-                        .lineLimit(1)
+                if subtitle != nil || activitySubtitle != nil {
+                    ChatHeaderSubtitle(
+                        status: subtitle,
+                        activity: activitySubtitle,
+                        reserveHumanLabels: !isBotHeader && reserveLiveStatusWidth,
+                        font: DiguesSystemFont.font(size: isBotHeader ? 11.5 : 12, weight: .medium),
+                        alignment: .center
+                    )
                 }
             }
             .padding(.horizontal, compactBotPill ? 16 : 18)
@@ -292,7 +343,7 @@ struct ChatCenteredHeaderView: View {
                 interactive: true
             )
             .shadow(color: .black.opacity(isBotHeader ? 0.16 : 0), radius: 8, x: 0, y: 3)
-            .animation(.easeInOut(duration: 0.2), value: subtitle)
+            .animation(.easeInOut(duration: 0.2), value: isBotHeader ? shownSubtitle : nil)
             .background { ProfileZoomSource(router: tabRouter, kind: .title) }
             .opacity(tabRouter?.profileSources.inFlight != true ? 1 : 0)
             .gesture(
@@ -321,6 +372,8 @@ private struct ChatCapsuleHeaderView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var activitySubtitle: String? = nil
+    var reserveLiveStatusWidth: Bool = false
     let isDeviceChat: Bool
     let hasTwoTrailingActions: Bool
     let tabRouter: TabRouter?
@@ -344,11 +397,14 @@ private struct ChatCapsuleHeaderView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DiguesTypography.navSubtitle)
-                        .foregroundStyle(theme.chrome.navBarSecondaryText)
-                        .lineLimit(1)
+                if subtitle != nil || activitySubtitle != nil {
+                    ChatHeaderSubtitle(
+                        status: subtitle,
+                        activity: activitySubtitle,
+                        reserveHumanLabels: reserveLiveStatusWidth,
+                        font: DiguesTypography.navSubtitle,
+                        alignment: .leading
+                    )
                 }
             }
             .frame(maxWidth: hasTwoTrailingActions ? 156 : 190, alignment: .leading)
@@ -381,6 +437,8 @@ private struct ChatClassicTitleView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var activitySubtitle: String? = nil
+    var reserveLiveStatusWidth: Bool = false
     let isDeviceChat: Bool
     let tabRouter: TabRouter?
     let onOpenInfo: () -> Void
@@ -400,11 +458,14 @@ private struct ChatClassicTitleView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if let subtitle {
-                    Text(subtitle)
-                        .font(DiguesTypography.navSubtitle)
-                        .foregroundStyle(theme.chrome.navBarSecondaryText)
-                        .lineLimit(1)
+                if subtitle != nil || activitySubtitle != nil {
+                    ChatHeaderSubtitle(
+                        status: subtitle,
+                        activity: activitySubtitle,
+                        reserveHumanLabels: reserveLiveStatusWidth,
+                        font: DiguesTypography.navSubtitle,
+                        alignment: .center
+                    )
                 }
             }
         }
