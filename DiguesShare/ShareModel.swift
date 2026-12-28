@@ -69,6 +69,8 @@ final class ShareModel {
     /// The shared invite link, kept so a profile switch can check it again.
     private var inviteQR: String?
     private var generation = 0
+    private var cleansLinks = false
+    private var trackingFilter: TrackingFilter?
 
     var profile: Profile? { profiles.first { $0.id == accountId } }
     /// Attachments show percentage and progress bar; plain text and invites show the compact sending state.
@@ -79,7 +81,13 @@ final class ShareModel {
         Task {
             // Copies a killed extension left behind.
             await Self.sweep()
+            cleansLinks = AppGroup.defaults?.bool(forKey: PastedLinkCleaner.preferenceKey) == true
+            trackingFilter =
+                cleansLinks
+                ? await TrackingFilter.load(from: TrackingFilter.sharedFileURL(in: AppGroup.containerURL))
+                : nil
             content = await Self.load(providers)
+            content.text = PastedLinkCleaner.prepareShared(content.text, clean: cleansLinks, filter: trackingFilter)
             do {
                 let client = try await AppGroup.openCore(missingProfileError: ShareError.noProfile).client
                 self.client = client
@@ -253,7 +261,11 @@ final class ShareModel {
         to chatId: Int, accountId: Int, client: RPCClient, onItemQueued: @MainActor () -> Void
     ) async throws -> [Int] {
         var queuedIds: [Int] = []
-        let caption = ([comment] + content.text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        let cleanedComment =
+            cleansLinks
+            ? PastedLinkCleaner.clean(comment, filter: trackingFilter, skipping: PastedLinkCleaner.codeRanges(comment))
+            : comment
+        let caption = ([cleanedComment] + content.text).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }.joined(separator: "\n")
         if content.files.isEmpty {
             try await once("\(accountId)/\(chatId)/text") {

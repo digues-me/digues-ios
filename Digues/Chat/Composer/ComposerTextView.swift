@@ -76,6 +76,7 @@ struct ComposerTextView: UIViewRepresentable {
     func makeUIView(context: Context) -> InputView {
         let view = InputView()
         view.delegate = context.coordinator
+        view.pasteDelegate = context.coordinator
         let font = Self.font(context.environment.dynamicTypeSize)
         view.font = font
         view.baseFont = font
@@ -165,7 +166,7 @@ struct ComposerTextView: UIViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
-    @MainActor final class Coordinator: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    @MainActor final class Coordinator: NSObject, UITextViewDelegate, UITextPasteDelegate, UIGestureRecognizerDelegate {
         var parent: ComposerTextView
         weak var dock: ComposerPanelDock?
         let noKeyboard = UIView()
@@ -268,6 +269,43 @@ struct ComposerTextView: UIViewRepresentable {
             if parent.focused { parent.focused = false }
             if parent.keyboard != .text { parent.keyboard = .text }
         }
+
+        /// Cleans links arriving via drag-and-drop or system item-provider pastes when the setting is on.
+        func textPasteConfigurationSupporting(
+            _ textPasteConfigurationSupporting: any UITextPasteConfigurationSupporting,
+            transform item: any UITextPasteItem
+        ) {
+            guard !parent.inputPaused else {
+                item.setNoResult()
+                return
+            }
+            guard UserDefaults.standard.bool(forKey: PastedLinkCleaner.preferenceKey) else {
+                item.setDefaultResult()
+                return
+            }
+            let filter = TrackingFilterStore.shared.filter
+            if item.itemProvider.canLoadObject(ofClass: URL.self) {
+                _ = item.itemProvider.loadObject(ofClass: URL.self) { object, _ in
+                    guard let url = object, !url.isFileURL else {
+                        DispatchQueue.main.async { item.setDefaultResult() }
+                        return
+                    }
+                    let cleaned = PastedLinkCleaner.clean(url.absoluteString, filter: filter)
+                    DispatchQueue.main.async { item.setResult(string: cleaned) }
+                }
+            } else if item.itemProvider.canLoadObject(ofClass: String.self) {
+                _ = item.itemProvider.loadObject(ofClass: String.self) { object, _ in
+                    guard let raw = object else {
+                        DispatchQueue.main.async { item.setDefaultResult() }
+                        return
+                    }
+                    let cleaned = PastedLinkCleaner.clean(raw, filter: filter)
+                    DispatchQueue.main.async { item.setResult(string: cleaned) }
+                }
+            } else {
+                item.setDefaultResult()
+            }
+        }
     }
 
     final class InputView: UITextView {
@@ -314,6 +352,7 @@ struct ComposerTextView: UIViewRepresentable {
         }
 
         override func paste(_ sender: Any?) {
+            guard !inputPaused else { return }
             if let onPasteMedia, UIPasteboard.general.hasImages { return onPasteMedia(UIPasteboard.general.itemProviders) }
             let markup = MessageMarkup.pastedMarkup()
             let enabled = UserDefaults.standard.bool(forKey: PastedLinkCleaner.preferenceKey)

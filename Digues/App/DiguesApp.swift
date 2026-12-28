@@ -38,6 +38,8 @@ struct DiguesApp: App {
                         PrivacyCover.clearOpenLockedChats()
                     }
                     PrivacyCover.update(active: phase == .active)
+                    PastedLinkCleaner.mirrorPreferenceToAppGroup()
+                    TrackingFilterStore.shared.mirrorToAppGroupIfNeeded()
                 }
         }
     }

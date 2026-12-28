@@ -65,9 +65,42 @@ struct MessageLinksTests {
         let suite = "MessageLinksTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        let store = TrackingFilterStore(defaults: defaults)
+        let store = TrackingFilterStore(defaults: defaults, sharedFileURL: nil)
         await #expect(throws: URLError(.badURL)) { try await store.apply(link, model: AppModel()) }
         #expect(store.address.isEmpty)
+    }
+
+    @Test func sharedLinksCleanAndCollapseDuplicatePageURLs() throws {
+        let canonical = "https://es.hoooyi.com/products/multicolor-long-pile-faux-fur-longline-coat"
+        let tracked =
+            "https://es.hoooyi.com/products/multicolor-long-pile-faux-fur-longline-coat?utm_content=Facebook_UA&utm_source=facebook&variant=51649809154287&utm_medium=carol&fbclid=PAdGRleAWftPx&utm_id=123&utm_term=456&utm_campaign=789&shpxid=588bec84-ba03-4156-9f04-95bb0138609a"
+        let cleaned = PastedLinkCleaner.prepareShared([canonical, tracked], clean: true)
+        #expect(cleaned == ["https://es.hoooyi.com/products/multicolor-long-pile-faux-fur-longline-coat?variant=51649809154287"])
+
+        // Even when cleaning is off, sharing the same page twice collapses into the version with query parameters.
+        let uncleaned = PastedLinkCleaner.prepareShared([canonical, tracked], clean: false)
+        #expect(uncleaned == [tracked])
+
+        // Multi-line text with title + URL is kept intact, and invite fragments survive.
+        let titled = "Check this out\nhttps://example.org/item?utm_source=fb&id=4"
+        let invite = "https://i.delta.chat/#AABBCCDD&a=alice%40example.org&i=123"
+        #expect(
+            PastedLinkCleaner.prepareShared([titled, invite], clean: true)
+                == ["Check this out\nhttps://example.org/item?id=4", invite])
+    }
+
+    @Test func sharedTrackingFilterRoundTripsThroughAppGroupFile() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "digues-filter-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = try #require(TrackingFilter.sharedFileURL(in: dir))
+        await TrackingFilter.writeShared("$removeparam=campaign_id\n", to: file)
+        let loaded = try #require(await TrackingFilter.load(from: file))
+        #expect(
+            PastedLinkCleaner.clean("https://example.org/p?campaign_id=9&variant=2", filter: loaded)
+                == "https://example.org/p?variant=2")
+        await TrackingFilter.writeShared(nil, to: file)
+        #expect(await TrackingFilter.load(from: file) == nil)
     }
 
     @Test(arguments: [

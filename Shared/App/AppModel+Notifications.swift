@@ -558,7 +558,8 @@ final class NotificationTaps: NSObject, UNUserNotificationCenterDelegate {
             switch action {
             case MessageNotification.replyAction:
                 if let accountId, let chatId, let replyText, !replyText.isEmpty {
-                    await model?.handleNotificationReply(accountId: accountId, chatId: chatId, text: replyText)
+                    let cleaned = PastedLinkCleaner.cleanOutgoing(replyText)
+                    await model?.handleNotificationReply(accountId: accountId, chatId: chatId, text: cleaned)
                 }
             case UNNotificationDefaultActionIdentifier:
                 if let accountId, let chatId {

@@ -949,7 +949,8 @@ extension AttachmentSheet {
         isSending = true
         retryItems = []
         retryWithCaption = withCaption
-        let text = withCaption ? caption.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let rawText = withCaption ? caption.trimmingCharacters(in: .whitespacesAndNewlines) : ""
+        let text = rawText.isEmpty ? "" : PastedLinkCleaner.cleanOutgoing(rawText)
         Task {
             do {
                 let items = try await prepare()

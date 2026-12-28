@@ -83,6 +83,7 @@ struct PrivacySettingsView: View {
                         SettingsRowText("Pasted Links", detail: "Cleans links when you paste them")
                     }
                     .tint(theme.list.switchOn)
+                    .onChange(of: cleanPastedLinks) { _, _ in PastedLinkCleaner.mirrorPreferenceToAppGroup() }
                     Toggle(isOn: $cleanReceivedLinks.animation()) {
                         SettingsRowText("Received Links", detail: "Cleans links in messages you receive")
                     }

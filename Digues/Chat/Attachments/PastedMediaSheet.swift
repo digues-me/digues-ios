@@ -350,7 +350,8 @@ struct PastedMediaSheet: View {
         let items = selected.isEmpty ? [current].compactMap { $0 } : selected
         guard !items.isEmpty else { return }
         isSending = true
-        let text = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rawText = caption.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = rawText.isEmpty ? "" : PastedLinkCleaner.cleanOutgoing(rawText)
         let map = concealments
         Task {
             let outgoing = items.map { $0.attachment.withConcealment(map[$0.id] ?? .none) }
