@@ -313,9 +313,25 @@ python3 scripts/check-strings.py
 ## iOS UI & UX craft (Apple HIG)
 
 Before building or editing iOS screens, controls, or settings, apply the installed iOS HIG / UI skills (`ios-hig-design`,
-`ios-design-guidelines`, `mobile-ios-design`, `apple-design`, `uipolish`) and enforce these rules so interactions feel
-genuinely native:
+`ios-design-guidelines`, `mobile-ios-design`, `apple-design`, `uipolish`, `unslop-ui`, `swiftui-expert-skill`) and
+enforce these rules so interactions feel genuinely native:
 
+- **Use native iOS 26 / Digues chrome and components.** Settings and detail sheets use `List` with `.insetGrouped`,
+  `DiguesTheme` (`theme.list.blocksBackground`, `blockCardBackground`, `primaryText`, `secondaryText`, `switchOn`),
+  `DiguesTypography`, native close buttons (`Button("Close", systemImage: "xmark", role: .close)`), and
+  `ContentUnavailableView` for empty/outdated states. Avoid custom unlabeled icon tab bars, decorative hardcoded
+  gradient cards, invented status badges, or sheet-on-sheet stacking when push navigation (`NavigationLink`) fits.
+- **Reuse real peer/bot identity.** Never fabricate placeholder gradient initials or strip translated title suffixes
+  when `ChatInfo` / `ChatListItem` / `BotAvatarStore` already hold the real name and avatar (`BotHeaderAvatarView` /
+  `ChatHeaderAvatarView`).
+- **Never globally lock a screen waiting on a bot or network reply.** Track async mutations per target item with a
+  bounded timeout (~15 s), inline per-row progress, and inline error/retry recovery. Read-only fetches (such as loading
+  detail text) must never disable toggles or actions. Editors must capture an immutable baseline revision on open,
+  protect unsaved edits (`interactiveDismissDisabled(isDirty)` + discard confirmation), exit/dismiss cleanly once
+  confirmed, and preserve the draft on conflict or timeout instead of forcing Cancel to escape.
+- **Prefer native pickers over extreme steppers or hardcoded lists.** Use practical preset pickers (or numeric entry)
+  for large ranges and searchable pickers over system catalogs (`TimeZone.knownTimeZoneIdentifiers` with localized
+  names) rather than 6-item hardcoded lists or thousands-of-taps `Stepper` controls.
 - **Horizontal pill/chip strips always center the selected item.** Any horizontal `ScrollView` of selectable pills,
   themes, or tabs (`ThemeStrip`, etc.) must use `ScrollViewReader` with stable `.id(...)` on each item: tapping an
   edge-clipped item smoothly scrolls it into view (`proxy.scrollTo(id, anchor: .center)`), and `onAppear` positions an
@@ -330,8 +346,10 @@ genuinely native:
   that drift from real chats. Reuse `MessageRow` / `HistoryRow` / `ReplyQuoteView` so previews match real chats 1:1.
 - **Order options along a natural visual progression.** Group and sort pickers logically (e.g., adaptive wallpapers:
   `Default`, `Grain`, `Smooth`, `Solid`, `Pure Black`), never in arbitrary insertion order.
-- **Verify interactions, not just static screenshots.** When testing a strip, picker, or scroll control on the simulator,
-  actually tap edge/off-screen items and confirm they scroll cleanly into view and stay legible in Light and Dark Mode.
+- **Verify interactions and run a post-implementation review.** When testing a strip, picker, editor, or bot flow on
+  the simulator, actually execute the full interactive flow (edit, save, dismiss, Light & Dark Mode) against a real or
+  local peer/bot. For major new screens or protocol-backed UI, run a post-implementation review on the final diff and
+  screenshots before handing off.
 
 ## Typography and Dynamic Type
 

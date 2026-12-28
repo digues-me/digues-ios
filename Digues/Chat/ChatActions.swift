@@ -72,6 +72,11 @@ import SwiftUI
     var isSelfTalk: () -> Bool = { false }
     /// True when the chat is a 1:1 conversation with a bot contact (`isBot == true`).
     var isOneToOneBotChat: () -> Bool = { false }
+    /// Current chat metadata and seed for native bot sheets opened from inline bubbles.
+    var chatInfo: () -> ChatInfo? = { nil }
+    var chatSeed: () -> ChatListItem? = { nil }
+    /// Requests a fresh `/config` card from the bot; returns true when the message was queued.
+    var requestBotConfig: () async -> Bool = { false }
     /// True when the user can send messages or status updates in this chat (false for unaccepted contact requests).
     var canSend: () -> Bool = { true }
 

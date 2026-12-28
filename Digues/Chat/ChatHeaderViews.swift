@@ -56,7 +56,7 @@ struct ChatHeaderToolbar: ToolbarContent {
     let onOpenSearch: () -> Void
     let onStartCall: (Bool) -> Void
     let onSetMuted: (Int64?) -> Void
-    var onRequestBotConfig: (() -> Void)? = nil
+    var onRequestBotConfig: (() async -> Bool)? = nil
 
     @Environment(\.diguesTheme) private var theme
 
@@ -135,6 +135,8 @@ struct ChatHeaderToolbar: ToolbarContent {
         if isOneToOneBotChat, !isContactRequest, let onRequestBotConfig {
             ToolbarItem(placement: .topBarTrailing) {
                 BotConfigHeaderButton(
+                    chat: chat,
+                    seed: seed,
                     accountId: accountId,
                     chatId: chatId,
                     tint: theme.chrome.navBarPrimaryText,

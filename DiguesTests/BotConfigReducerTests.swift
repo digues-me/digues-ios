@@ -1,3 +1,4 @@
+import Chatmail
 import Foundation
 import Testing
 
@@ -329,5 +330,141 @@ struct BotConfigReducerTests {
 
         BotConfigStore.shared.forget(accountId: 98_765)
         #expect(UserDefaults.standard.object(forKey: key) == nil)
+    }
+
+    @Test func encodeActionResultReturnsTypedErrorsAndOmitsNilSummary() {
+        let snap = BotConfigSnapshot(
+            seq: 2,
+            state: .open,
+            title: "Minai",
+            notice: nil,
+            documents: [
+                BotConfigDocument(id: "soul", name: "SOUL.md", rev: "r1", editable: true, content: "Hi")
+            ],
+            routines: [
+                BotConfigRoutine(id: "daily", label: "Daily", schedule: "Every 1h", enabled: true, canRunNow: true)
+            ],
+            settings: []
+        )
+
+        let stale = BotConfigReducer.encodeActionResult(
+            .toggleRoutine(seq: 1, id: "daily", enabled: false), summary: nil, snapshot: snap)
+        #expect(stale == .failure(.staleState))
+
+        let tooLargeText = String(repeating: "é", count: 4_000)
+        let tooLarge = BotConfigReducer.encodeActionResult(
+            .updateDocument(seq: 2, id: "soul", baseRev: "r1", content: tooLargeText),
+            summary: String(repeating: "x", count: 500),
+            snapshot: snap)
+        #expect(tooLarge == .failure(.payloadTooLarge))
+
+        let openResult = BotConfigReducer.encodeActionResult(
+            .openRoutine(seq: 2, id: "daily"), summary: nil, snapshot: snap)
+        guard case .success(let json) = openResult else {
+            Issue.record("Expected openRoutine to encode cleanly")
+            return
+        }
+        #expect(!json.contains("\"summary\""))
+        #expect(BotConfigPendingAction.openRoutine(seq: 2, id: "daily").isReadOnly)
+        #expect(BotConfigPendingAction.openRoutine(seq: 2, id: "daily").targetKey == "routine-detail:daily")
+    }
+
+    @MainActor @Test func storeTimeoutClearsPendingLockAndRecordsPerTargetError() async {
+        final class SilentBotCore: CoreClient, @unchecked Sendable {
+            let initialJson = """
+                [
+                  {
+                    "serial": 1,
+                    "payload": {
+                      "v": 1,
+                      "seq": 1,
+                      "state": "open",
+                      "title": "Minai",
+                      "documents": [],
+                      "routines": [
+                        { "id": "daily", "label": "Daily", "schedule": "Every 1h", "enabled": false, "canRunNow": true }
+                      ],
+                      "settings": [
+                        { "id": "model", "label": "Model", "kind": "select", "value": "fast", "options": ["fast", "deep"] }
+                      ]
+                    }
+                  }
+                ]
+                """
+            func request<R: Decodable & Sendable>(
+                _ method: String, _ params: [any Encodable & Sendable], as type: R.Type
+            ) async throws -> R {
+                if method == "get_webxdc_status_updates", let result = initialJson as? R {
+                    return result
+                }
+                if method == "send_webxdc_status_update" {
+                    return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+                }
+                throw CancellationError()
+            }
+        }
+
+        let core = SilentBotCore()
+        let store = BotConfigStore()
+        let events = EventDispatcher(client: core)
+        store.attach(client: core, events: events)
+        defer { UserDefaults.standard.removeObject(forKey: "digues.botConfig.latest.1.10") }
+        await store.load(accountId: 1, chatId: 10, messageId: 100)
+
+        let sent = await store.sendAction(
+            .toggleRoutine(seq: 1, id: "daily", enabled: true),
+            summary: "Enabled Daily",
+            accountId: 1,
+            messageId: 100,
+            timeoutSeconds: 0.05
+        )
+        #expect(sent)
+        #expect(store.isPending(accountId: 1, messageId: 100, target: "routine:daily"))
+        // Unrelated targets stay unlocked while one target is waiting.
+        #expect(!store.isPending(accountId: 1, messageId: 100, target: "setting:model"))
+
+        try? await Task.sleep(for: .milliseconds(120))
+        #expect(!store.isPending(accountId: 1, messageId: 100, target: "routine:daily"))
+        #expect(store.error(accountId: 1, messageId: 100, target: "routine:daily") != nil)
+    }
+
+    @Test func selectSettingParsesOptionalOptionLabels() {
+        let json = """
+            [
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 1,
+                  "state": "open",
+                  "title": "Minai settings",
+                  "settings": [
+                    {
+                      "id": "model",
+                      "label": "Model",
+                      "kind": "select",
+                      "value": "glimmer",
+                      "options": ["glimmer", "qwen"],
+                      "optionLabels": {
+                        "glimmer": "glimmer · Muse-Glimmer-1.5-30B-Uncensored-MLX-oQ6e",
+                        "qwen": "qwen · Qwen4-35B-A3B-Uncensored-MLX-oQ4e",
+                        "ignored": "should not be kept"
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+            """
+
+        let reduced = BotConfigReducer.decodeAndReduce(json: json)
+        guard case .select(let value, let options, let labels) = reduced.snapshot?.settings.first?.value else {
+            Issue.record("Expected select setting")
+            return
+        }
+        #expect(value == "glimmer")
+        #expect(options == ["glimmer", "qwen"])
+        #expect(labels["glimmer"] == "glimmer · Muse-Glimmer-1.5-30B-Uncensored-MLX-oQ6e")
+        #expect(labels["qwen"] == "qwen · Qwen4-35B-A3B-Uncensored-MLX-oQ4e")
+        #expect(labels["ignored"] == nil)
     }
 }

@@ -11,12 +11,21 @@ import Observation
         let chatId: Int
     }
 
+    enum OperationStatus: Equatable, Sendable {
+        case pending(attemptId: UUID, sentSeq: Int, action: BotConfigPendingAction)
+        case failed(String)
+    }
+
     private static let maxTrackedCards = 64
+    static let defaultTimeoutSeconds: Double = 15
 
     private var states: [WebxdcStore.Key: BotConfigReducedState] = [:]
     private var latestByChat: [ChatKey: Int] = [:]
     private var chatByKey: [WebxdcStore.Key: Int] = [:]
     private var errors: [WebxdcStore.Key: String] = [:]
+    private var operations: [WebxdcStore.Key: [String: OperationStatus]] = [:]
+    private var ignoredPendingSeq: [WebxdcStore.Key: Int] = [:]
+    @ObservationIgnored private var timeouts: [WebxdcStore.Key: [String: Task<Void, Never>]] = [:]
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var accessOrder: [WebxdcStore.Key] = []
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
@@ -32,10 +41,13 @@ import Observation
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
+        cancelAllTimeouts()
         states.removeAll()
         latestByChat.removeAll()
         chatByKey.removeAll()
         errors.removeAll()
+        operations.removeAll()
+        ignoredPendingSeq.removeAll()
         lastSerials.removeAll()
         accessOrder.removeAll()
         loads.removeAll()
@@ -48,6 +60,12 @@ import Observation
 
     func forget(accountId: Int) {
         accountGenerations[accountId, default: 0] += 1
+        for (key, map) in timeouts where key.accountId == accountId {
+            for task in map.values { task.cancel() }
+        }
+        timeouts = timeouts.filter { $0.key.accountId != accountId }
+        operations = operations.filter { $0.key.accountId != accountId }
+        ignoredPendingSeq = ignoredPendingSeq.filter { $0.key.accountId != accountId }
         states = states.filter { $0.key.accountId != accountId }
         latestByChat = latestByChat.filter { $0.key.accountId != accountId }
         chatByKey = chatByKey.filter { $0.key.accountId != accountId }
@@ -63,11 +81,23 @@ import Observation
         }
     }
 
+    private func cancelAllTimeouts() {
+        for map in timeouts.values {
+            for task in map.values { task.cancel() }
+        }
+        timeouts.removeAll()
+    }
+
     private func touch(_ key: WebxdcStore.Key) {
         accessOrder.removeAll { $0 == key }
         accessOrder.append(key)
         while accessOrder.count > Self.maxTrackedCards {
             let evicted = accessOrder.removeFirst()
+            if let map = timeouts.removeValue(forKey: evicted) {
+                for task in map.values { task.cancel() }
+            }
+            operations.removeValue(forKey: evicted)
+            ignoredPendingSeq.removeValue(forKey: evicted)
             states.removeValue(forKey: evicted)
             chatByKey.removeValue(forKey: evicted)
             errors.removeValue(forKey: evicted)
@@ -79,6 +109,47 @@ import Observation
 
     func state(accountId: Int, messageId: Int) -> BotConfigReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func operationStatus(accountId: Int, messageId: Int, target: String) -> OperationStatus? {
+        operations[WebxdcStore.Key(accountId: accountId, messageId: messageId)]?[target]
+    }
+
+    func isPending(accountId: Int, messageId: Int, target: String) -> Bool {
+        if case .pending = operationStatus(accountId: accountId, messageId: messageId, target: target) {
+            return true
+        }
+        return false
+    }
+
+    func pendingAction(accountId: Int, messageId: Int, target: String) -> BotConfigPendingAction? {
+        if case .pending(_, _, let action) = operationStatus(accountId: accountId, messageId: messageId, target: target) {
+            return action
+        }
+        return nil
+    }
+
+    func error(accountId: Int, messageId: Int, target: String) -> String? {
+        if case .failed(let message) = operationStatus(accountId: accountId, messageId: messageId, target: target) {
+            return message
+        }
+        return nil
+    }
+
+    func clearError(accountId: Int, messageId: Int, target: String) {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        if case .failed = operations[key]?[target] {
+            operations[key]?.removeValue(forKey: target)
+        }
+    }
+
+    func hasActivePending(accountId: Int, messageId: Int) -> Bool {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        guard let map = operations[key] else { return false }
+        return map.values.contains {
+            if case .pending = $0 { return true }
+            return false
+        }
     }
 
     private nonisolated static func persistedKey(accountId: Int, chatId: Int) -> String {
@@ -95,6 +166,14 @@ import Observation
 
     func errorMessage(accountId: Int, messageId: Int) -> String? {
         errors[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func forceReload(
+        accountId: Int, chatId: Int? = nil, messageId: Int, client overrideClient: (any CoreClient)? = nil
+    ) async {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        lastSerials[key] = 0
+        await load(accountId: accountId, chatId: chatId, messageId: messageId, client: overrideClient)
     }
 
     func load(
@@ -122,6 +201,12 @@ import Observation
             if states[key] != result.state {
                 states[key] = result.state
             }
+            if let snap = result.state.snapshot {
+                reconcileOperations(for: key, snapshotSeq: snap.seq)
+                if let ignored = ignoredPendingSeq[key], snap.seq > ignored {
+                    ignoredPendingSeq.removeValue(forKey: key)
+                }
+            }
             if let resolvedChatId = chatId ?? chatByKey[key] {
                 let chatKey = ChatKey(accountId: accountId, chatId: resolvedChatId)
                 let udKey = Self.persistedKey(accountId: accountId, chatId: resolvedChatId)
@@ -142,10 +227,56 @@ import Observation
         }.value
     }
 
-    /// Scans recent incoming WebXDC messages in a 1:1 bot chat to discover and load any open `bot-config` card
+    private func reconcileOperations(for key: WebxdcStore.Key, snapshotSeq: Int) {
+        guard var map = operations[key], !map.isEmpty else { return }
+        var changed = false
+        for (target, status) in map {
+            if case .pending(_, let sentSeq, _) = status, snapshotSeq > sentSeq {
+                timeouts[key]?[target]?.cancel()
+                timeouts[key]?.removeValue(forKey: target)
+                map.removeValue(forKey: target)
+                changed = true
+            }
+        }
+        if changed {
+            if map.isEmpty {
+                operations.removeValue(forKey: key)
+            } else {
+                operations[key] = map
+            }
+        }
+    }
+
+    /// Scans recent incoming WebXDC messages in a 1:1 bot chat to discover and load the newest open `bot-config` card
     /// even when its bubble has not been scrolled onto screen yet.
     func discoverLatest(in messages: [ChatMessage], accountId: Int, chatId: Int) async -> Int? {
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
+        let currentKnown =
+            latestByChat[chatKey]
+            ?? {
+                let stored = UserDefaults.standard.integer(forKey: Self.persistedKey(accountId: accountId, chatId: chatId))
+                return stored > 0 ? stored : nil
+            }()
+
+        // Always inspect incoming WebXDC candidates newer than the cached card so a fresh `/config` card replaces stale ones.
+        let candidates = messages.reversed().filter { msg in
+            !msg.isOutgoing && msg.viewType == "Webxdc" && msg.file != nil
+                && (msg.downloadState ?? "Done") == "Done"
+        }
+        for msg in candidates.prefix(20) {
+            if let currentKnown, msg.id <= currentKnown { break }
+            let native = await WebxdcNativeStore.shared.load(
+                accountId: accountId, messageId: msg.id, file: msg.file)
+            if native == .botConfigV1 {
+                await load(accountId: accountId, chatId: chatId, messageId: msg.id)
+                if let found = latestByChat[chatKey],
+                    states[WebxdcStore.Key(accountId: accountId, messageId: found)]?.snapshot?.state == .open
+                {
+                    return found
+                }
+            }
+        }
+
         if let existing = latestByChat[chatKey],
             states[WebxdcStore.Key(accountId: accountId, messageId: existing)]?.snapshot?.state == .open
         {
@@ -168,58 +299,108 @@ import Observation
             }
             // Keep persisted key on transient RPC read failure instead of discarding it.
         }
-        let candidates = messages.reversed().filter { msg in
-            !msg.isOutgoing && msg.viewType == "Webxdc" && msg.file != nil
-                && (msg.downloadState ?? "Done") == "Done"
-        }
         for msg in candidates.prefix(20) {
             let native = await WebxdcNativeStore.shared.load(
                 accountId: accountId, messageId: msg.id, file: msg.file)
             if native == .botConfigV1 {
                 await load(accountId: accountId, chatId: chatId, messageId: msg.id)
-                if let found = latestByChat[ChatKey(accountId: accountId, chatId: chatId)] {
+                if let found = latestByChat[chatKey] {
                     return found
                 }
             }
         }
-        return latestByChat[ChatKey(accountId: accountId, chatId: chatId)]
+        return latestByChat[chatKey]
     }
 
     @discardableResult
     func sendAction(
         _ action: BotConfigPendingAction,
-        summary: String,
+        summary: String?,
         accountId: Int,
-        messageId: Int
+        messageId: Int,
+        timeoutSeconds: Double = BotConfigStore.defaultTimeoutSeconds
     ) async -> Bool {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        let target = action.targetKey
         guard let client,
             let current = states[key],
             let snapshot = current.snapshot,
-            snapshot.state == .open,
-            current.pendingAction == nil
-        else { return false }
+            snapshot.state == .open
+        else {
+            setOperationError(String(localized: "These settings are out of date."), for: key, target: target)
+            return false
+        }
 
-        guard let json = BotConfigReducer.encodeAction(action, summary: summary, snapshot: snapshot) else {
-            errors[key] = String(localized: "Reply is too long to send")
+        // Prevent duplicate concurrent submission for the same target, or a second mutation racing the same card seq.
+        if case .pending = operations[key]?[target] {
+            return false
+        }
+        if !action.isReadOnly, let map = operations[key] {
+            let hasOtherMutationOnSeq = map.values.contains {
+                if case .pending(_, let sentSeq, let activeAction) = $0 {
+                    return sentSeq == snapshot.seq && !activeAction.isReadOnly
+                }
+                return false
+            }
+            if hasOtherMutationOnSeq {
+                setOperationError(
+                    String(localized: "Wait for the previous change to finish, then try again."),
+                    for: key,
+                    target: target
+                )
+                return false
+            }
+        }
+
+        let encoded: String
+        switch BotConfigReducer.encodeActionResult(action, summary: summary, snapshot: snapshot) {
+        case .success(let json):
+            encoded = json
+        case .failure(let encodeError):
+            let message = Self.localizedEncodeError(encodeError)
+            setOperationError(message, for: key, target: target)
             return false
         }
 
         errors[key] = nil
+        let attemptId = UUID()
         let submitGen = (generations[key] ?? 0) + 1
         let startedAccountGen = accountGenerations[accountId] ?? 0
         generations[key] = submitGen
-        states[key] = BotConfigReducedState(snapshot: snapshot, pendingAction: action)
+
+        timeouts[key]?[target]?.cancel()
+        var opMap = operations[key] ?? [:]
+        opMap[target] = .pending(attemptId: attemptId, sentSeq: snapshot.seq, action: action)
+        operations[key] = opMap
+
+        // Only reflect protocol pendingAction for mutations; read-only `open_routine` must never block the card.
+        if !action.isReadOnly {
+            states[key] = BotConfigReducedState(snapshot: snapshot, pendingAction: action)
+        }
+
+        scheduleTimeout(
+            key: key,
+            target: target,
+            attemptId: attemptId,
+            sentSeq: snapshot.seq,
+            accountGen: startedAccountGen,
+            seconds: timeoutSeconds
+        )
 
         do {
             _ = try await client.request(
-                "send_webxdc_status_update", [accountId, messageId, json, nil as String?],
+                "send_webxdc_status_update", [accountId, messageId, encoded, nil as String?],
                 as: CoreNull.self)
             guard (accountGenerations[accountId] ?? 0) == startedAccountGen else { return true }
             Task { await load(accountId: accountId, messageId: messageId) }
             return true
         } catch {
             guard (accountGenerations[accountId] ?? 0) == startedAccountGen else { return false }
+            // Ignore late failures from an older attempt that already timed out and was replaced.
+            guard case .pending(let activeAttemptId, _, _) = operations[key]?[target], activeAttemptId == attemptId
+            else { return false }
+            timeouts[key]?[target]?.cancel()
+            timeouts[key]?.removeValue(forKey: target)
             lastSerials[key] = 0
             if generations[key] == submitGen, states[key]?.pendingAction == action,
                 states[key]?.snapshot == snapshot
@@ -228,8 +409,64 @@ import Observation
             } else {
                 Task { await load(accountId: accountId, messageId: messageId) }
             }
-            errors[key] = error.localizedDescription
+            setOperationError(error.localizedDescription, for: key, target: target)
             return false
+        }
+    }
+
+    private func setOperationError(_ message: String, for key: WebxdcStore.Key, target: String) {
+        var opMap = operations[key] ?? [:]
+        opMap[target] = .failed(message)
+        operations[key] = opMap
+        errors[key] = message
+    }
+
+    private func scheduleTimeout(
+        key: WebxdcStore.Key,
+        target: String,
+        attemptId: UUID,
+        sentSeq: Int,
+        accountGen: Int,
+        seconds: Double
+    ) {
+        let task = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(seconds))
+            } catch {
+                return
+            }
+            guard let self, (self.accountGenerations[key.accountId] ?? 0) == accountGen else { return }
+            guard case .pending(let activeAttemptId, let activeSeq, _) = self.operations[key]?[target],
+                activeAttemptId == attemptId, activeSeq == sentSeq
+            else {
+                return
+            }
+            self.timeouts[key]?.removeValue(forKey: target)
+            self.ignoredPendingSeq[key] = sentSeq
+            self.setOperationError(
+                String(localized: "The bot didn't respond. Try again."),
+                for: key,
+                target: target
+            )
+            // Clear optimistic pendingAction so controls unlock immediately.
+            if let current = self.states[key], current.snapshot?.seq == sentSeq {
+                self.states[key] = BotConfigReducedState(snapshot: current.snapshot, pendingAction: nil)
+            }
+            await self.load(accountId: key.accountId, messageId: key.messageId)
+        }
+        var timeoutMap = timeouts[key] ?? [:]
+        timeoutMap[target] = task
+        timeouts[key] = timeoutMap
+    }
+
+    private static func localizedEncodeError(_ error: BotConfigEncodeError) -> String {
+        switch error {
+        case .payloadTooLarge:
+            String(localized: "The change is too large to send.")
+        case .staleState:
+            String(localized: "Settings changed while you were editing. Refresh and try again.")
+        case .invalidValue, .unsupported:
+            String(localized: "This change couldn't be sent.")
         }
     }
 

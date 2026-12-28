@@ -83,7 +83,7 @@ struct BotConfigPermission: Sendable, Equatable, Identifiable {
 
 enum BotConfigSettingValue: Sendable, Equatable {
     case toggle(Bool)
-    case select(value: String, options: [String])
+    case select(value: String, options: [String], optionLabels: [String: String] = [:])
 }
 
 struct BotConfigSetting: Sendable, Equatable, Identifiable {
@@ -143,6 +143,13 @@ struct BotConfigSnapshot: Sendable, Equatable {
     }
 }
 
+enum BotConfigEncodeError: Error, Equatable, Sendable {
+    case staleState
+    case payloadTooLarge
+    case invalidValue
+    case unsupported
+}
+
 enum BotConfigPendingAction: Sendable, Equatable {
     case updateDocument(seq: Int, id: String, baseRev: String, content: String)
     case toggleRoutine(seq: Int, id: String, enabled: Bool)
@@ -155,6 +162,24 @@ enum BotConfigPendingAction: Sendable, Equatable {
     case setSettingBool(seq: Int, id: String, value: Bool)
     case setSettingString(seq: Int, id: String, value: String)
     case close(seq: Int)
+
+    nonisolated var targetKey: String {
+        switch self {
+        case .updateDocument(_, let id, _, _): "doc:\(id)"
+        case .toggleRoutine(_, let id, _), .updateRoutine(_, let id, _, _, _), .deleteRoutine(_, let id):
+            "routine:\(id)"
+        case .runRoutine(_, let id): "routine-run:\(id)"
+        case .openRoutine(_, let id): "routine-detail:\(id)"
+        case .revokePermission(_, let id): "perm:\(id)"
+        case .setSettingBool(_, let id, _), .setSettingString(_, let id, _): "setting:\(id)"
+        case .close: "card"
+        }
+    }
+
+    nonisolated var isReadOnly: Bool {
+        if case .openRoutine = self { return true }
+        return false
+    }
 }
 
 struct BotConfigReducedState: Sendable, Equatable {
@@ -381,7 +406,18 @@ enum BotConfigReducer {
                     guard let val = sanitize(s["value"], min: 1, max: 40, multiline: false), optSet.contains(val) else {
                         return nil
                     }
-                    settings.append(BotConfigSetting(id: id, label: label, value: .select(value: val, options: opts)))
+                    var optionLabels: [String: String] = [:]
+                    if let rawLabels = s["optionLabels"] as? [String: Any] {
+                        for opt in opts {
+                            if let cleanLabel = sanitize(rawLabels[opt], min: 1, max: 120, multiline: false) {
+                                optionLabels[opt] = cleanLabel
+                            }
+                        }
+                    }
+                    settings.append(
+                        BotConfigSetting(
+                            id: id, label: label,
+                            value: .select(value: val, options: opts, optionLabels: optionLabels)))
                 } else {
                     return nil
                 }
@@ -508,7 +544,7 @@ enum BotConfigReducer {
             case .toggle:
                 guard let b = strictBool(raw["value"]) else { return nil }
                 return .setSettingBool(seq: snapshot.seq, id: id, value: b)
-            case .select(_, let options):
+            case .select(_, let options, _):
                 guard let str = raw["value"] as? String, options.contains(str) else { return nil }
                 return .setSettingString(seq: snapshot.seq, id: id, value: str)
             }
@@ -518,8 +554,15 @@ enum BotConfigReducer {
     }
 
     nonisolated static func encodeAction(
-        _ action: BotConfigPendingAction, summary: String, snapshot: BotConfigSnapshot
+        _ action: BotConfigPendingAction, summary: String?, snapshot: BotConfigSnapshot
     ) -> String? {
+        try? encodeActionResult(action, summary: summary, snapshot: snapshot).get()
+    }
+
+    nonisolated static func encodeActionResult(
+        _ action: BotConfigPendingAction, summary: String?, snapshot: BotConfigSnapshot
+    ) -> Result<String, BotConfigEncodeError> {
+        guard snapshot.state == .open else { return .failure(.staleState) }
         let actionSeq: Int
         var payload: [String: Any] = ["v": version]
         switch action {
@@ -571,19 +614,47 @@ enum BotConfigReducer {
             actionSeq = seq
             payload["action"] = "close"
         }
-        guard actionSeq == snapshot.seq else { return nil }
+        guard actionSeq == snapshot.seq else { return .failure(.staleState) }
         payload["seq"] = actionSeq
 
-        guard validateAction(payload, snapshot: snapshot) != nil else { return nil }
-        let envelope: [String: Any] = [
-            "payload": payload,
-            "summary": summary,
-        ]
+        guard validateAction(payload, snapshot: snapshot) != nil else {
+            return .failure(.invalidValue)
+        }
+        var envelope: [String: Any] = ["payload": payload]
+        if let summary, !summary.isEmpty {
+            envelope["summary"] = summary
+        }
         guard let data = try? JSONSerialization.data(withJSONObject: envelope),
-            data.count <= maxUpdateBytes,
             let json = String(data: data, encoding: .utf8)
-        else { return nil }
-        return json
+        else { return .failure(.invalidValue) }
+        guard data.count <= maxUpdateBytes else { return .failure(.payloadTooLarge) }
+        return .success(json)
+    }
+
+    nonisolated static func encodedActionByteCount(
+        _ action: BotConfigPendingAction, summary: String?, snapshot: BotConfigSnapshot
+    ) -> Int? {
+        var payload: [String: Any] = ["v": version, "seq": snapshot.seq]
+        switch action {
+        case .updateDocument(_, let id, let baseRev, let content):
+            payload["action"] = "update_document"
+            payload["id"] = id
+            payload["baseRev"] = baseRev
+            payload["content"] = content
+        case .updateRoutine(_, let id, let baseRev, let prompt, let spec):
+            payload["action"] = "update_routine"
+            payload["id"] = id
+            payload["baseRev"] = baseRev
+            if let prompt { payload["prompt"] = prompt }
+            if let spec { payload["spec"] = encodeScheduleSpec(spec) }
+        default:
+            return nil
+        }
+        var envelope: [String: Any] = ["payload": payload]
+        if let summary, !summary.isEmpty {
+            envelope["summary"] = summary
+        }
+        return (try? JSONSerialization.data(withJSONObject: envelope))?.count
     }
 
     private nonisolated static func parseScheduleSpec(_ value: Any?) -> BotConfigRoutineScheduleSpec? {

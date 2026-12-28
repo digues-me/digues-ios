@@ -155,6 +155,12 @@ private struct ChatScreenContent: View {
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
+        initialActions.chatInfo = { [weak store] in store?.chat }
+        initialActions.chatSeed = { seed }
+        initialActions.requestBotConfig = { [weak store] in
+            guard let store else { return false }
+            return await store.sendAuxiliaryCommand("/config")
+        }
         initialActions.canSend = { [weak store] in ChatActions.canSendWebxdcUpdate(in: store?.chat) }
         initialActions.webxdcInfoParent = { [weak store] messageId in
             guard let message = store?.messages.first(where: { $0.id == messageId }),
@@ -391,7 +397,7 @@ private struct ChatScreenContent: View {
                     },
                     onSetMuted: { setChatMuted(seconds: $0) },
                     onRequestBotConfig: { [store] in
-                        Task { _ = await store.sendAuxiliaryCommand("/config") }
+                        await store.sendAuxiliaryCommand("/config")
                     }
                 )
             }
@@ -1556,6 +1562,12 @@ private struct ChatScreenContent: View {
         }
         actions.isSelfTalk = { [weak store] in store?.chat?.isSelfTalk == true }
         actions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
+        actions.chatInfo = { [weak store] in store?.chat }
+        actions.chatSeed = { [seed] in seed }
+        actions.requestBotConfig = { [weak store] in
+            guard let store else { return false }
+            return await store.sendAuxiliaryCommand("/config")
+        }
         actions.canSend = { [weak store] in ChatActions.canSendWebxdcUpdate(in: store?.chat) }
         actions.saveLink = { [weak store] message in store?.saveLinks[message.id] }
         actions.toggleSave = { [weak store] message in
