@@ -155,7 +155,7 @@ private struct ChatScreenContent: View {
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
-        initialActions.canSend = { [weak store] in store?.chat?.canSend != false }
+        initialActions.canSend = { [weak store] in ChatActions.canSendWebxdcUpdate(in: store?.chat) }
         initialActions.webxdcInfoParent = { [weak store] messageId in
             guard let message = store?.messages.first(where: { $0.id == messageId }),
                 message.systemMessageType == "WebxdcInfoMessage"
@@ -1488,7 +1488,7 @@ private struct ChatScreenContent: View {
         }
         actions.isSelfTalk = { [weak store] in store?.chat?.isSelfTalk == true }
         actions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
-        actions.canSend = { [weak store] in store?.chat?.canSend != false }
+        actions.canSend = { [weak store] in ChatActions.canSendWebxdcUpdate(in: store?.chat) }
         actions.saveLink = { [weak store] message in store?.saveLinks[message.id] }
         actions.toggleSave = { [weak store] message in
             guard let store else { return }

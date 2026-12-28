@@ -380,6 +380,8 @@ struct VCardContactsSheet: View {
             var resolved = contactIds
             var blocked = blockedIndices
             for entry in entries {
+                // Core v2.73.0+ skips contacts without a valid key during import_vcard.
+                guard let key = entry.contact.key, !key.isEmpty else { continue }
                 if let pos = fetched.indices.first(where: {
                     !used.contains($0) && fetched[$0].contact.address.caseInsensitiveCompare(entry.contact.addr) == .orderedSame
                 }) {

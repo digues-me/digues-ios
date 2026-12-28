@@ -74,6 +74,13 @@ import SwiftUI
     var isOneToOneBotChat: () -> Bool = { false }
     /// True when the user can send messages or status updates in this chat (false for unaccepted contact requests).
     var canSend: () -> Bool = { true }
+
+    /// Core v2.73.0 allows accepted broadcast channel subscribers to send WebXDC status updates to the owner.
+    nonisolated static func canSendWebxdcUpdate(in chat: ChatInfo?) -> Bool {
+        guard let chat else { return true }
+        if chat.canSend != false { return true }
+        return chat.chatType == "InBroadcast" && !chat.isContactRequest
+    }
     var saveLink: (ChatMessage) -> MessageSaveLink? = { _ in nil }
     var toggleSave: (ChatMessage) -> Void = { _ in }
     var openOriginal: (ChatMessage) -> Void = { _ in }

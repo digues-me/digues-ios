@@ -7,7 +7,7 @@ A second Delta Chat account ("Test Peer", on nine.testrun.org) driven from the c
 It needs a checkout of chatmail core at the same version as the app (`core-build/` is git-ignored):
 
 ```sh
-git clone --branch v2.69.0 https://github.com/chatmail/core.git core-build/core
+git clone --branch v2.73.0 https://github.com/chatmail/core.git core-build/core
 ```
 
 From the repo root (safe to re-run; only the first build is slow):

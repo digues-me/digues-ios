@@ -246,4 +246,31 @@ struct AskStoreTests {
         #expect(cell.contentView.center == CGPoint(x: 201, y: 167.5))
         #expect(cell.contentView.transform == CGAffineTransform(scaleX: 1, y: -1))
     }
+
+    @Test(arguments: [
+        ("Single", false, true, true),
+        ("Single", true, false, false),
+        ("Group", false, false, false),
+        ("OutBroadcast", false, true, true),
+        ("InBroadcast", false, false, true),
+        ("InBroadcast", true, false, false),
+    ])
+    func canSendWebxdcUpdateAllowsAcceptedBroadcastSubscribers(
+        chatType: String, isContactRequest: Bool, canSend: Bool, expected: Bool
+    ) throws {
+        let json = """
+            {
+              "id": 10, "name": "Test", "profileImage": null, "chatType": "\(chatType)",
+              "color": "#4477aa", "archived": false, "pinned": false, "isMuted": false,
+              "isSelfTalk": false, "isDeviceChat": false, "isContactRequest": \(isContactRequest),
+              "canSend": \(canSend)
+            }
+            """
+        let chat = try JSONDecoder().decode(ChatInfo.self, from: Data(json.utf8))
+        #expect(ChatActions.canSendWebxdcUpdate(in: chat) == expected)
+    }
+
+    @Test func canSendWebxdcUpdateDefaultsTrueBeforeChatLoads() {
+        #expect(ChatActions.canSendWebxdcUpdate(in: nil))
+    }
 }
