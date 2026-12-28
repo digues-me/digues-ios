@@ -8,16 +8,16 @@
 </p>
 
 <p align="center">
-  <strong>Native <a href="https://delta.chat">Delta Chat</a> client for iPhone and Mac</strong><br>
+  <strong>Native <a href="https://delta.chat">Delta Chat</a> client for iPhone</strong><br>
   Encrypted messaging over email, on <a href="https://chatmail.at">chatmail</a> relays
 </p>
 
 <p align="center" id="download">
-  <a href="https://testflight.apple.com/join/54qKKrTZ"><img src="assets/badge-testflight.svg" height="44" alt="Download on TestFlight"></a>&nbsp;&nbsp;<a href="https://github.com/digues-me/digues-mac/releases/latest"><img src="assets/badge-macos.svg" height="44" alt="Download for macOS"></a>
+  <a href="https://apps.apple.com/app/id6840887960"><img src="assets/badge-appstore.svg" height="44" alt="Download on the App Store"></a>&nbsp;&nbsp;<a href="https://testflight.apple.com/join/54qKKrTZ"><img src="assets/badge-testflight.svg" height="44" alt="Download on TestFlight"></a>
 </p>
 
 <p align="center">
-  <sub>iOS 26+ &amp; macOS 26+ &nbsp;·&nbsp; Swift 6 &nbsp;·&nbsp; 16 Languages &nbsp;·&nbsp; GPL-3.0-or-later</sub>
+  <sub>iOS 26+ &nbsp;·&nbsp; Swift 6 &nbsp;·&nbsp; 16 Languages &nbsp;·&nbsp; GPL-3.0-or-later</sub>
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@
 
 **Open-source, encrypted messaging does not have to look rough or feel dated**
 
-Digues brings [Delta Chat](https://delta.chat) into a native iPhone and Mac interface with the layout, speed and visual polish people expect from a modern messenger
+Digues brings [Delta Chat](https://delta.chat) into a native iPhone interface with the layout, speed and visual polish people expect from a modern messenger
 
 The app is built around customization: themes, bubble corners, wallpapers, app icons, Auto-Night Mode, tabs, privacy rules and relays can all be configured to fit how you like to chat
 
@@ -55,8 +55,7 @@ The app is built around customization: themes, bubble corners, wallpapers, app i
 ## Under the hood
 
 - Runs on [chatmail-swift](https://github.com/digues-me/chatmail-swift), a Swift package that wraps [chatmail core](https://github.com/chatmail/core) in-process over the same JSON-RPC API as `deltachat-rpc-server`
-- The iPhone app uses SwiftUI with a UIKit chat history (`UICollectionView`); the Mac app uses AppKit
-- Both apps share the same stores, models and localization layer
+- Built with SwiftUI and a UIKit chat history (`UICollectionView`)
 - Product behaviour and the core model follow [Parla](https://github.com/trufae/parla), the GTK Delta Chat client
 
 ## Features
@@ -85,7 +84,7 @@ The app is built around customization: themes, bubble corners, wallpapers, app i
 - Light and Dark modes with **Auto-Night Mode**
 - Chat theme presets, custom theme color editor, bubble corner radius and pattern or photo wallpapers
 - Configurable tab bar (optional Contacts tab)
-- 15 app icons on iPhone, including Minai with light and dark variants
+- 15 app icons, including Minai with light and dark variants
 - Dynamic Type scaling and translations in 16 languages
 
 ### 🎙️ Media, voice, calls and mini-apps
@@ -105,26 +104,21 @@ The app is built around customization: themes, bubble corners, wallpapers, app i
 
 ## Build and run
 
-Needs Xcode 27 or newer, with iOS 26 (simulator or device) or macOS 26 (Apple silicon)
+Needs Xcode 27 or newer and iOS 26 (simulator or device)
 
 ```sh
 git clone https://github.com/digues-me/digues-ios.git
-cd digues
+cd digues-ios
 open Digues.xcodeproj
 ```
 
-Xcode fetches `chatmail-swift`, which downloads the prebuilt core (`CDeltaChat.xcframework`) from its release. Pick the `Digues` scheme for iPhone or `Digues Mac` for macOS, then run. To sign for a physical device, set your own team and bundle identifier
+Xcode fetches `chatmail-swift`, which downloads the prebuilt core (`CDeltaChat.xcframework`) from its release. Pick the `Digues` scheme and run. To sign for a physical device, set your own team and bundle identifier
 
-Run the test suites from the command line:
+Run the test suite from the command line:
 
 ```sh
-# iPhone
 xcodebuild test -project Digues.xcodeproj -scheme Digues \
   -destination 'platform=iOS Simulator,name=iPhone 17'
-
-# Mac
-xcodebuild test -project Digues.xcodeproj -scheme 'Digues Mac' \
-  -destination 'platform=macOS,arch=arm64'
 ```
 
 Verify that all user-visible strings are translated in `Shared/Localizable.xcstrings`:
@@ -139,13 +133,13 @@ python3 scripts/check-strings.py
 
 Made by Marc Güell Segarra in Valls with ❤️ and the help of AI ([ondori.dev](https://ondori.dev/))
 
-Digues is heavily inspired by [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS), the best messaging UI on iOS (imho). A few components are adapted from its source; see [NOTICE](NOTICE)
+Digues is inspired by [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS), Apple Messages and [Signal](https://signal.org). A few components are adapted from Telegram for iOS; see [NOTICE](NOTICE)
 
 Special thanks to [trufae](https://github.com/trufae) and [Parla](https://github.com/trufae/parla) (Digues follows its features and core model), and to [Delta Chat for iOS](https://github.com/deltachat/deltachat-ios)
 
 The engine underneath is [chatmail core](https://github.com/chatmail/core) by the chatmail and [Delta Chat](https://delta.chat) contributors
 
-Digues is independent and not affiliated with Telegram or Delta Chat
+Digues is independent and not affiliated with Apple, Signal, Telegram or Delta Chat
 
 ## License
 
@@ -153,4 +147,4 @@ Licensed under [GPL-3.0-or-later](LICENSE)
 
 Code adapted from [Telegram for iOS](https://github.com/TelegramMessenger/Telegram-iOS) ([GPL-2.0-or-later](https://telegram.org/apps#telegram-for-ios)) is used under GPL v3; see [NOTICE](NOTICE)
 
-Third-party dependencies keep their own licenses, including [chatmail core](https://github.com/chatmail/core) (MPL-2.0), [Sparkle](https://github.com/sparkle-project/Sparkle) (MIT) and [WebRTC](https://github.com/stasel/WebRTC) (BSD-3-Clause)
+Third-party dependencies keep their own licenses, including [chatmail core](https://github.com/chatmail/core) (MPL-2.0) and [WebRTC](https://github.com/stasel/WebRTC) (BSD-3-Clause)
