@@ -181,6 +181,91 @@ enum WebxdcNativeTrust {
         inFlight[key] = (token, task)
         return await task.value
     }
+
+    enum ClearHistoryError: Error {
+        case incompleteRead
+    }
+
+    struct ClearHistoryPlan: Sendable, Equatable {
+        let deleteIds: [Int]
+        let retainedSilentAnchors: Bool
+    }
+
+    /// True for an incoming silent `webxdc-native` bot pack (`.presence.xdc`, `.avatar.xdc`, `.config.xdc`),
+    /// optionally including unresolved pending pre-messages under 1 MiB.
+    static func isSilentPack(
+        _ message: ChatMessage,
+        client: any CoreClient,
+        accountId: Int,
+        knownBot: Bool? = nil,
+        includePendingPreMessages: Bool = false
+    ) async -> Bool {
+        guard !message.isOutgoing else { return false }
+        let isSilent: Bool
+        if message.isSilentNativeWebxdcCandidate || (includePendingPreMessages && message.isPendingWebxdcPreMessage) {
+            isSilent = true
+        } else if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+            let nativeType = await WebxdcNativeStore.shared.load(
+                accountId: accountId, messageId: message.id, file: message.file)
+        {
+            isSilent = nativeType.isSilent
+        } else {
+            isSilent = false
+        }
+        guard isSilent else { return false }
+        if let knownBot { return knownBot }
+        return (try? await client.peerContact(accountId: accountId, contactId: message.fromId))?.isBot == true
+    }
+
+    /// Computes which message ids are safe to delete when clearing a chat's history. For 1:1 bot chats, preserves
+    /// silent `webxdc-native` packs (and pending pre-messages under 1 MiB) so presence, avatar and config survive.
+    /// Throws on any incomplete read so a transient failure never deletes bot anchors.
+    static func clearHistoryPlan(client: any CoreClient, accountId: Int, chatId: Int) async throws -> ClearHistoryPlan {
+        let chat = try await client.getBasicChatInfo(accountId: accountId, chatId: chatId)
+        let ids = try await client.getMessageIds(accountId: accountId, chatId: chatId)
+        guard !ids.isEmpty else { return ClearHistoryPlan(deleteIds: [], retainedSilentAnchors: false) }
+        guard chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat else {
+            return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false)
+        }
+
+        let contactIds = try await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
+        guard let peerId = contactIds.first(where: { $0 != 1 }) else {
+            throw ClearHistoryError.incompleteRead
+        }
+        let peer = try await client.peerContact(accountId: accountId, contactId: peerId)
+        guard peer.isBot else { return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false) }
+
+        // shortcut: clear keeps every silent pack and pending pre-message <= 1 MiB; prune superseded config cards if bots resend them per /config.
+        var clearable: [Int] = []
+        var retained = false
+        var offset = 0
+        while offset < ids.count {
+            let batch = Array(ids[offset..<min(offset + 200, ids.count)])
+            offset += batch.count
+            let byId = try await client.getMessages(accountId: accountId, messageIds: batch)
+            for id in batch {
+                guard case .message(let message) = byId[id] else {
+                    throw ClearHistoryError.incompleteRead
+                }
+                if await isSilentPack(
+                    message, client: client, accountId: accountId, knownBot: true, includePendingPreMessages: true)
+                {
+                    retained = true
+                    continue
+                }
+                // If a downloaded incoming Webxdc archive exists on disk but could not be parsed yet (uncached),
+                // abort instead of risking deletion of a renamed silent pack.
+                if !message.isOutgoing, message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+                    let file = message.file, FileManager.default.fileExists(atPath: file),
+                    WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) == nil
+                {
+                    throw ClearHistoryError.incompleteRead
+                }
+                clearable.append(id)
+            }
+        }
+        return ClearHistoryPlan(deleteIds: clearable, retainedSilentAnchors: retained)
+    }
 }
 
 /// Where opening a `Webxdc` message from a notification or service pill should land.

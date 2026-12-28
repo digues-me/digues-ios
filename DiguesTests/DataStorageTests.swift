@@ -202,4 +202,113 @@ struct DataStorageTests {
         #expect(store.items?.map(\.id) == [2, 3])
         #expect(store.error != nil)
     }
+
+    @Test func reviewableDropsProtectedFileGroupsAndKeepsUnprotectedOnes() throws {
+        func webxdc(
+            _ id: Int, chat: Int, file: String, fileName: String, fromId: Int = 5, bytes: Int64 = 120_000
+        ) throws -> ChatMessage {
+            let json = """
+                {"kind":"message","id":\(id),"chatId":\(chat),"fromId":\(fromId),"text":"","state":10,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                 "file":"\(file)","fileName":"\(fileName)","fileBytes":\(bytes),
+                 "sender":{"id":\(fromId),"displayName":"Bot","address":"bot@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """
+            return try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+        }
+        func chat(_ id: Int) throws -> ChatListItem {
+            let json = """
+                {"id":\(id),"name":"Chat \(id)","color":"#5A8DEE","chatType":"Single","summaryText1":"","summaryText2":"",
+                 "summaryStatus":0,"freshMessageCounter":0,"lastUpdated":0,"isGroup":false,"isDeviceTalk":false,
+                 "isSelfTalk":false,"isArchived":false,"isPinned":false,"isMuted":false,"isContactRequest":false}
+                """
+            return try JSONDecoder().decode(ChatListItem.self, from: Data(json.utf8))
+        }
+        let messages = [
+            // Protected anchor (1) shared with a forwarded copy (2) -> entire file group excluded.
+            try webxdc(1, chat: 10, file: "/tmp/a.xdc", fileName: "mascot.avatar.xdc"),
+            try webxdc(2, chat: 11, file: "/tmp/a.xdc", fileName: "forwarded.xdc", fromId: 1),
+            // Unprotected .avatar.xdc (e.g. from a human) -> stays reviewable.
+            try webxdc(3, chat: 11, file: "/tmp/b.xdc", fileName: "mascot.avatar.xdc", fromId: 6),
+            // Ordinary Mini App -> stays reviewable.
+            try webxdc(4, chat: 10, file: "/tmp/c.xdc", fileName: "game.xdc"),
+        ]
+        let chats = [10: try chat(10), 11: try chat(11)]
+
+        let items = StorageItems.reviewable(messages, chats: chats, protectedIds: [1])
+
+        #expect(items.map(\.id) == [4, 3])
+    }
+
+    @Test func appsLoadProtectsOnlyVerifiedBotSingleAnchors() async {
+        let store = StorageItems(client: BotAppsStorageCore(), accountId: 1, kind: .apps)
+        await store.load()
+
+        // 1 (bot 1:1 .avatar.xdc) + 2 (forwarded copy sharing /tmp/bot.xdc) are excluded;
+        // 3 (human 1:1 .avatar.xdc) and 4 (group .avatar.xdc from bot) stay reviewable.
+        #expect(store.items?.map(\.id) == [4, 3])
+    }
+}
+
+private final class BotAppsStorageCore: CoreClient, @unchecked Sendable {
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_chat_media":
+            json = "[1,2,3,4]"
+        case "get_messages":
+            json = """
+                {
+                  "1":{"kind":"message","id":1,"chatId":10,"fromId":5,"text":"","state":10,"timestamp":1,
+                       "sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done","file":"/tmp/bot.xdc",
+                       "fileName":"mascot.avatar.xdc","fileBytes":200000,
+                       "sender":{"id":5,"displayName":"Bot","address":"bot@example.org","color":"#5A8DEE"},
+                       "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"},
+                  "2":{"kind":"message","id":2,"chatId":11,"fromId":1,"text":"","state":26,"timestamp":2,
+                       "sortTimestamp":2,"receivedTimestamp":2,"downloadState":"Done","file":"/tmp/bot.xdc",
+                       "fileName":"forwarded.xdc","fileBytes":200000,
+                       "sender":{"id":1,"displayName":"Me","address":"me@example.org","color":"#5A8DEE"},
+                       "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"},
+                  "3":{"kind":"message","id":3,"chatId":11,"fromId":6,"text":"","state":10,"timestamp":3,
+                       "sortTimestamp":3,"receivedTimestamp":3,"downloadState":"Done","file":"/tmp/human.xdc",
+                       "fileName":"mascot.avatar.xdc","fileBytes":150000,
+                       "sender":{"id":6,"displayName":"Human","address":"human@example.org","color":"#5A8DEE"},
+                       "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"},
+                  "4":{"kind":"message","id":4,"chatId":12,"fromId":5,"text":"","state":10,"timestamp":4,
+                       "sortTimestamp":4,"receivedTimestamp":4,"downloadState":"Done","file":"/tmp/group.xdc",
+                       "fileName":"mascot.avatar.xdc","fileBytes":180000,
+                       "sender":{"id":5,"displayName":"Bot","address":"bot@example.org","color":"#5A8DEE"},
+                       "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                }
+                """
+        case "get_chatlist_items_by_entries":
+            json = """
+                {
+                  "10":{"kind":"ChatListItem","id":10,"name":"Minai","color":"#5A8DEE","chatType":"Single",
+                        "summaryText1":"","summaryText2":"","summaryStatus":0,"freshMessageCounter":0,"lastUpdated":1,
+                        "isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,"isPinned":false,
+                        "isMuted":false,"isContactRequest":false},
+                  "11":{"kind":"ChatListItem","id":11,"name":"Alice","color":"#5A8DEE","chatType":"Single",
+                        "summaryText1":"","summaryText2":"","summaryStatus":0,"freshMessageCounter":0,"lastUpdated":1,
+                        "isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,"isPinned":false,
+                        "isMuted":false,"isContactRequest":false},
+                  "12":{"kind":"ChatListItem","id":12,"name":"Team","color":"#5A8DEE","chatType":"Group",
+                        "summaryText1":"","summaryText2":"","summaryStatus":0,"freshMessageCounter":0,"lastUpdated":1,
+                        "isGroup":true,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,"isPinned":false,
+                        "isMuted":false,"isContactRequest":false}
+                }
+                """
+        case "get_contact":
+            let id = params[1] as? Int ?? 0
+            json = """
+                {"id":\(id),"displayName":"Peer","address":"peer@example.org","color":"#5A8DEE",
+                 "status":"","isBlocked":false,"isBot":\(id == 5),"lastSeen":0}
+                """
+        default:
+            json = "null"
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+    }
 }

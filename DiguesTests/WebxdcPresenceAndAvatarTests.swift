@@ -141,4 +141,173 @@ struct WebxdcPresenceAndAvatarTests {
         #expect(core.calls("download_full_message") == 6)
         core.release("download_full_message#6")
     }
+
+    @Test @MainActor func clearHistoryPreservesSilentBotPacksAndMarksNoticed() async throws {
+        let core = BotClearHistoryCore(isBot: true)
+        let peerInfo = PeerInfoStore(client: core, accountId: 1, chatId: 10)
+        await peerInfo.clearHistory()
+
+        // Keeps 2 (.presence.xdc), 3 (.avatar.xdc), 4 (.config.xdc), 5 (pending pre-message).
+        // Deletes 1 (normal text), 6 (ordinary Mini App), 7 (outgoing .avatar.xdc).
+        #expect(core.deletedIds == [1, 6, 7])
+        #expect(core.noticedChats == [10])
+    }
+
+    @Test @MainActor func chatListClearHistoryPreservesSilentBotPacks() async throws {
+        let core = BotClearHistoryCore(isBot: true)
+        let list = ChatListStore(client: core, accountId: 1)
+        try await list.clearHistory(10)
+
+        #expect(core.deletedIds == [1, 6, 7])
+        #expect(core.noticedChats == [10])
+    }
+
+    @Test @MainActor func clearHistoryDeletesNothingOnIncompleteRead() async {
+        let core = BotClearHistoryCore(isBot: true, omitMessageId: 2)
+        let peerInfo = PeerInfoStore(client: core, accountId: 1, chatId: 10)
+        await peerInfo.clearHistory()
+
+        #expect(core.deletedIds.isEmpty)
+        #expect(core.noticedChats.isEmpty)
+    }
+
+    @Test @MainActor func clearHistoryDeletesEverythingInHumanSingleChat() async {
+        let core = BotClearHistoryCore(isBot: false)
+        let peerInfo = PeerInfoStore(client: core, accountId: 1, chatId: 10)
+        await peerInfo.clearHistory()
+
+        #expect(core.deletedIds == [1, 2, 3, 4, 5, 6, 7])
+        #expect(core.noticedChats.isEmpty)
+    }
+
+    @Test @MainActor func clearHistoryDeletesNothingWhenPeerContactMissing() async {
+        let core = BotClearHistoryCore(isBot: true, chatContacts: [1])
+        let peerInfo = PeerInfoStore(client: core, accountId: 1, chatId: 10)
+        await peerInfo.clearHistory()
+
+        #expect(core.deletedIds.isEmpty)
+        #expect(core.noticedChats.isEmpty)
+    }
+
+    @Test @MainActor func peerInfoAppsPaneHidesSilentBotPacks() async {
+        let core = BotClearHistoryCore(isBot: true)
+        let peerInfo = PeerInfoStore(client: core, accountId: 1, chatId: 10)
+        await peerInfo.loadNow(isGroup: false, peerId: 5)
+
+        // Only ordinary Mini App (6) and outgoing .avatar.xdc (7) appear in Apps; incoming silent packs are hidden.
+        #expect(peerInfo.media[.apps]?.map(\.id) == [7, 6])
+    }
+}
+
+private final class BotClearHistoryCore: CoreClient, @unchecked Sendable {
+    let isBot: Bool
+    let omitMessageId: Int?
+    let chatContacts: [Int]
+    private(set) var deletedIds: [Int] = []
+    private(set) var noticedChats: [Int] = []
+
+    init(isBot: Bool, omitMessageId: Int? = nil, chatContacts: [Int] = [1, 5]) {
+        self.isBot = isBot
+        self.omitMessageId = omitMessageId
+        self.chatContacts = chatContacts
+    }
+
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_basic_chat_info":
+            json = """
+                {"id":10,"name":"Minai","color":"#5A8DEE","chatType":"Single","isEncrypted":true,
+                 "isContactRequest":false,"isDeviceChat":false,"isSelfTalk":false,"isMuted":false,
+                 "archived":false,"pinned":false,"canSend":true}
+                """
+        case "get_chat_contacts":
+            json = "[\(chatContacts.map(String.init).joined(separator: ","))]"
+        case "get_contact":
+            let id = params[1] as? Int ?? 5
+            json = """
+                {"id":\(id),"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE",
+                 "status":"","isBlocked":false,"isBot":\(id == 5 ? isBot : false),"lastSeen":0}
+                """
+        case "get_message_ids":
+            json = "[1,2,3,4,5,6,7]"
+        case "get_chat_media":
+            let viewType = params[2] as? String
+            json = viewType == "Webxdc" ? "[2,3,4,6,7]" : "[]"
+        case "get_messages":
+            let requested = params[1] as? [Int] ?? []
+            let specs: [Int: String] = [
+                1: """
+                {"kind":"message","id":1,"chatId":10,"fromId":5,"text":"Hello","state":10,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                2: """
+                {"kind":"message","id":2,"chatId":10,"fromId":5,"text":"","state":10,
+                 "timestamp":2,"sortTimestamp":2,"receivedTimestamp":2,"downloadState":"Done",
+                 "fileName":"live.presence.xdc",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                3: """
+                {"kind":"message","id":3,"chatId":10,"fromId":5,"text":"","state":10,
+                 "timestamp":3,"sortTimestamp":3,"receivedTimestamp":3,"downloadState":"Done",
+                 "fileName":"mascot.avatar.xdc",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                4: """
+                {"kind":"message","id":4,"chatId":10,"fromId":5,"text":"","state":10,
+                 "timestamp":4,"sortTimestamp":4,"receivedTimestamp":4,"downloadState":"Done",
+                 "fileName":"settings.config.xdc",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                5: """
+                {"kind":"message","id":5,"chatId":10,"fromId":5,"text":" [Mini App – 247 KiB]","state":10,
+                 "timestamp":5,"sortTimestamp":5,"receivedTimestamp":5,"downloadState":"Available",
+                 "fileBytes":253000,"fileName":"Custom Mascot",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                6: """
+                {"kind":"message","id":6,"chatId":10,"fromId":5,"text":"","state":10,
+                 "timestamp":6,"sortTimestamp":6,"receivedTimestamp":6,"downloadState":"Done",
+                 "fileName":"chess.xdc",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                7: """
+                {"kind":"message","id":7,"chatId":10,"fromId":1,"text":"","state":26,
+                 "timestamp":7,"sortTimestamp":7,"receivedTimestamp":7,"downloadState":"Done",
+                 "fileName":"mascot.avatar.xdc",
+                 "sender":{"id":1,"displayName":"Me","address":"me@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+            ]
+            let entries = requested.compactMap { id -> String? in
+                guard id != omitMessageId, let body = specs[id] else { return nil }
+                return "\"\(id)\":\(body)"
+            }.joined(separator: ",")
+            json = "{\(entries)}"
+        case "delete_messages":
+            deletedIds = params[1] as? [Int] ?? []
+            json = "null"
+        case "marknoticed_chat":
+            if let chatId = params[1] as? Int { noticedChats.append(chatId) }
+            json = "null"
+        case "get_chatlist_entries":
+            json = "[]"
+        case "get_chat_ephemeral_timer":
+            json = "0"
+        case "get_chat_description":
+            json = "\"\""
+        default:
+            json = "null"
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+    }
 }

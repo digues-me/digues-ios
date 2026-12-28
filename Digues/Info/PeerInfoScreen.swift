@@ -589,6 +589,7 @@ struct PeerInfoScreen: View {
                         Button("Duplicate Group", systemImage: "rectangle.portrait.on.rectangle.portrait") { cloneChat() }
                     }
                     Button("Clear Messages", systemImage: "eraser") { confirmation = .clear }
+                        .disabled(chatStore.historyItems.isEmpty)
                     if isGroup {
                         Button("Leave Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             confirmation = .leave

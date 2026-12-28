@@ -85,8 +85,28 @@ struct StorageItem: Identifiable {
                 ? [:]
                 : try await client.getChatlistItemsByEntries(accountId: accountId, entries: Array(Set(messages.map(\.chatId))))
             guard revision == started, isShown else { return }
-            items = Self.reviewable(
-                messages, chats: entries.compactMapValues { if case .chat(let chat) = $0 { chat } else { nil } })
+            let chatMap = entries.compactMapValues { if case .chat(let chat) = $0 { chat } else { nil } }
+            var protectedIds: Set<Int> = []
+            if kind == .apps {
+                var botBySender: [Int: Bool] = [:]
+                for message in messages where !message.isOutgoing {
+                    guard let chat = chatMap[message.chatId],
+                        chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk
+                    else { continue }
+                    if botBySender[message.fromId] == nil {
+                        let isBot =
+                            (try? await client.peerContact(accountId: accountId, contactId: message.fromId))?.isBot == true
+                        botBySender[message.fromId] = isBot
+                    }
+                    if await WebxdcNativeStore.isSilentPack(
+                        message, client: client, accountId: accountId, knownBot: botBySender[message.fromId])
+                    {
+                        protectedIds.insert(message.id)
+                    }
+                }
+                guard revision == started, isShown else { return }
+            }
+            items = Self.reviewable(messages, chats: chatMap, protectedIds: protectedIds)
             loadFailed = false
         } catch {
             // The list keeps what it showed.
@@ -103,12 +123,15 @@ struct StorageItem: Identifiable {
         }
     }
 
-    /// Files on this iPhone, largest first. A file also kept by Saved Messages, the device chat or a chat that didn't load
-    /// stays out, since deleting the rest would free nothing.
-    nonisolated static func reviewable(_ messages: [ChatMessage], chats: [Int: ChatListItem]) -> [StorageItem] {
+    /// Files on this iPhone, largest first. A file also kept by Saved Messages, the device chat, a silent bot
+    /// `webxdc-native` anchor (`protectedIds`), or a chat that didn't load stays out, since deleting it would break bots or free nothing.
+    nonisolated static func reviewable(
+        _ messages: [ChatMessage], chats: [Int: ChatListItem], protectedIds: Set<Int> = []
+    ) -> [StorageItem] {
         let byFile = Dictionary(grouping: messages.filter { $0.file != nil && ($0.fileBytes ?? 0) > 0 }) { $0.file ?? "" }
         return byFile.values.compactMap { shared -> StorageItem? in
             guard shared.allSatisfy({ chats[$0.chatId].map { !$0.isSelfTalk && !$0.isDeviceTalk } ?? false }),
+                !shared.contains(where: { protectedIds.contains($0.id) }),
                 let newest = shared.max(by: { $0.id < $1.id }), let chat = chats[newest.chatId]
             else { return nil }
             return StorageItem(message: newest, chatName: chat.name, messageIds: shared.map(\.id).sorted())

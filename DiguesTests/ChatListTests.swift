@@ -811,10 +811,16 @@ struct ChatListSilentNativeSummaryTests {
         let byId = Dictionary(uniqueKeysWithValues: store.rows.compactMap(\.chat).map { ($0.id, $0) })
         // Chat 1 (bot): pending Mini App + earlier .presence.xdc skipped -> falls back to "Hello from bot".
         #expect(byId[1]?.summaryText2 == "Hello from bot")
-        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview.
+        #expect(byId[1]?.lastUpdated == 3)
+        #expect(byId[1]?.freshMessageCounter == 1)
+        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview, no timestamp, no unread badge.
         #expect(byId[2]?.summaryText2 == "")
+        #expect(byId[2]?.lastUpdated == nil)
+        #expect(byId[2]?.freshMessageCounter == 0)
         // Chat 3 (human): pending Mini App stays untouched.
         #expect(byId[3]?.summaryText2 == "📱 Bot Avatar")
+        #expect(byId[3]?.lastUpdated == 1)
+        #expect(byId[3]?.freshMessageCounter == 1)
     }
 }
 
