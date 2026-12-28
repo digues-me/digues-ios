@@ -117,8 +117,28 @@ private struct ChatScreenContent: View {
     private var isSelfChat: Bool { store.chat?.isSelfTalk ?? seed?.isSelfTalk ?? false }
     private var isContactRequest: Bool { store.chat?.isContactRequest ?? seed?.isContactRequest ?? false }
     private var chatMessageAppearance: MessageAppearance { MessageAppearanceStore.shared.appearance }
+    private var activePresence: PresenceStore.ActivePresence? {
+        PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId)
+    }
+    private var botAvatarPack: BotAvatarPack? {
+        BotAvatarStore.shared.pack(accountId: store.accountId, chatId: store.chatId)
+    }
+    /// 1:1 bots with `webxdc-native` support and an avatar automatically use the centered header with live status below.
+    private var usesCenteredBotHeader: Bool {
+        guard search == nil,
+            store.chat?.chatType == "Single",
+            store.peer?.isBot == true
+        else { return false }
+        let hasAvatar = botAvatarPack != nil || store.chat?.profileImage != nil || seed?.avatarPath != nil
+        guard hasAvatar else { return false }
+        return botAvatarPack != nil
+            || PresenceStore.shared.hasNativeSupport(accountId: store.accountId, chatId: store.chatId)
+    }
+    private var effectiveHeaderStyle: ChatHeaderStyle {
+        usesCenteredBotHeader ? .centered : ChatHeaderSettings.shared.style
+    }
     /// Kept active in selection mode so entering/exiting selection never shifts the chat history.
-    private var showsCenteredHeader: Bool { ChatHeaderSettings.shared.style == .centered && search == nil }
+    private var showsCenteredHeader: Bool { effectiveHeaderStyle == .centered && search == nil }
     private var centeredHeaderExtraInset: CGFloat { showsCenteredHeader ? ChatCenteredHeaderView.extraHeight : 0 }
 
     init(session: CoreSession, store: ChatStore, seed: ChatListItem?, initialMessageId: Int?) {
@@ -343,6 +363,7 @@ private struct ChatScreenContent: View {
                     chat: store.chat,
                     seed: seed,
                     subtitle: subtitle,
+                    effectiveStyle: effectiveHeaderStyle,
                     isDeviceChat: isDeviceChat,
                     isSelfChat: isSelfChat,
                     isContactRequest: isContactRequest,
@@ -473,6 +494,7 @@ private struct ChatScreenContent: View {
                 forwardToastDismissal?.cancel()
                 forwardToastDismissal = nil
                 forwardToast = nil
+                PresenceStore.shared.leave(accountId: store.accountId, chatId: store.chatId)
                 for entry in stickerInstallTasks.values { entry.task.cancel() }
                 stickerInstallTasks.removeAll()
                 botsReloadTask?.cancel()
@@ -879,6 +901,8 @@ private struct ChatScreenContent: View {
                         chat: store.chat,
                         seed: seed,
                         subtitle: subtitle,
+                        botAvatarPack: BotAvatarStore.shared.pack(accountId: store.accountId, chatId: store.chatId),
+                        presence: PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId),
                         isDeviceChat: isDeviceChat,
                         isHiddenForSelection: isSelecting,
                         panelLift: panelLift,
@@ -951,6 +975,10 @@ private struct ChatScreenContent: View {
                     store.isVisible = model.scenePhase == .active
                     // Webxdc notifications don't increment fresh count, so core may not emit `MsgsNoticed` on open.
                     model.clearDeliveredNotifications(accountId: store.accountId, chatId: store.chatId)
+                    if store.chat?.chatType == "Single", store.peer?.isBot == true {
+                        PresenceStore.shared.syncBotChat(
+                            accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
+                    }
                 }
                 .task { locations.reload() }
                 .task(id: photoRequest) { await onPreparePhoto(photoRequest) }
@@ -1127,6 +1155,7 @@ private struct ChatScreenContent: View {
     }
 
     private func updateBotCommands() {
+        syncWebxdcNativeBotChannels()
         guard let first = bots.first else {
             botCommands = []
             return
@@ -1135,6 +1164,18 @@ private struct ChatScreenContent: View {
         let seen = BotCommands.seen(in: store.messages, botIds: Set(bots.map(\.id)))
         // shortcut: commands seen in a group with several bots show the first bot's avatar, track the sender if it matters.
         botCommands = BotCommands.merge(status: status, seen: seen, bot: MentionRoster.Member(first))
+    }
+
+    private func syncWebxdcNativeBotChannels() {
+        let isSingle = store.chat?.chatType == "Single"
+        let isBot = store.peer?.isBot == true
+        guard isSingle, isBot else { return }
+        PresenceStore.shared.syncBotChat(
+            accountId: store.accountId,
+            chatId: store.chatId,
+            isBot: true,
+            isGroup: false
+        )
     }
 
     private var replyTarget: ChatMessage? {
@@ -1319,7 +1360,9 @@ private struct ChatScreenContent: View {
             WebxdcStore.shared.attach(client: client, events: session.events)
             PollStore.shared.attach(client: client, events: session.events)
             AskStore.shared.attach(client: client, events: session.events)
+            PresenceStore.shared.attach(client: client, events: session.events)
         }
+        syncWebxdcNativeBotChannels()
         let webxdcDock = model.screens.webxdcDock
         actions.openWebxdc = { [weak store, weak webxdcDock, model, theme] message in
             guard let store, let session = model.session, let client = model.client, let webxdcDock else { return }
@@ -1910,7 +1953,10 @@ private struct ChatScreenContent: View {
     }
 
     private var subtitle: String? {
-        store.chat.flatMap { PeerStatus.subtitle(chat: $0, peer: store.peer, compact: true) }
+        if let presenceText = activePresence?.displayText {
+            return presenceText
+        }
+        return store.chat.flatMap { PeerStatus.subtitle(chat: $0, peer: store.peer, compact: true) }
     }
 
     /// Someone streams here: this device until its chosen end, others while their points stay fresh.

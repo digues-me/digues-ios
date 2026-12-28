@@ -38,6 +38,7 @@ struct ChatHeaderToolbar: ToolbarContent {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var effectiveStyle: ChatHeaderStyle? = nil
     let isDeviceChat: Bool
     let isSelfChat: Bool
     let isContactRequest: Bool
@@ -55,8 +56,10 @@ struct ChatHeaderToolbar: ToolbarContent {
     @Environment(\.diguesTheme) private var theme
 
     private var settings: ChatHeaderSettings { ChatHeaderSettings.shared }
+    private var activeStyle: ChatHeaderStyle { effectiveStyle ?? settings.style }
     private var resolvedActions: [ChatHeaderAction] {
         settings.resolvedActions(
+            for: activeStyle,
             canCall: canCall,
             canSearch: !isDeviceChat,
             canMute: !isDeviceChat && !isSelfChat && !isContactRequest
@@ -64,7 +67,7 @@ struct ChatHeaderToolbar: ToolbarContent {
     }
 
     var body: some ToolbarContent {
-        switch settings.style {
+        switch activeStyle {
         case .centered:
             // Transparent hit target inside the navigation bar so taps on the overlapping 56pt avatar arrive reliably.
             ToolbarItem(placement: .principal) {
@@ -191,6 +194,8 @@ struct ChatCenteredHeaderView: View {
     let chat: ChatInfo?
     let seed: ChatListItem?
     let subtitle: String?
+    var botAvatarPack: BotAvatarPack? = nil
+    var presence: PresenceStore.ActivePresence? = nil
     let isDeviceChat: Bool
     let isHiddenForSelection: Bool
     let panelLift: CGFloat
@@ -211,13 +216,17 @@ struct ChatCenteredHeaderView: View {
             Button {
                 onOpenInfo(true)
             } label: {
-                ChatHeaderAvatarView(chat: chat, seed: seed, size: 56)
-                    .clipShape(Circle())
-                    .overlay { Circle().strokeBorder(.white.opacity(0.18), lineWidth: 0.5) }
-                    .contentShape(Circle())
-                    // ProfileArrival insets avatar rect by 3pt (for Classic 38pt-in-44pt); outset here to match 56pt.
-                    .background { ProfileZoomSource(router: tabRouter, kind: .avatar).padding(-3) }
-                    .opacity(tabRouter?.profileSources.inFlight == true ? 0 : 1)
+                BotHeaderAvatarView(
+                    chat: chat,
+                    seed: seed,
+                    size: 56,
+                    avatarPack: botAvatarPack,
+                    presence: presence
+                )
+                .contentShape(Circle())
+                // ProfileArrival insets avatar rect by 3pt (for Classic 38pt-in-44pt); outset here to match 56pt.
+                .background { ProfileZoomSource(router: tabRouter, kind: .avatar).padding(-3) }
+                .opacity(tabRouter?.profileSources.inFlight == true ? 0 : 1)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Profile")

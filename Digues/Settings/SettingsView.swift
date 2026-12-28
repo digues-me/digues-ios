@@ -472,11 +472,11 @@ struct SettingsView: View {
 
     private static let websiteURL = URL(string: "https://digues.me")!
     static let privacyPolicyURL = URL(string: "https://digues.me/privacy/")!
-    private static let repositoryURL = URL(string: "https://github.com/mguellsegarra/digues")!
+    private static let repositoryURL = URL(string: "https://github.com/digues-me/digues-ios")!
     private static let reviewURL = URL(string: "https://apps.apple.com/app/id6840887960?action=write-review")!
 
     private static var bugReportURL: URL? {
-        var components = URLComponents(string: "https://github.com/mguellsegarra/digues/issues/new")
+        var components = URLComponents(string: "https://github.com/digues-me/digues-ios/issues/new")
         let body = """
             **App:** \(SettingsProfile.versionLine)
             **System:** iOS \(UIDevice.current.systemVersion)

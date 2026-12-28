@@ -4,18 +4,9 @@
     {
       "identity" : "chatmail-swift",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/mguellsegarra/chatmail-swift",
+      "location" : "https://github.com/digues-me/chatmail-swift",
       "state" : {
         "revision" : "665e527f42e3bbd6900851a24d656dd097c4c9f8"
-      }
-    },
-    {
-      "identity" : "sparkle",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/sparkle-project/Sparkle",
-      "state" : {
-        "revision" : "ab7d71291238df6e0492143b120c9b696a35f603",
-        "version" : "2.10.1"
       }
     },
     {

@@ -50,18 +50,23 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     }
 }
 
-/// Supported `webxdc-native` types. Future types (`assistant-task`, `secret`, signed group types) register here.
+/// Supported `webxdc-native` types.
 enum WebxdcNativeType: Sendable, Equatable, Hashable {
     case askV1
+    case presenceV1
+    case botAvatarV1
 
     enum TrustRule: Sendable, Equatable {
         /// Incoming message in a 1:1 chat with a bot (`isBot == true`).
         case singleAuthorityBot
+        /// Ephemeral presence channel attached to a 1:1 chat (bot-only kinds/labels still gated by `isPeerBot`).
+        case presenceChannel
     }
 
     nonisolated var trustRule: TrustRule {
         switch self {
-        case .askV1: .singleAuthorityBot
+        case .askV1, .botAvatarV1: .singleAuthorityBot
+        case .presenceV1: .presenceChannel
         }
     }
 
@@ -69,6 +74,8 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         guard manifest.schema == WebxdcNativeManifest.supportedSchema else { return nil }
         switch (manifest.type, manifest.version) {
         case ("ask", 1): return .askV1
+        case ("presence", 1): return .presenceV1
+        case ("bot-avatar", 1): return .botAvatarV1
         default: return nil
         }
     }
@@ -86,6 +93,8 @@ enum WebxdcNativeTrust {
         switch type.trustRule {
         case .singleAuthorityBot:
             return !context.isOutgoing && context.isOneToOneChat && context.isPeerBot
+        case .presenceChannel:
+            return context.isOneToOneChat
         }
     }
 }

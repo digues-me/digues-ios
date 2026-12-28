@@ -51,7 +51,7 @@ ENDPOINTS = [
     {"name": "apps.digues.me", "url": "https://apps.digues.me/xdcget-lock.json", "group": "own", "json_list": True},
     {
         "name": "sparkle-appcast",
-        "url": "https://github.com/mguellsegarra/digues/releases/download/mac-appcast/appcast.xml",
+        "url": "https://github.com/digues-me/digues-mac/releases/download/mac-appcast/appcast.xml",
         "group": "own",
         "json_list": False,
         "skip_tls_check": True,
