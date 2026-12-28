@@ -283,6 +283,16 @@ final class HistoryMessageCell: UICollectionViewCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        // `contentView` is vertically flipped (`scaleY = -1`); UIKit's frame-based resize can leave
+        // `contentView.center` or `bounds` stale when a cell grows dynamically (e.g. generic -> Ask card).
+        if contentView.bounds != bounds {
+            contentView.bounds = bounds
+            contentView.setNeedsLayout()
+        }
+        let targetCenter = CGPoint(x: bounds.midX, y: bounds.midY)
+        if contentView.center != targetCenter {
+            contentView.center = targetCenter
+        }
         if let selectionBadge, showsSelection {
             selectionBadge.center = CGPoint(x: Self.selectionLeading + HistorySelectionBadge.side / 2, y: bounds.midY)
         }

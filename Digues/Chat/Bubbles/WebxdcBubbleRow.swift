@@ -104,10 +104,42 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return PollStore.shared.state(accountId: actions.accountId, messageId: message.id)
     }
 
+    private var nativeTrustContext: WebxdcNativeTrust.Context {
+        let isBotDirect = actions.isOneToOneBotChat()
+        return WebxdcNativeTrust.Context(
+            isOutgoing: message.isOutgoing,
+            isOneToOneChat: isBotDirect,
+            isPeerBot: isBotDirect
+        )
+    }
+
+    private var nativeCheckKey: WebxdcStore.Key? {
+        guard !isStickerPack, !needsDownload, state != "InProgress", message.file != nil,
+            !message.isOutgoing, actions.isOneToOneBotChat()
+        else { return nil }
+        return WebxdcStore.Key(accountId: actions.accountId, messageId: message.id)
+    }
+
+    private var nativeAskState: AskReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .askV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = AskStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
                 PollBubbleRow(message: message, info: info, state: pollState, maxWidth: maxWidth, showsMeta: showsMeta) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeAskState {
+                AskBubbleRow(message: message, state: nativeAskState, maxWidth: maxWidth, showsMeta: showsMeta) {
                     meta
                 }
                 .id(message.id)
@@ -121,6 +153,14 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 accountId: actions.accountId, messageId: message.id, file: message.file)
             if PollSchema.isDiguesPoll(WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)) {
                 await PollStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            }
+        }
+        .task(id: nativeCheckKey) {
+            guard nativeCheckKey != nil else { return }
+            let nativeType = await WebxdcNativeStore.shared.load(
+                accountId: actions.accountId, messageId: message.id, file: message.file)
+            if nativeType == .askV1 {
+                await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {

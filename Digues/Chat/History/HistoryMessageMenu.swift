@@ -214,9 +214,14 @@ final class HistoryMessageMenu: UIViewController {
             }
             addRow(String(localized: "Open as App"), icon: "app") { [actions, message] in actions.openWebxdc(message) }
         }
-        // A pack or sticker catalog bubble opens natively; its webxdc app stays reachable here.
+        // A pack, sticker catalog, or native webxdc card opens natively; its webxdc app stays reachable here.
+        let isNativeAskCard =
+            !message.isOutgoing && actions.isOneToOneBotChat()
+            && WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .askV1
+            && AskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
         if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
-            StickerPackInstall.isPack(message.fileName)
+            isNativeAskCard
+                || StickerPackInstall.isPack(message.fileName)
                 || StickerCatalogStore.isCandidate(
                     fileName: message.fileName,
                     infoName: WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)?.name)

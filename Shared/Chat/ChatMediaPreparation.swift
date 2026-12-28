@@ -5,7 +5,10 @@ extension ChatStore {
     /// Decodes what the rows' first frame needs (thumbnails, voice duration and waveform), so a row never appears
     /// with a placeholder that fills in a moment later. Cached entries return at once, so a warm reload costs nothing.
     /// Link previews come from the network and can't be waited for; they only start loading here.
-    static func prepareMedia(_ messages: some Sequence<ChatMessage>, accountId: Int? = nil) async {
+    static func prepareMedia(
+        _ messages: some Sequence<ChatMessage>, accountId: Int? = nil,
+        isOneToOneBotChat: Bool = false, client: (any CoreClient)? = nil
+    ) async {
         var links: [URL] = []
         let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
         await withTaskGroup(of: Void.self) { group in
@@ -64,6 +67,25 @@ extension ChatStore {
                                 file: file, library: .shared)
                         }
                         running += 1
+                    }
+                case .file where message.viewType == "Webxdc" && !message.isOutgoing && isOneToOneBotChat:
+                    if let accountId {
+                        let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id)
+                        let needsAskLoad =
+                            resolution == nil
+                            || (resolution == .supported(.askV1)
+                                && AskStore.shared.state(accountId: accountId, messageId: message.id) == nil)
+                        if needsAskLoad {
+                            group.addTask {
+                                let nativeType = await WebxdcNativeStore.shared.load(
+                                    accountId: accountId, messageId: message.id, file: file)
+                                if nativeType == .askV1 {
+                                    await AskStore.shared.load(
+                                        accountId: accountId, messageId: message.id, client: client)
+                                }
+                            }
+                            running += 1
+                        }
                     }
                 case .text, .file, .call, .location:
                     break
