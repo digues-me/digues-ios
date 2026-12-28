@@ -123,4 +123,70 @@ struct BotConfigReducerTests {
         #expect(reduced.snapshot?.state == .closed)
         #expect(reduced.pendingAction == nil)
     }
+
+    @Test func commandsWithOptionsUpdateAndDropInvalidUpdates() {
+        let json = """
+            [
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 1,
+                  "state": "open",
+                  "title": "Minai settings",
+                  "commands": [
+                    {
+                      "name": "model",
+                      "description": "Switch active AI model",
+                      "args": "<alias|provider/model>",
+                      "options": ["gpt", "glimmer"]
+                    },
+                    {
+                      "name": "config",
+                      "description": "Open bot settings"
+                    }
+                  ]
+                }
+              },
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 2,
+                  "state": "open",
+                  "title": "Minai settings",
+                  "commands": [
+                    { "name": "/bad", "description": "Invalid slash" }
+                  ]
+                }
+              },
+              {
+                "payload": {
+                  "v": 1,
+                  "seq": 3,
+                  "state": "open",
+                  "title": "Minai settings",
+                  "commands": [
+                    {
+                      "name": "model",
+                      "description": "Switch active AI model",
+                      "args": "<alias|provider/model>",
+                      "options": ["gpt", "claude"]
+                    }
+                  ]
+                }
+              }
+            ]
+            """
+
+        let reduced = BotConfigReducer.decodeAndReduce(json: json)
+        #expect(reduced.snapshot?.seq == 3)
+        #expect(
+            reduced.snapshot?.commands == [
+                BotConfigCommand(
+                    name: "model",
+                    description: "Switch active AI model",
+                    args: "<alias|provider/model>",
+                    options: ["gpt", "claude"]
+                )
+            ])
+    }
 }

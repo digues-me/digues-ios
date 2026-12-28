@@ -185,9 +185,11 @@ struct ComposerBar: View {
         return mention
     }
 
-    /// Matching searches and members, ranked by usage frequency; `/` lists commands in the bot's own order.
+    /// Matching searches and members, ranked by usage frequency; `/` lists commands and argument options in the bot's own order.
     private var suggestions: [ComposerSuggestion] {
         if isEditing || panelActive { return [] }
+        let commandOptions = BotCommands.optionSuggestions(for: text, in: botCommands)
+        if !commandOptions.isEmpty { return commandOptions.map(ComposerSuggestion.commandOption) }
         let commands = BotCommands.suggestions(for: text, in: botCommands)
         if !commands.isEmpty { return commands.map(ComposerSuggestion.command) }
         let members = Self.activeMention(mention, in: text).map { mentions.suggestions(for: $0.text) } ?? []
@@ -1045,7 +1047,16 @@ struct ComposerBar: View {
             mentionInsert = MentionInsert(range: mention.range, text: "@\(member.token) ")
         case .command(let command):
             mention = nil
-            withTransaction(Transaction(animation: nil)) { text = "/\(command.name)" }
+            if !command.options.isEmpty || command.args != nil {
+                DiguesHaptics.tap()
+                withTransaction(Transaction(animation: nil)) { text = "/\(command.name) " }
+            } else {
+                withTransaction(Transaction(animation: nil)) { text = "/\(command.name)" }
+                sendText()
+            }
+        case .commandOption(let option):
+            mention = nil
+            withTransaction(Transaction(animation: nil)) { text = "/\(option.command.name) \(option.value)" }
             sendText()
         }
     }

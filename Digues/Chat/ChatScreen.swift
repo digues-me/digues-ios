@@ -276,7 +276,7 @@ private struct ChatScreenContent: View {
                     actions: actions,
                     keyboardHold: keyboardHold,
                     mentions: mentions,
-                    botCommands: botCommands,
+                    botCommands: effectiveBotCommands,
                     isSearching: search != nil,
                     selectedMessageIds: selectedMessageIds,
                     aboveMinimizedApp: !model.screens.webxdcDock.minimized.isEmpty,
@@ -1169,6 +1169,18 @@ private struct ChatScreenContent: View {
         else { return }
         bots = contacts.filter(\.isBot)
         updateBotCommands()
+    }
+
+    private var effectiveBotCommands: [BotCommand] {
+        guard store.chat?.chatType == "Single",
+            let peer = store.peer, peer.isBot,
+            let msgId = BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId),
+            let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot,
+            snapshot.state == .open,
+            !snapshot.commands.isEmpty
+        else { return botCommands }
+        let member = bots.first.map { MentionRoster.Member($0) } ?? MentionRoster.Member(peer)
+        return BotCommands.fromConfig(snapshot.commands, bot: member)
     }
 
     private func updateBotCommands() {

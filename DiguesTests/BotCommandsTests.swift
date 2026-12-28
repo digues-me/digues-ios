@@ -7,11 +7,13 @@ import UIKit
 
 struct BotCommandsTests {
     @Test func parsesCommandLinesFromTheStatus() {
-        let status = "Stickers for Digues\n/start - Comença\n/pack: Tria un paquet\n/help\nnot a /command line"
+        let status =
+            "Stickers for Digues\n/start - Comença\n/pack: Tria un paquet\n/foo-bar - Hyphenated\n/help\nnot a /command line"
         #expect(
             BotCommands.parse(status: status) == [
                 BotCommand(name: "start", description: "Comença"),
                 BotCommand(name: "pack", description: "Tria un paquet"),
+                BotCommand(name: "foo-bar", description: "Hyphenated"),
                 BotCommand(name: "help", description: ""),
             ])
     }
@@ -54,6 +56,25 @@ struct BotCommandsTests {
             try message(id: 4, from: 1, text: "hello /nope"),
         ]
         #expect(BotCommands.seen(in: messages, botIds: [5]) == ["start", "help", "pack"])
+    }
+
+    @Test func suggestsDynamicOptionsAfterCommandAndSpace() {
+        let commands = BotCommands.fromConfig([
+            BotConfigCommand(
+                name: "model",
+                description: "Switch active AI model",
+                args: "<alias|provider/model>",
+                options: ["gpt", "glimmer", "claude-sonnet"]
+            ),
+            BotConfigCommand(name: "config", description: "Open bot settings", args: nil, options: []),
+        ])
+
+        #expect(BotCommands.optionSuggestions(for: "/model ", in: commands).map(\.value) == ["gpt", "glimmer", "claude-sonnet"])
+        #expect(BotCommands.optionSuggestions(for: "/model g", in: commands).map(\.value) == ["gpt", "glimmer"])
+        #expect(BotCommands.optionSuggestions(for: "/MODEL son", in: commands).map(\.value) == ["claude-sonnet"])
+        #expect(BotCommands.optionSuggestions(for: "/model gpt extra", in: commands).isEmpty)
+        #expect(BotCommands.optionSuggestions(for: "/config ", in: commands).isEmpty)
+        #expect(BotCommands.optionSuggestions(for: "/mod", in: commands).isEmpty)
     }
 }
 

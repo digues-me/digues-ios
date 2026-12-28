@@ -265,8 +265,24 @@ struct InlineSuggestionList: View {
                                         },
                                         size: 30)
                                 }
+                                let argsSuffix = command.args.map { " \($0)" } ?? ""
+                                let descSuffix = command.description.isEmpty ? "" : "  \(command.description)"
                                 Text(
-                                    "\(Text(verbatim: "/\(command.name)").foregroundStyle(theme.composer.inputText))\(Text(verbatim: command.description.isEmpty ? "" : "  \(command.description)").foregroundStyle(theme.composer.placeholderText))"
+                                    "\(Text(verbatim: "/\(command.name)").foregroundStyle(theme.composer.inputText))\(Text(verbatim: "\(argsSuffix)\(descSuffix)").foregroundStyle(theme.composer.placeholderText))"
+                                )
+                                .font(DiguesTypography.listRowTitle)
+                                .lineLimit(1)
+                            case .commandOption(let option):
+                                if let bot = option.command.bot {
+                                    AvatarView(
+                                        id: bot.id, name: bot.token, coreColor: bot.color,
+                                        image: bot.avatarPath.flatMap {
+                                            UIImage.downsampled(contentsOfFile: $0, maxPixelSize: 90)
+                                        },
+                                        size: 30)
+                                }
+                                Text(
+                                    "\(Text(verbatim: "/\(option.command.name) ").foregroundStyle(theme.composer.placeholderText))\(Text(verbatim: option.value).foregroundStyle(theme.composer.inputText))"
                                 )
                                 .font(DiguesTypography.listRowTitle)
                                 .lineLimit(1)
@@ -309,9 +325,16 @@ struct InlineSuggestionList: View {
 
     private func label(_ item: ComposerSuggestion) -> Text {
         switch item {
-        case .search(let kind): Text(kind.title)
-        case .member(let member): Text(verbatim: member.token)
-        case .command(let command): Text(verbatim: "/\(command.name) \(command.description)")
+        case .search(let kind):
+            return Text(kind.title)
+        case .member(let member):
+            return Text(verbatim: member.token)
+        case .command(let command):
+            let parts = ["/\(command.name)", command.args, command.description.isEmpty ? nil : command.description]
+                .compactMap { $0 }
+            return Text(verbatim: parts.joined(separator: " "))
+        case .commandOption(let option):
+            return Text(verbatim: "/\(option.command.name) \(option.value)")
         }
     }
 

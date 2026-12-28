@@ -27,6 +27,15 @@ struct BotConfigSetting: Sendable, Equatable, Identifiable {
     let value: BotConfigSettingValue
 }
 
+struct BotConfigCommand: Sendable, Equatable, Hashable, Identifiable {
+    let name: String
+    let description: String
+    let args: String?
+    let options: [String]
+
+    var id: String { name.lowercased() }
+}
+
 enum BotConfigCardState: String, Sendable, Equatable {
     case open
     case closed
@@ -40,6 +49,27 @@ struct BotConfigSnapshot: Sendable, Equatable {
     let documents: [BotConfigDocument]
     let routines: [BotConfigRoutine]
     let settings: [BotConfigSetting]
+    let commands: [BotConfigCommand]
+
+    init(
+        seq: Int,
+        state: BotConfigCardState,
+        title: String,
+        notice: String?,
+        documents: [BotConfigDocument],
+        routines: [BotConfigRoutine],
+        settings: [BotConfigSetting],
+        commands: [BotConfigCommand] = []
+    ) {
+        self.seq = seq
+        self.state = state
+        self.title = title
+        self.notice = notice
+        self.documents = documents
+        self.routines = routines
+        self.settings = settings
+        self.commands = commands
+    }
 }
 
 enum BotConfigPendingAction: Sendable, Equatable {
@@ -64,6 +94,8 @@ enum BotConfigReducer {
     nonisolated static let maxDocuments = 8
     nonisolated static let maxRoutines = 12
     nonisolated static let maxSettings = 12
+    nonisolated static let maxCommands = 20
+    nonisolated static let maxCommandOptions = 16
     nonisolated static let maxDocContentCodePoints = 4_000
 
     nonisolated static func decodeAndReduce(json: String) -> BotConfigReducedState {
@@ -203,6 +235,49 @@ enum BotConfigReducer {
             }
         }
 
+        var commands: [BotConfigCommand] = []
+        if !isAbsent(raw["commands"]) {
+            guard let arr = raw["commands"] as? [Any], arr.count <= maxCommands else { return nil }
+            var seen: Set<String> = []
+            for entry in arr {
+                guard let c = entry as? [String: Any],
+                    let name = c["name"] as? String, AskReducer.isValidId(name),
+                    seen.insert(name.lowercased()).inserted
+                else { return nil }
+
+                let description: String
+                if isAbsent(c["description"]) {
+                    description = ""
+                } else {
+                    guard let desc = sanitize(c["description"], min: 0, max: 100, multiline: false) else { return nil }
+                    description = desc
+                }
+
+                let args: String?
+                if isAbsent(c["args"]) {
+                    args = nil
+                } else {
+                    guard let cleanedArgs = sanitize(c["args"], min: 1, max: 60, multiline: false) else { return nil }
+                    args = cleanedArgs
+                }
+
+                var options: [String] = []
+                if !isAbsent(c["options"]) {
+                    guard let rawOpts = c["options"] as? [Any], rawOpts.count <= maxCommandOptions else { return nil }
+                    var optSet: Set<String> = []
+                    for o in rawOpts {
+                        guard let clean = sanitize(o, min: 1, max: 40, multiline: false),
+                            optSet.insert(clean.lowercased()).inserted
+                        else { return nil }
+                        options.append(clean)
+                    }
+                }
+
+                commands.append(
+                    BotConfigCommand(name: name, description: description, args: args, options: options))
+            }
+        }
+
         return BotConfigSnapshot(
             seq: seq,
             state: state,
@@ -210,7 +285,8 @@ enum BotConfigReducer {
             notice: notice,
             documents: documents,
             routines: routines,
-            settings: settings
+            settings: settings,
+            commands: commands
         )
     }
 
