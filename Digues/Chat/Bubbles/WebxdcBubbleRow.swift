@@ -238,8 +238,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
         }
     }
 
-    /// A pack or catalog still being checked waits rather than flashing the web app for a moment.
+    /// A pack, catalog, or native webxdc card still being checked waits rather than flashing the web app for a moment.
     private func openOrPreview() {
+        if state == "InProgress" { return }
         if stickerPackKey != nil, stickerPack == nil { return }
         if previewsStickerPack {
             actions.previewStickerPack(message)
@@ -252,6 +253,17 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 return
             }
         }
+        if nativeCheckKey != nil {
+            let resolution = WebxdcNativeStore.shared.resolution(accountId: actions.accountId, messageId: message.id)
+            guard let resolution else { return }
+            if case .supported(let type) = resolution {
+                if type.isSilent { return }
+                if type == .askV1, AskStore.shared.state(accountId: actions.accountId, messageId: message.id) == nil {
+                    return
+                }
+            }
+        }
+        if isDiguesPoll, pollState == nil { return }
         open()
     }
 

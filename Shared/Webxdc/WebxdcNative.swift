@@ -71,6 +71,14 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         }
     }
 
+    /// Silent bot packs run in the background (header, settings, presence) and never render as chat bubbles or WebViews.
+    nonisolated var isSilent: Bool {
+        switch self {
+        case .presenceV1, .botAvatarV1, .botConfigV1: true
+        case .askV1: false
+        }
+    }
+
     nonisolated static func resolve(_ manifest: WebxdcNativeManifest) -> WebxdcNativeType? {
         guard manifest.schema == WebxdcNativeManifest.supportedSchema else { return nil }
         switch (manifest.type, manifest.version) {
@@ -111,6 +119,7 @@ enum WebxdcNativeTrust {
     }
 
     private var resolutions: [WebxdcStore.Key: Resolution] = [:]
+    private(set) var revision = 0
     @ObservationIgnored private var inFlight: [WebxdcStore.Key: (id: UUID, task: Task<WebxdcNativeType?, Never>)] = [:]
 
     private init() {}
@@ -127,7 +136,9 @@ enum WebxdcNativeTrust {
     }
 
     func forget(accountId: Int) {
+        let before = resolutions.count
         resolutions = resolutions.filter { $0.key.accountId != accountId }
+        if resolutions.count != before { revision += 1 }
         for (key, entry) in inFlight where key.accountId == accountId {
             entry.task.cancel()
         }
@@ -156,7 +167,11 @@ enum WebxdcNativeTrust {
                 let manifest = try await WebxdcNativeManifest.read(fromFile: file)
                 guard let self, !Task.isCancelled else { return nil }
                 let resolved = manifest.flatMap(WebxdcNativeType.resolve)
-                self.resolutions[key] = resolved.map(Resolution.supported) ?? .unsupported
+                let next: Resolution = resolved.map(Resolution.supported) ?? .unsupported
+                if self.resolutions[key] != next {
+                    self.resolutions[key] = next
+                    self.revision += 1
+                }
                 return resolved
             } catch {
                 // File may not be readable yet; leave uncached so the next appearance retries.
@@ -165,5 +180,53 @@ enum WebxdcNativeTrust {
         }
         inFlight[key] = (token, task)
         return await task.value
+    }
+}
+
+/// Where opening a `Webxdc` message from a notification or service pill should land.
+enum WebxdcOpenDestination: Sendable, Equatable {
+    /// Hidden silent bot pack (`presence`, `bot-avatar`, `bot-config`): never open HTML or scroll to it.
+    case ignore
+    /// Native inline card (`ask` v1, Digues Poll, sticker pack/catalog): scroll to the bubble in the chat.
+    case scrollToMessage(Int)
+    /// Ordinary WebXDC app: open in the WebView runner.
+    case webApp(messageId: Int, href: String?)
+}
+
+/// Profile-aware destination resolver shared by notification taps and `WebxdcInfoMessage` service pills.
+@MainActor enum WebxdcRouting {
+    static func destination(
+        for target: ChatMessage,
+        accountId: Int,
+        href: String?,
+        isOneToOneBotChat: Bool,
+        client: any CoreClient,
+        isStickerCatalog: (String?, String?) -> Bool = { _, _ in false }
+    ) async -> WebxdcOpenDestination {
+        if !target.isOutgoing, isOneToOneBotChat {
+            if target.isSilentNativeWebxdcCandidate { return .ignore }
+            if (target.downloadState ?? "Done") == "Done",
+                let nativeType = await WebxdcNativeStore.shared.load(
+                    accountId: accountId, messageId: target.id, file: target.file)
+            {
+                if nativeType.isSilent { return .ignore }
+                if nativeType == .askV1 { return .scrollToMessage(target.id) }
+            }
+        }
+        if StickerPackInstall.isPack(target.fileName) {
+            return .scrollToMessage(target.id)
+        }
+        if (target.downloadState ?? "Done") == "Done" {
+            let info: WebxdcInfo?
+            if let cached = WebxdcStore.shared.info(accountId: accountId, messageId: target.id) {
+                info = cached
+            } else {
+                info = try? await client.request("get_webxdc_info", [accountId, target.id], as: WebxdcInfo.self)
+            }
+            if PollSchema.isDiguesPoll(info) || isStickerCatalog(target.fileName, info?.name) {
+                return .scrollToMessage(target.id)
+            }
+        }
+        return .webApp(messageId: target.id, href: href)
     }
 }

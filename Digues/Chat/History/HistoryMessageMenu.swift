@@ -218,7 +218,6 @@ final class HistoryMessageMenu: UIViewController {
         let isNativeAskCard =
             !message.isOutgoing && actions.isOneToOneBotChat()
             && WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .askV1
-            && AskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
         if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
             isNativeAskCard
                 || StickerPackInstall.isPack(message.fileName)

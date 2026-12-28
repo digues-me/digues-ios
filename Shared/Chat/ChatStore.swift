@@ -189,15 +189,18 @@ final class ChatStore {
         didSet { historyItemsRevision += 1 }
     }
     private var historyItemsRevision = 0
-    @ObservationIgnored private var cachedHistoryItems: (revision: Int, items: [HistoryItem])?
+    @ObservationIgnored private var cachedHistoryItems: (revision: Int, nativeRevision: Int, items: [HistoryItem])?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
 
     var historyItems: [HistoryItem] {
         let revision = historyItemsRevision
-        if let cached = cachedHistoryItems, cached.revision == revision { return cached.items }
+        let nativeRevision = WebxdcNativeStore.shared.revision
+        if let cached = cachedHistoryItems, cached.revision == revision, cached.nativeRevision == nativeRevision {
+            return cached.items
+        }
         let items = buildHistoryItems()
-        cachedHistoryItems = (revision, items)
+        cachedHistoryItems = (revision, nativeRevision, items)
         return items
     }
 
@@ -222,12 +225,30 @@ final class ChatStore {
         let isSingle = chat?.chatType == "Single"
         let isPeerBot = peer?.isBot == true
         let pendingNativeIds = pendingWebxdcIds
+        var hiddenNativeParentIds: Set<Int> = []
+        if isSingle, isPeerBot {
+            for message in messages
+            where Self.isSilentNativeWebxdc(
+                message, accountId: accountId, isSingle: true, isPeerBot: true, pendingWebxdcIds: pendingNativeIds)
+            {
+                hiddenNativeParentIds.insert(message.id)
+            }
+        }
         var effectiveUnreadBoundary = unreadBoundaryId
         var seenUnreadBoundary = false
         let visibleMessages = messages.filter { message in
             if message.id == unreadBoundaryId { seenUnreadBoundary = true }
-            let hidden = Self.isSilentNativeWebxdc(
-                message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot, pendingWebxdcIds: pendingNativeIds)
+            let isHiddenSilentPill =
+                isSingle && isPeerBot && message.systemMessageType == "WebxdcInfoMessage"
+                && message.parentId.map { parentId in
+                    hiddenNativeParentIds.contains(parentId)
+                        || WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: parentId)?.isSilent == true
+                } == true
+            let hidden =
+                isHiddenSilentPill
+                || Self.isSilentNativeWebxdc(
+                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
+                    pendingWebxdcIds: pendingNativeIds)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
             } else if !hidden, seenUnreadBoundary, effectiveUnreadBoundary == nil {

@@ -1440,15 +1440,29 @@ private struct ChatScreenContent: View {
                 guard !Task.isCancelled, store.isVisible, model.phase == .ready(accountId: accountId),
                     let parent, parent.chatId == chatId, parent.viewType == "Webxdc"
                 else { return }
-                if parent.downloadState == "Available" || parent.downloadState == "Failure" {
-                    await store.download(parent)
+                let destination = await WebxdcRouting.destination(
+                    for: parent, accountId: accountId, href: href, isOneToOneBotChat: store.isOneToOneBotChat,
+                    client: client, isStickerCatalog: StickerCatalogStore.isCandidate)
+                guard !Task.isCancelled, store.isVisible, model.phase == .ready(accountId: accountId) else { return }
+                switch destination {
+                case .ignore:
                     return
+                case .scrollToMessage(let targetId):
+                    jump.wrappedValue = targetId
+                    return
+                case .webApp(_, let resolvedHref):
+                    if parent.downloadState == "Available" || parent.downloadState == "Failure" {
+                        await store.download(parent)
+                        return
+                    }
+                    if parent.downloadState == "InProgress" { return }
+                    UIApplication.shared.dismissKeyboard()
+                    webxdcDock.open(
+                        client: client, events: session.events, accountId: accountId, messageId: parent.id,
+                        href: resolvedHref, chatName: chatName,
+                        fallbackTitle: (parent.fileName as NSString?)?.deletingPathExtension ?? "",
+                        theme: theme)
                 }
-                UIApplication.shared.dismissKeyboard()
-                webxdcDock.open(
-                    client: client, events: session.events, accountId: accountId, messageId: parent.id, href: href,
-                    chatName: chatName, fallbackTitle: (parent.fileName as NSString?)?.deletingPathExtension ?? "",
-                    theme: theme)
             }
         }
         actions.locations = locations

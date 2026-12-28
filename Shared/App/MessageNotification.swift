@@ -365,35 +365,37 @@ extension ChatMessage {
 }
 
 extension MessageNotification {
+    /// True when `msgId` is an incoming silent `webxdc-native` bot pack (`presence`, `bot-avatar`, `bot-config`) in a 1:1 bot chat.
+    static func isSilentNativeBotPack(
+        _ chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient
+    ) async -> Bool {
+        guard chat.chatType == "Single",
+            let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
+            !message.isOutgoing
+        else { return false }
+        var isSilent = message.isSilentNativeWebxdcCandidate
+        if !isSilent, message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
+            let b64 = try? await client.request(
+                "get_webxdc_blob", [accountId, msgId, "native.json"], as: String.self),
+            let data = Data(base64Encoded: b64),
+            data.count <= 1_024,
+            let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            let schema = obj["schema"] as? Int, schema == 1,
+            let version = obj["version"] as? Int, version == 1,
+            let type = obj["type"] as? String
+        {
+            isSilent = type == "presence" || type == "bot-avatar" || type == "bot-config"
+        }
+        guard isSilent else { return false }
+        return (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+    }
+
     /// A muted chat stays silent, except a group message quoting one of yours or mentioning you (`@name` / `@addr`),
     /// unless the profile set `ui.mute_mentions_if_muted`. The quote, not `parentId`: core points every message at
-    /// the chat's latest one. Silent `webxdc-native` bot packs (`.avatar.xdc` / `.presence.xdc`) never notify.
+    /// the chat's latest one. Silent `webxdc-native` bot packs (`.avatar.xdc` / `.presence.xdc` / `.config.xdc`) never notify.
     static func notifies(_ chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient) async throws -> Bool {
         if !chat.isMuted {
-            if chat.chatType == "Single",
-                let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
-                !message.isOutgoing
-            {
-                var isSilent = message.isSilentNativeWebxdcCandidate
-                if !isSilent, message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
-                    let b64 = try? await client.request(
-                        "get_webxdc_blob", [accountId, msgId, "native.json"], as: String.self),
-                    let data = Data(base64Encoded: b64),
-                    data.count <= 1_024,
-                    let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                    let schema = obj["schema"] as? Int, schema == 1,
-                    let version = obj["version"] as? Int, version == 1,
-                    let type = obj["type"] as? String
-                {
-                    isSilent = type == "presence" || type == "bot-avatar" || type == "bot-config"
-                }
-                if isSilent,
-                    (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
-                {
-                    return false
-                }
-            }
-            return true
+            return !(await isSilentNativeBotPack(chat, accountId: accountId, msgId: msgId, client: client))
         }
         guard chat.chatType == "Group",
             try await client.getConfig(accountId: accountId, key: "ui.mute_mentions_if_muted") != "1"
@@ -449,6 +451,9 @@ extension MessageNotification {
                     let source = try? await client.getMessage(accountId: message.accountId, messageId: message.msgId)
                     let webxdcMsgId =
                         source?.systemMessageType == "WebxdcInfoMessage" ? (source?.parentId ?? message.msgId) : message.msgId
+                    if await isSilentNativeBotPack(chat, accountId: message.accountId, msgId: webxdcMsgId, client: client) {
+                        continue
+                    }
                     let appName =
                         showsBody
                         ? (try? await client.request(

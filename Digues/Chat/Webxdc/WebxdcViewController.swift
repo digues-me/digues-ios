@@ -18,8 +18,11 @@ import WebKit
     private let splash: UIHostingController<AnyView>
     private var eventToken: UUID?
     private var startTask: Task<Void, Never>?
+    private var askWatchTask: Task<Void, Never>?
     /// Set while the sheet goes away to the dock, so that dismissal keeps the page running.
     private var minimizing = false
+    /// Tracks an explicitly opened `ask` v1 card so the sheet auto-closes once it transitions to a terminal state.
+    private var autoCloseAsk = false
 
     init(
         client: any CoreClient, events: EventDispatcher, accountId: Int, messageId: Int, href: String?, chatName: String,
@@ -56,6 +59,7 @@ import WebKit
     isolated deinit {
         if let eventToken { events.unregister(eventToken) }
         startTask?.cancel()
+        askWatchTask?.cancel()
     }
 
     override func viewDidLoad() {
@@ -129,6 +133,7 @@ import WebKit
     /// A closed runner is never shown again: its page stops, so its scripts can't keep it alive.
     fileprivate func discard() {
         startTask?.cancel()
+        askWatchTask?.cancel()
         page.stop()
     }
 
@@ -185,7 +190,29 @@ import WebKit
             model.info = info
             model.icon = store.icon(accountId: accountId, messageId: messageId)
             try? await page.load(info: info, href: href)
+            await configureAskAutoCloseIfNeeded()
         }
+    }
+
+    private func configureAskAutoCloseIfNeeded() async {
+        guard !autoCloseAsk else { return }
+        guard let message = try? await client.getMessage(accountId: accountId, messageId: messageId),
+            !Task.isCancelled, !message.isOutgoing, message.viewType == "Webxdc",
+            let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: message.chatId),
+            chat.chatType == "Single",
+            let sender = try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self),
+            sender.isBot
+        else { return }
+        let nativeType = await WebxdcNativeStore.shared.load(
+            accountId: accountId, messageId: messageId, file: message.file)
+        guard !Task.isCancelled, nativeType == .askV1 else { return }
+        if AskStore.shared.state(accountId: accountId, messageId: messageId) == nil {
+            await AskStore.shared.load(accountId: accountId, messageId: messageId, client: client)
+        }
+        guard !Task.isCancelled else { return }
+        let alreadyTerminal =
+            AskStore.shared.state(accountId: accountId, messageId: messageId)?.snapshot?.state.isTerminal == true
+        autoCloseAsk = !alreadyTerminal
     }
 
     private var loadGeneration = 0
@@ -203,10 +230,27 @@ import WebKit
     // MARK: Core events
 
     private func handle(_ event: CoreEvent) {
-        guard event.contextId == accountId, event.kind == .msgsChanged, event.msgId == messageId else { return }
-        Task { [self] in
-            await WebxdcStore.shared.load(accountId: accountId, messageId: messageId)
-            if let info = WebxdcStore.shared.info(accountId: accountId, messageId: messageId) { model.info = info }
+        guard event.contextId == accountId else { return }
+        if event.kind == .msgsChanged, event.msgId == messageId {
+            Task { [self] in
+                await WebxdcStore.shared.load(accountId: accountId, messageId: messageId)
+                if let info = WebxdcStore.shared.info(accountId: accountId, messageId: messageId) { model.info = info }
+            }
+        }
+        if autoCloseAsk,
+            event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged,
+            event.msgId == nil || event.msgId == messageId
+        {
+            askWatchTask?.cancel()
+            askWatchTask = Task { [self] in
+                await AskStore.shared.load(accountId: accountId, messageId: messageId, client: client)
+                guard !Task.isCancelled, autoCloseAsk,
+                    AskStore.shared.state(accountId: accountId, messageId: messageId)?.snapshot?.state.isTerminal == true
+                else { return }
+                autoCloseAsk = false
+                guard !minimizing, !isBeingDismissed, presentingViewController != nil else { return }
+                dismiss(animated: true)
+            }
         }
     }
 

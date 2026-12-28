@@ -266,14 +266,32 @@ private struct MainTabView: View {
                             guard !Task.isCancelled, model.chatToOpen == chat, model.phase == .ready(accountId: chat.accountId)
                             else { return }
                         }
-                        let store = await ChatPreload.load(
-                            session.client, accountId: chat.accountId, chatId: chat.chatId, including: chat.messageId)
-                        let webxdcTarget: (message: ChatMessage, href: String?)? =
+                        let resolvedWebxdc: ResolvedPendingWebxdc? =
                             if let pending = chat.webxdc {
                                 await resolvePendingWebxdc(pending, accountId: chat.accountId, chatId: chat.chatId)
                             } else {
                                 nil
                             }
+                        let initialMessageId: Int? =
+                            if let explicit = chat.messageId {
+                                explicit
+                            } else if case .scrollToMessage(let id) = resolvedWebxdc?.destination {
+                                id
+                            } else {
+                                nil
+                            }
+                        let webxdcTarget: (message: ChatMessage, href: String?)? =
+                            if let resolved = resolvedWebxdc, case .webApp(_, let href) = resolved.destination,
+                                resolved.message.downloadState != "Available",
+                                resolved.message.downloadState != "Failure",
+                                resolved.message.downloadState != "InProgress"
+                            {
+                                (resolved.message, href)
+                            } else {
+                                nil
+                            }
+                        let store = await ChatPreload.load(
+                            session.client, accountId: chat.accountId, chatId: chat.chatId, including: initialMessageId)
                         guard !Task.isCancelled, model.chatToOpen == chat, model.phase == .ready(accountId: chat.accountId)
                         else { return }
                         if isLocked || ChatLockPreferences.isLocked(accountId: chat.accountId, chatId: chat.chatId) {
@@ -297,7 +315,7 @@ private struct MainTabView: View {
                         chatRouter.openFromTabRoot(
                             ChatScreen(
                                 session: session, store: store, seed: chats.item(chat.chatId),
-                                initialMessageId: chat.messageId))
+                                initialMessageId: initialMessageId))
                         if let webxdcTarget {
                             WebxdcStore.shared.attach(client: session.client, events: session.events)
                             dock.open(
@@ -394,9 +412,14 @@ private struct MainTabView: View {
         pushRelayPrompt = PushRelayPromptPresentation(state: state, transports: addresses, primaryAddress: primary)
     }
 
+    private struct ResolvedPendingWebxdc {
+        let message: ChatMessage
+        let destination: WebxdcOpenDestination
+    }
+
     private func resolvePendingWebxdc(
         _ pending: PendingWebxdc, accountId: Int, chatId: Int
-    ) async -> (message: ChatMessage, href: String?)? {
+    ) async -> ResolvedPendingWebxdc? {
         guard let raw = try? await session.client.getMessage(accountId: accountId, messageId: pending.messageId) else {
             return nil
         }
@@ -411,10 +434,22 @@ private struct MainTabView: View {
             else { return nil }
             target = parent
         }
-        guard target.chatId == chatId, target.viewType == "Webxdc",
-            target.downloadState != "Available", target.downloadState != "Failure"
-        else { return nil }
-        return (target, href)
+        guard target.chatId == chatId, target.viewType == "Webxdc" else { return nil }
+        let isOneToOneBot: Bool
+        if !target.isOutgoing,
+            let chatInfo = try? await session.client.getBasicChatInfo(accountId: accountId, chatId: chatId),
+            chatInfo.chatType == "Single",
+            let sender = try? await session.client.request(
+                "get_contact", [accountId, target.fromId], as: PeerContact.self)
+        {
+            isOneToOneBot = sender.isBot
+        } else {
+            isOneToOneBot = false
+        }
+        let destination = await WebxdcRouting.destination(
+            for: target, accountId: accountId, href: href, isOneToOneBotChat: isOneToOneBot, client: session.client,
+            isStickerCatalog: StickerCatalogStore.isCandidate)
+        return ResolvedPendingWebxdc(message: target, destination: destination)
     }
 }
 
