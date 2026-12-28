@@ -60,6 +60,10 @@ struct BotAvatarManifest: Sendable, Equatable {
     nonisolated static func isSafeFilename(_ name: String, extensions: [String]) -> Bool {
         let bytes = Array(name.utf8)
         guard (5...128).contains(bytes.count), !name.contains(".."), !name.hasPrefix(".") else { return false }
+        let first = bytes[0]
+        guard (65...90).contains(first) || (97...122).contains(first) || (48...57).contains(first) else {
+            return false
+        }
         let validChars = bytes.allSatisfy { b in
             (65...90).contains(b) || (97...122).contains(b) || (48...57).contains(b)
                 || b == 46 || b == 95 || b == 45
@@ -143,6 +147,8 @@ enum BotAvatarLoader {
                     .map(BotAvatarPack.Media.lottie)
             } else if spec.file.hasSuffix(".json") {
                 media = LottieSticker.parseJSON(raw).map(BotAvatarPack.Media.lottie)
+            } else if spec.file.hasSuffix(".png") {
+                media = decodeValidAnimatedFrames(raw, maxFrames: 1).map(BotAvatarPack.Media.frames)
             } else {
                 media = decodeValidAnimatedFrames(raw).map(BotAvatarPack.Media.frames)
             }

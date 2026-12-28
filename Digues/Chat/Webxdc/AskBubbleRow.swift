@@ -90,13 +90,13 @@ private struct AskCardBody<Meta: View>: View {
 
     private var selectedIds: Set<String> {
         if let answer = snapshot.answer { return Set(answer.options) }
-        if case .answer(let options, _) = pendingAction { return Set(options) }
+        if case .answer(let options, _, _) = pendingAction { return Set(options) }
         return []
     }
 
     private var submittedText: String? {
         if let text = snapshot.answer?.text { return text }
-        if case .answer(_, let text) = pendingAction { return text }
+        if case .answer(_, let text, _) = pendingAction { return text }
         return nil
     }
 

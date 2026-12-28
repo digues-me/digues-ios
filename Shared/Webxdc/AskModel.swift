@@ -252,7 +252,7 @@ struct AskSnapshot: Sendable, Equatable {
 }
 
 enum AskPendingAction: Sendable, Equatable {
-    case answer(options: [String], text: String?)
+    case answer(options: [String], text: String?, seq: Int? = nil)
     case batchAnswer(seq: Int, answers: [AskBatchAnswer])
     case dismiss
 }
@@ -480,8 +480,10 @@ enum AskReducer {
 
         // Single action.
         guard isAbsent(payload["answers"]) else { return nil }
+        var boundSeq: Int?
         if let rawSeq = payload["seq"], !rawSeq.isNull {
             guard rawSeq.strictInt == snapshot.seq else { return nil }
+            boundSeq = snapshot.seq
         }
 
         let validIds = Set(snapshot.options.map(\.id))
@@ -491,7 +493,7 @@ enum AskReducer {
 
         if text != nil && !snapshot.allowFreeText { return nil }
         guard !optionIds.isEmpty || text != nil else { return nil }
-        return .answer(options: optionIds, text: text)
+        return .answer(options: optionIds, text: text, seq: boundSeq)
     }
 
     /// Re-validates an existing optimistic action against a newer open snapshot.
@@ -505,11 +507,15 @@ enum AskReducer {
         case .batchAnswer(let seq, _):
             // Any newer open snapshot has seq > pending.seq and invalidates batch pending answers.
             return seq == snapshot.seq ? pending : nil
-        case .answer(let options, let text):
+        case .answer(let options, let text, let seq):
+            if let seq, seq != snapshot.seq { return nil }
             var payload: [String: AskJSONValue] = [
                 "v": .integer(version),
                 "action": .string("answer"),
             ]
+            if let seq {
+                payload["seq"] = .integer(seq)
+            }
             if !options.isEmpty {
                 payload["options"] = .array(options.map(AskJSONValue.string))
             }
@@ -550,7 +556,7 @@ enum AskReducer {
             payloadDict["text"] = .string(cleanedText)
         }
         guard let validated = validateAction(payloadDict, snapshot: snapshot),
-            case .answer(let validOptions, let validText) = validated
+            case .answer(let validOptions, let validText, _) = validated
         else { return nil }
 
         let wire = ActionEnvelope(

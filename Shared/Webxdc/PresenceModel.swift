@@ -108,7 +108,8 @@ struct PresenceEvent: Sendable, Equatable {
 
     nonisolated static func parse(_ data: Data, isBot: Bool, isGroup: Bool) -> PresenceEvent? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-            let vNum = root["v"] as? NSNumber, CFGetTypeID(vNum) != CFBooleanGetTypeID(), vNum.intValue == 1,
+            let vNum = root["v"] as? NSNumber, CFGetTypeID(vNum) != CFBooleanGetTypeID(),
+            vNum.doubleValue == Double(vNum.intValue), vNum.intValue == 1,
             let t = root["t"] as? String, t == "presence",
             let rawKind = root["kind"] as? String,
             let kind = PresenceKind(rawValue: rawKind)
