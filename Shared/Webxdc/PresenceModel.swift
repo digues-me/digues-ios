@@ -80,10 +80,10 @@ enum PresenceKind: String, Sendable, Equatable, Hashable, CaseIterable {
     var localizedFallbackLabel: String? {
         switch self {
         case .idle: nil
-        case .typing: String(localized: "Typing…")
-        case .recordingVoice: String(localized: "Recording voice…")
-        case .recordingVideo: String(localized: "Recording video…")
-        case .uploading: String(localized: "Uploading…")
+        case .typing: String(localized: "typing")
+        case .recordingVoice: String(localized: "recording audio")
+        case .recordingVideo: String(localized: "recording video")
+        case .uploading: String(localized: "sending file")
         case .thinking: String(localized: "Thinking…")
         case .searching: String(localized: "Searching…")
         case .working: String(localized: "Working…")

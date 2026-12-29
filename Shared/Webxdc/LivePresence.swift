@@ -174,7 +174,7 @@ import Observation
     }
 
     nonisolated static var onlineLabel: String {
-        String(localized: "Online")
+        String(localized: "online")
     }
 
     nonisolated static var reserveLabels: [String] {
