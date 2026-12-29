@@ -25,8 +25,23 @@ struct AskBubbleRow<Meta: View>: View {
 
     var body: some View {
         if let snapshot = state.snapshot {
+            let isResolved = snapshot.state != .open || state.pendingAction != nil
+            let isExpanded = AskStore.shared.isResolvedCardExpanded(accountId: actions.accountId, messageId: message.id)
             Group {
-                if let questions = snapshot.questions {
+                if isResolved && !isExpanded {
+                    AskCompactResolvedCard(
+                        snapshot: snapshot,
+                        pendingAction: state.pendingAction,
+                        primaryText: primaryText,
+                        secondaryText: secondaryText,
+                        accent: accent,
+                        showsMeta: showsMeta,
+                        meta: meta
+                    ) {
+                        DiguesHaptics.tap()
+                        AskStore.shared.toggleResolvedCardExpanded(accountId: actions.accountId, messageId: message.id)
+                    }
+                } else if let questions = snapshot.questions {
                     AskMultiCard(
                         messageId: message.id,
                         accountId: actions.accountId,
@@ -39,7 +54,14 @@ struct AskBubbleRow<Meta: View>: View {
                         accent: accent,
                         accentInk: accentInk,
                         showsMeta: showsMeta,
-                        meta: meta
+                        meta: meta,
+                        onCollapse: isResolved
+                            ? {
+                                DiguesHaptics.tap()
+                                AskStore.shared.toggleResolvedCardExpanded(
+                                    accountId: actions.accountId, messageId: message.id)
+                            }
+                            : nil
                     )
                 } else {
                     AskCardBody(
@@ -53,7 +75,14 @@ struct AskBubbleRow<Meta: View>: View {
                         accent: accent,
                         accentInk: accentInk,
                         showsMeta: showsMeta,
-                        meta: meta
+                        meta: meta,
+                        onCollapse: isResolved
+                            ? {
+                                DiguesHaptics.tap()
+                                AskStore.shared.toggleResolvedCardExpanded(
+                                    accountId: actions.accountId, messageId: message.id)
+                            }
+                            : nil
                     )
                 }
             }
@@ -75,6 +104,7 @@ private struct AskCardBody<Meta: View>: View {
     let accentInk: Color
     let showsMeta: Bool
     let meta: Meta
+    let onCollapse: (() -> Void)?
 
     private var store: AskStore { .shared }
     private var draft: AskDraft { store.draft(accountId: accountId, messageId: messageId, seq: snapshot.seq) }
@@ -102,7 +132,18 @@ private struct AskCardBody<Meta: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AskHeaderSection(snapshot: snapshot, primaryText: primaryText, secondaryText: secondaryText)
+            AskHeaderSection(
+                snapshot: snapshot,
+                isDetailsExpanded: store.isDetailsExpanded(accountId: accountId, messageId: messageId),
+                primaryText: primaryText,
+                secondaryText: secondaryText,
+                accent: accent,
+                onToggleDetails: {
+                    DiguesHaptics.tap()
+                    store.toggleDetailsExpanded(accountId: accountId, messageId: messageId)
+                },
+                onCollapseCard: onCollapse
+            )
 
             if snapshot.selection == .single {
                 AskSingleOptionsSection(
@@ -174,6 +215,13 @@ private struct AskCardBody<Meta: View>: View {
                 .padding(.top, 8)
             }
 
+            if snapshot.kind == .question, isInteractive {
+                AskCancelButton(secondaryText: secondaryText) {
+                    dismiss()
+                }
+                .padding(.top, 4)
+            }
+
             if let errorText {
                 Text(verbatim: errorText)
                     .font(DiguesFont(size: 13))
@@ -200,20 +248,243 @@ private struct AskCardBody<Meta: View>: View {
                 accountId: accountId, messageId: messageId, expectedSeq: seq, options: options, text: text)
         }
     }
+
+    private func dismiss() {
+        DiguesHaptics.tap()
+        let seq = snapshot.seq
+        Task {
+            await store.dismiss(accountId: accountId, messageId: messageId, expectedSeq: seq)
+        }
+    }
+}
+
+private struct AskCompactResolvedCard<Meta: View>: View {
+    let snapshot: AskSnapshot
+    let pendingAction: AskPendingAction?
+    let primaryText: Color
+    let secondaryText: Color
+    let accent: Color
+    let showsMeta: Bool
+    let meta: Meta
+    let onExpand: () -> Void
+
+    private var headingText: String {
+        if let title = snapshot.title { return title }
+        if !snapshot.prompt.isEmpty { return snapshot.prompt }
+        return snapshot.questions?.first?.prompt ?? ""
+    }
+
+    private enum Outcome {
+        case positive(String)
+        case destructive(String)
+        case cancelled
+        case expired
+    }
+
+    private var outcome: Outcome {
+        if case .dismiss = pendingAction { return .cancelled }
+        if snapshot.state == .cancelled { return .cancelled }
+        if snapshot.state == .expired { return .expired }
+
+        if let questions = snapshot.questions {
+            let answers =
+                snapshot.answers
+                ?? {
+                    if case .batchAnswer(_, let list) = pendingAction { return list }
+                    return []
+                }()
+            let byId = Dictionary(uniqueKeysWithValues: answers.map { ($0.id, $0) })
+            let summaries: [String] = questions.compactMap { q in
+                guard let a = byId[q.id] else { return nil }
+                let labels = a.options.map { id in q.options.first { $0.id == id }?.label ?? id }
+                let parts = [labels.joined(separator: ", "), a.text ?? ""].filter { !$0.isEmpty }
+                return parts.isEmpty ? nil : parts.joined(separator: " — ")
+            }
+            let joined = summaries.joined(separator: " · ")
+            return .positive(joined.isEmpty ? String(localized: "Answered") : joined)
+        }
+
+        let optionIds: [String] =
+            snapshot.answer?.options
+            ?? {
+                if case .answer(let opts, _, _) = pendingAction { return opts }
+                return []
+            }()
+        let freeText: String? =
+            snapshot.answer?.text
+            ?? {
+                if case .answer(_, let text, _) = pendingAction { return text }
+                return nil
+            }()
+        let chosenOpts = optionIds.compactMap { id in snapshot.options.first { $0.id == id } }
+        let labels = chosenOpts.map(\.label).joined(separator: ", ")
+        let parts = [labels, freeText ?? ""].filter { !$0.isEmpty }
+        let text = parts.isEmpty ? String(localized: "Answered") : parts.joined(separator: " — ")
+        if chosenOpts.count == 1 && chosenOpts[0].style == .destructive {
+            return .destructive(text)
+        }
+        return .positive(text)
+    }
+
+    var body: some View {
+        Button(action: onExpand) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: headingText)
+                        .font(DiguesTypography.messageBold())
+                        .foregroundStyle(primaryText)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(secondaryText)
+                        .accessibilityHidden(true)
+                }
+
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    switch outcome {
+                    case .positive(let text):
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(accent)
+                            .accessibilityHidden(true)
+                        Text(verbatim: text)
+                            .font(DiguesFont(size: 14, weight: .medium))
+                            .foregroundStyle(primaryText.opacity(0.9))
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    case .destructive(let text):
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(Color.red)
+                            .accessibilityHidden(true)
+                        Text(verbatim: text)
+                            .font(DiguesFont(size: 14, weight: .medium))
+                            .foregroundStyle(Color.red)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                    case .cancelled:
+                        Image(systemName: "minus.circle")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(secondaryText)
+                            .accessibilityHidden(true)
+                        Text("Cancelled")
+                            .font(DiguesFont(size: 14))
+                            .foregroundStyle(secondaryText)
+                    case .expired:
+                        Image(systemName: "clock")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(secondaryText)
+                            .accessibilityHidden(true)
+                        Text("Expired")
+                            .font(DiguesFont(size: 14))
+                            .foregroundStyle(secondaryText)
+                    }
+                    Spacer(minLength: 8)
+                    if showsMeta {
+                        meta
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(String(localized: "Expand"))
+    }
+}
+
+private struct AskDetailsBox: View {
+    let details: String
+    let isExpanded: Bool
+    let primaryText: Color
+    let secondaryText: Color
+    let accent: Color
+    let onToggle: () -> Void
+
+    private var isCollapsible: Bool { AskReducer.isDetailsCollapsible(details) }
+
+    var body: some View {
+        let content = VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: details)
+                .font(DiguesFont(size: 14))
+                .foregroundStyle(primaryText.opacity(0.9))
+                .lineLimit(isCollapsible && !isExpanded ? 4 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            if isCollapsible {
+                HStack(spacing: 4) {
+                    Text(isExpanded ? LocalizedStringKey("Collapse") : LocalizedStringKey("Expand"))
+                        .font(DiguesFont(size: 13, weight: .semibold))
+                    Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 11, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(accent)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(secondaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+        if isCollapsible {
+            Button(action: onToggle) {
+                content
+            }
+            .buttonStyle(.plain)
+        } else {
+            content
+        }
+    }
+}
+
+private struct AskCancelButton: View {
+    let secondaryText: Color
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Cancel")
+                .font(DiguesFont(size: 14, weight: .medium))
+                .foregroundStyle(secondaryText)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressDim)
+    }
 }
 
 private struct AskHeaderSection: View {
     let snapshot: AskSnapshot
+    let isDetailsExpanded: Bool
     let primaryText: Color
     let secondaryText: Color
+    let accent: Color
+    let onToggleDetails: () -> Void
+    let onCollapseCard: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title = snapshot.title {
-                Text(verbatim: title)
-                    .font(DiguesTypography.messageBold())
-                    .foregroundStyle(primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: title)
+                        .font(DiguesTypography.messageBold())
+                        .foregroundStyle(primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let onCollapseCard {
+                        Spacer(minLength: 4)
+                        Button(action: onCollapseCard) {
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(secondaryText)
+                                .frame(width: 28, height: 24, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Collapse"))
+                    }
+                }
 
                 Text(verbatim: snapshot.prompt)
                     .font(DiguesTypography.messageBody())
@@ -221,22 +492,36 @@ private struct AskHeaderSection: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 4)
             } else {
-                Text(verbatim: snapshot.prompt)
-                    .font(DiguesTypography.messageBold())
-                    .foregroundStyle(primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: snapshot.prompt)
+                        .font(DiguesTypography.messageBold())
+                        .foregroundStyle(primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let onCollapseCard {
+                        Spacer(minLength: 4)
+                        Button(action: onCollapseCard) {
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(secondaryText)
+                                .frame(width: 28, height: 24, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Collapse"))
+                    }
+                }
             }
 
             if let details = snapshot.details {
-                Text(verbatim: details)
-                    .font(DiguesFont(size: 14))
-                    .foregroundStyle(primaryText.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(secondaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(.top, 10)
+                AskDetailsBox(
+                    details: details,
+                    isExpanded: isDetailsExpanded,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText,
+                    accent: accent,
+                    onToggle: onToggleDetails
+                )
+                .padding(.top, 10)
             }
         }
     }
@@ -597,6 +882,7 @@ private struct AskMultiCard<Meta: View>: View {
     let accentInk: Color
     let showsMeta: Bool
     let meta: Meta
+    let onCollapse: (() -> Void)?
 
     @State private var isAdvancing = false
     @State private var advanceTask: Task<Void, Never>?
@@ -636,11 +922,39 @@ private struct AskMultiCard<Meta: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let title = snapshot.title {
-                Text(verbatim: title)
-                    .font(DiguesTypography.messageBold())
-                    .foregroundStyle(primaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.bottom, 8)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: title)
+                        .font(DiguesTypography.messageBold())
+                        .foregroundStyle(primaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let onCollapse {
+                        Spacer(minLength: 4)
+                        Button(action: onCollapse) {
+                            Image(systemName: "chevron.up")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(secondaryText)
+                                .frame(width: 28, height: 24, alignment: .trailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(String(localized: "Collapse"))
+                    }
+                }
+                .padding(.bottom, 8)
+            } else if let onCollapse {
+                HStack {
+                    Spacer(minLength: 0)
+                    Button(action: onCollapse) {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(secondaryText)
+                            .frame(width: 28, height: 24, alignment: .trailing)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(String(localized: "Collapse"))
+                }
+                .padding(.bottom, 4)
             }
 
             if let submittedAnswers {
@@ -672,10 +986,17 @@ private struct AskMultiCard<Meta: View>: View {
                                 return c > AskReducer.maxBatchAnswerTextCodePoints ? c : nil
                             }(),
                             isInteractive: isCurrent && !isAdvancing,
+                            isDetailsExpanded: store.isDetailsExpanded(
+                                accountId: accountId, messageId: messageId, detailKey: "q:\(question.id)"),
                             primaryText: primaryText,
                             secondaryText: secondaryText,
                             accent: accent,
                             accentInk: accentInk,
+                            onToggleDetails: {
+                                DiguesHaptics.tap()
+                                store.toggleDetailsExpanded(
+                                    accountId: accountId, messageId: messageId, detailKey: "q:\(question.id)")
+                            },
                             onSelectSingle: { optionId in
                                 handleSingleTap(question: question, optionId: optionId)
                             },
@@ -710,6 +1031,15 @@ private struct AskMultiCard<Meta: View>: View {
                     onPrimaryAction: { handlePrimaryButton() }
                 )
                 .padding(.top, 12)
+
+                AskCancelButton(secondaryText: secondaryText) {
+                    DiguesHaptics.tap()
+                    let seq = snapshot.seq
+                    Task {
+                        await store.dismiss(accountId: accountId, messageId: messageId, expectedSeq: seq)
+                    }
+                }
+                .padding(.top, 4)
             }
 
             if let errorText {
@@ -825,10 +1155,12 @@ private struct AskBatchQuestionPage: View {
     @Binding var freeText: String
     let textOverLimitCount: Int?
     let isInteractive: Bool
+    let isDetailsExpanded: Bool
     let primaryText: Color
     let secondaryText: Color
     let accent: Color
     let accentInk: Color
+    let onToggleDetails: () -> Void
     let onSelectSingle: (String) -> Void
     let onToggleMulti: (String) -> Void
 
@@ -848,15 +1180,15 @@ private struct AskBatchQuestionPage: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             if let details = question.details {
-                Text(verbatim: details)
-                    .font(DiguesFont(size: 14))
-                    .foregroundStyle(primaryText.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(secondaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .padding(.top, 8)
+                AskDetailsBox(
+                    details: details,
+                    isExpanded: isDetailsExpanded,
+                    primaryText: primaryText,
+                    secondaryText: secondaryText,
+                    accent: accent,
+                    onToggle: onToggleDetails
+                )
+                .padding(.top, 8)
             }
 
             if question.selection == .single {
