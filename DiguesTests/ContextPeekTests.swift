@@ -66,6 +66,15 @@ struct ContextPeekTests {
         #expect(!press.shouldBeRequiredToFail(by: listTap))
     }
 
+    @Test("Chat history context press keeps at least UIKit's 10 pt allowable movement")
+    @MainActor func historyPressAllowsStandardThumbMovement() throws {
+        let controller = ChatHistoryViewController()
+        controller.loadViewIfNeeded()
+        let collectionView = try #require(controller.view.subviews.first { $0 is UICollectionView } as? UICollectionView)
+        let press = try #require(collectionView.gestureRecognizers?.first { $0 is ContextGesture } as? ContextGesture)
+        #expect(press.cancelMovementThreshold >= 10)
+    }
+
     @Test("UIMenu maps actions, destructive, selected, and submenus")
     @MainActor
     func menuMapping() {

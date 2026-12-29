@@ -2116,7 +2116,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
 
     private func configurePressGesture() {
         press.beginDelay = 0.18
-        press.cancelMovementThreshold = 4
         press.shouldBegin = { [weak self] point in
             guard let self, selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
                 !collectionView.isDragging, !collectionView.isDecelerating,
