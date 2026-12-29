@@ -331,6 +331,8 @@ struct LivePresenceTests {
         store.syncHumanChat(
             accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
         try await core.waitForMethod("send_webxdc_realtime_advertisement")
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        let baselinePayloads = core.sentRealtimePayloads.count
 
         // Rapid keystrokes within 4s send only one realtime frame.
         store.publish(kind: .typing, accountId: accountId, chatId: 10)
@@ -339,18 +341,88 @@ struct LivePresenceTests {
         clock.now = clock.now.addingTimeInterval(2)
         store.publish(kind: .typing, accountId: accountId, chatId: 10)
         await store.drainOperations(accountId: accountId, chatId: 10)
-        #expect(core.sentRealtimePayloads.count == 1)
+        #expect(core.sentRealtimePayloads.count - baselinePayloads == 1)
 
-        // Leaving sends idle first, then leave_webxdc_realtime, and subsequent publishes are ignored.
+        // Leaving sends idle + away first, then leave_webxdc_realtime, and subsequent publishes are ignored.
         store.leave(accountId: accountId, chatId: 10)
         store.publish(kind: .typing, accountId: accountId, chatId: 10)
         await store.drainOperations(accountId: accountId, chatId: 10)
 
-        let tail = Array(core.rpcLog.suffix(2))
-        #expect(tail == ["send_webxdc_realtime_data", "leave_webxdc_realtime"])
-        let lastFrame = try #require(core.sentRealtimePayloads.last.flatMap(WebxdcRealtimeFrame.decodeControl))
-        let lastEvent = try #require(PresenceEvent.parse(lastFrame.body, isBot: false, isGroup: false))
-        #expect(lastEvent.kind == .idle)
+        let tail = Array(core.rpcLog.suffix(3))
+        #expect(tail == ["send_webxdc_realtime_data", "send_webxdc_realtime_data", "leave_webxdc_realtime"])
+        let lastTwo = Array(core.sentRealtimePayloads.suffix(2))
+        let idleFrame = try #require(WebxdcRealtimeFrame.decodeControl(lastTwo[0]))
+        let idleEvent = try #require(PresenceEvent.parse(idleFrame.body, isBot: false, isGroup: false))
+        #expect(idleEvent.kind == .idle)
+        let awayFrame = try #require(WebxdcRealtimeFrame.decodeControl(lastTwo[1]))
+        let awayEvent = try #require(LivePresence.OnlineHeartbeat.parse(awayFrame.body))
+        #expect(!awayEvent.isActive)
+    }
+
+    @Test @MainActor func onlineHeartbeatStaysIndependentOfTypingAndIdle() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.online.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9915
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+
+        let myTag = LivePresence.selfTag(address: "me@example.org")
+        let peerTag = LivePresence.selfTag(address: "partner@example.org")
+        let sidPeer = "cccccccccccccccccccccccccccccccc"
+
+        // Own-device online heartbeat is ignored.
+        let ownOnline = try #require(LivePresence.encodeOnlinePayload(isActive: true, from: myTag))
+        let ownFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 0, body: ownOnline))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: ownFrame))
+        #expect(!store.isOnline(accountId: accountId, chatId: 10))
+
+        // Peer online heartbeat sets isOnline without touching activeByChat.
+        let peerOnline = try #require(LivePresence.encodeOnlinePayload(isActive: true, from: peerTag))
+        let onlineFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 1, body: peerOnline))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: onlineFrame))
+        #expect(store.isOnline(accountId: accountId, chatId: 10))
+        #expect(store.active(accountId: accountId, chatId: 10) == nil)
+
+        // Peer typing + idle must NOT clear isOnline, and another online heartbeat must NOT clear typing.
+        let typingBody = try #require(LivePresence.encodePayload(kind: .typing, ttlMs: 6000, from: peerTag))
+        let typingFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 2, body: typingBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: typingFrame))
+        #expect(store.active(accountId: accountId, chatId: 10)?.kind == .typing)
+
+        let onlineFrame2 = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 3, body: peerOnline))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: onlineFrame2))
+        #expect(store.active(accountId: accountId, chatId: 10)?.kind == .typing)
+
+        let idleBody = try #require(LivePresence.encodePayload(kind: .idle, ttlMs: nil, from: peerTag))
+        let idleFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 4, body: idleBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: idleFrame))
+        #expect(store.active(accountId: accountId, chatId: 10) == nil)
+        #expect(store.isOnline(accountId: accountId, chatId: 10))
+
+        // Peer away clears isOnline immediately.
+        let awayBody = try #require(LivePresence.encodeOnlinePayload(isActive: false, from: peerTag))
+        let awayFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPeer, seq: 5, body: awayBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: awayFrame))
+        #expect(!store.isOnline(accountId: accountId, chatId: 10))
     }
 
     @Test @MainActor func clearHistoryRetainsWinningHumanAnchorAndSilencesNotification() async throws {

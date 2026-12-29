@@ -282957,10 +282957,22 @@
     },
     "Requires Digues on both phones. If %@ uses another client, they'll see a small attachment in this chat.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب Digues على كلا الهاتفين. إذا كان %@ يستخدم تطبيقًا آخر، فسيرى مرفقًا صغيرًا في هذه المحادثة."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Requereix Digues als dos mòbils. Si %@ fa servir un altre client, veurà un petit adjunt en aquest xat."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfordert Digues auf beiden Geräten. Wenn %@ einen anderen Client nutzt, erscheint ein kleiner Anhang in diesem Chat."
           }
         },
         "es": {
@@ -282975,16 +282987,10 @@
             "value": "Digues behar du bi telefonoetan. %@(e)k beste bezero bat erabiltzen badu, eranskin txiki bat ikusiko du txat honetan."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Require Digues nos dous teléfonos. Se %@ usa outro cliente, verá un pequeno anexo neste chat."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requerís Digues en toti dus telefòns. Se %@ emplega un aute client, veirà un petit fichièr adjunt en aguest chat."
+            "value": "به Digues روی هر دو گوشی نیاز دارد. اگر %@ از برنامه دیگری استفاده کند، یک پیوست کوچک در این گفتگو خواهد دید."
           }
         },
         "fr": {
@@ -282993,46 +282999,16 @@
             "value": "Nécessite Digues sur les deux téléphones. Si %@ utilise un autre client, une petite pièce jointe apparaîtra dans cette discussion."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Richiede Digues su entrambi i telefoni. Se %@ usa un altro client, vedrà un piccolo allegato in questa chat."
+            "value": "Require Digues nos dous teléfonos. Se %@ usa outro cliente, verá un pequeno anexo neste chat."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Necesită Digues pe ambele telefoane. Dacă %@ folosește alt client, va vedea un mic atașament în această conversație."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requer Digues nos dois celulares. Se %@ usar outro cliente, verá um pequeno anexo nesta conversa."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erfordert Digues auf beiden Geräten. Wenn %@ einen anderen Client nutzt, erscheint ein kleiner Anhang in diesem Chat."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vereist Digues op beide telefoons. Als %@ een andere client gebruikt, ziet die een kleine bijlage in deze chat."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wymaga Digues na obu telefonach. Jeśli %@ używa innego klienta, zobaczy niewielki załącznik w tym czacie."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her iki telefonda da Digues gerekir. %@ başka bir istemci kullanıyorsa bu sohbette küçük bir ek görür."
+            "value": "दोनों फ़ोन पर Digues आवश्यक है। यदि %@ किसी अन्य क्लाइंट का उपयोग करते हैं, तो उन्हें इस चैट में एक छोटा अटैचमेंट दिखाई देगा।"
           }
         },
         "id": {
@@ -283041,16 +283017,76 @@
             "value": "Memerlukan Digues di kedua ponsel. Jika %@ menggunakan klien lain, mereka akan melihat lampiran kecil di obrolan ini."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiede Digues su entrambi i telefoni. Se %@ usa un altro client, vedrà un piccolo allegato in questa chat."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "両方の端末で Digues が必要です。%@ が別のクライアントを使っている場合、このチャットに小さな添付ファイルが表示されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양쪽 기기 모두 Digues가 필요합니다. %@ 님이 다른 클라이언트를 사용하면 이 대화에 작은 첨부 파일이 표시됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist Digues op beide telefoons. Als %@ een andere client gebruikt, ziet die een kleine bijlage in deze chat."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requerís Digues en toti dus telefòns. Se %@ emplega un aute client, veirà un petit fichièr adjunt en aguest chat."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wymaga Digues na obu telefonach. Jeśli %@ używa innego klienta, zobaczy niewielki załącznik w tym czacie."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer Digues nos dois celulares. Se %@ usar outro cliente, verá um pequeno anexo nesta conversa."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesită Digues pe ambele telefoane. Dacă %@ folosește alt client, va vedea un mic atașament în această conversație."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется Digues на обоих телефонах. Если %@ использует другой клиент, в этом чате будет видно небольшое вложение."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her iki telefonda da Digues gerekir. %@ başka bir istemci kullanıyorsa bu sohbette küçük bir ek görür."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібен Digues на обох телефонах. Якщо %@ користується іншим клієнтом, у цьому чаті буде видно невеликий вкладений файл."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cần có Digues trên cả hai điện thoại. Nếu %@ dùng ứng dụng khác, họ sẽ thấy một tệp đính kèm nhỏ trong cuộc trò chuyện này."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "दोनों फ़ोन पर Digues आवश्यक है। यदि %@ किसी अन्य क्लाइंट का उपयोग करते हैं, तो उन्हें इस चैट में एक छोटा अटैचमेंट दिखाई देगा।"
           }
         },
         "zh-Hans": {
@@ -283064,51 +283100,27 @@
             "state": "translated",
             "value": "需要兩支手機皆使用 Digues。如果 %@ 使用其他用戶端，將在此對話中看到一個小型附件。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "両方の端末で Digues が必要です。%@ が別のクライアントを使っている場合、このチャットに小さな添付ファイルが表示されます。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Потрібен Digues на обох телефонах. Якщо %@ користується іншим клієнтом, у цьому чаті буде видно невеликий вкладений файл."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Требуется Digues на обоих телефонах. Если %@ использует другой клиент, в этом чате будет видно небольшое вложение."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "양쪽 기기 모두 Digues가 필요합니다. %@ 님이 다른 클라이언트를 사용하면 이 대화에 작은 첨부 파일이 표시됩니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتطلب Digues على كلا الهاتفين. إذا كان %@ يستخدم تطبيقًا آخر، فسيرى مرفقًا صغيرًا في هذه المحادثة."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "به Digues روی هر دو گوشی نیاز دارد. اگر %@ از برنامه دیگری استفاده کند، یک پیوست کوچک در این گفتگو خواهد دید."
-          }
         }
       }
     },
     "Requires Digues on both sides. Shows when you're typing, recording or sending files.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتطلب Digues على كلا الطرفين. يعرض عند الكتابة أو التسجيل أو إرسال الملفات."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Requereix Digues a totes dues bandes. Mostra quan escriviu, graveu o envieu fitxers."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erfordert Digues auf beiden Seiten. Zeigt an, wenn ihr tippt, aufnehmt oder Dateien sendet."
           }
         },
         "es": {
@@ -283123,16 +283135,10 @@
             "value": "Digues behar du bi aldeetan. Noiz zaudeten idazten, grabatzen edo fitxategiak bidaltzen erakusten du."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Require Digues en ambos os lados. Mostra cando estades escribindo, gravando ou enviando ficheiros."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requerís Digues en toti dus costats. Mòstra quan escriuetz, enregistratz o enviatz fichièrs."
+            "value": "به Digues در هر دو طرف نیاز دارد. هنگام نوشتن، ضبط صدا یا ارسال فایل نمایش می‌دهد."
           }
         },
         "fr": {
@@ -283141,46 +283147,16 @@
             "value": "Nécessite Digues des deux côtés. Indique lorsque vous écrivez, enregistrez ou envoyez des fichiers."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Richiede Digues da entrambi i lati. Mostra quando stai scrivendo, registrando o inviando file."
+            "value": "Require Digues en ambos os lados. Mostra cando estades escribindo, gravando ou enviando ficheiros."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Necesită Digues pe ambele dispozitive. Afișează când scrieți, înregistrați sau trimiteți fișiere."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Requer Digues nos dois lados. Mostra quando vocês estão digitando, gravando ou enviando arquivos."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Erfordert Digues auf beiden Seiten. Zeigt an, wenn ihr tippt, aufnehmt oder Dateien sendet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vereist Digues aan beide kanten. Laat zien wanneer je typt, opneemt of bestanden verstuurt."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wymaga Digues po obu stronach. Pokazuje, gdy piszecie, nagrywacie lub wysyłacie pliki."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her iki tarafta da Digues gerekir. Yazarken, kayıt yaparken veya dosya gönderirken gösterir."
+            "value": "दोनों ओर Digues आवश्यक है। दिखाता है कि आप कब टाइप कर रहे हैं, रिकॉर्ड कर रहे हैं या फ़ाइलें भेज रहे हैं।"
           }
         },
         "id": {
@@ -283189,16 +283165,76 @@
             "value": "Memerlukan Digues di kedua sisi. Menampilkan saat mengetik, merekam, atau mengirim file."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Richiede Digues da entrambi i lati. Mostra quando stai scrivendo, registrando o inviando file."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "双方で Digues が必要です。入力中・録音中・ファイル送信中を表示します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양쪽 모두 Digues가 필요합니다. 입력 중, 녹음 중 또는 파일 전송 중 상태를 표시합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vereist Digues aan beide kanten. Laat zien wanneer je typt, opneemt of bestanden verstuurt."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requerís Digues en toti dus costats. Mòstra quan escriuetz, enregistratz o enviatz fichièrs."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wymaga Digues po obu stronach. Pokazuje, gdy piszecie, nagrywacie lub wysyłacie pliki."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requer Digues nos dois lados. Mostra quando vocês estão digitando, gravando ou enviando arquivos."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Necesită Digues pe ambele dispozitive. Afișează când scrieți, înregistrați sau trimiteți fișiere."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Требуется Digues с обеих сторон. Показывает, когда вы печатаете, записываете или отправляете файлы."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her iki tarafta da Digues gerekir. Yazarken, kayıt yaparken veya dosya gönderirken gösterir."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Потрібен Digues з обох боків. Показує, коли ви пишете, записуєте або надсилаєте файли."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cần có Digues ở cả hai bên. Hiển thị khi đang nhập, ghi âm hoặc gửi tệp."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "दोनों ओर Digues आवश्यक है। दिखाता है कि आप कब टाइप कर रहे हैं, रिकॉर्ड कर रहे हैं या फ़ाइलें भेज रहे हैं।"
           }
         },
         "zh-Hans": {
@@ -283212,51 +283248,27 @@
             "state": "translated",
             "value": "需要雙方皆使用 Digues。顯示正在輸入、錄音或傳送檔案的狀態。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "双方で Digues が必要です。入力中・録音中・ファイル送信中を表示します。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Потрібен Digues з обох боків. Показує, коли ви пишете, записуєте або надсилаєте файли."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Требуется Digues с обеих сторон. Показывает, когда вы печатаете, записываете или отправляете файлы."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "양쪽 모두 Digues가 필요합니다. 입력 중, 녹음 중 또는 파일 전송 중 상태를 표시합니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يتطلب Digues على كلا الطرفين. يعرض عند الكتابة أو التسجيل أو إرسال الملفات."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "به Digues در هر دو طرف نیاز دارد. هنگام نوشتن، ضبط صدا یا ارسال فایل نمایش می‌دهد."
-          }
         }
       }
     },
     "Turn On Live Status?": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تفعيل الحالة المباشرة؟"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Vols activar l'estat en directe?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live-Status aktivieren?"
           }
         },
         "es": {
@@ -283271,16 +283283,10 @@
             "value": "Zuzeneko egoera aktibatu?"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activar o estado en directo?"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Activar er estat en dirècte?"
+            "value": "وضعیت زنده روشن شود؟"
           }
         },
         "fr": {
@@ -283289,46 +283295,16 @@
             "value": "Activer le statut en direct ?"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attivare lo stato in tempo reale?"
+            "value": "Activar o estado en directo?"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activezi starea în timp real?"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ativar status em tempo real?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live-Status aktivieren?"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Livestatus inschakelen?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Włączyć status na żywo?"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canlı durum açılsın mı?"
+            "value": "लाइव स्थिति चालू करें?"
           }
         },
         "id": {
@@ -283337,16 +283313,76 @@
             "value": "Aktifkan status langsung?"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attivare lo stato in tempo reale?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブステータスをオンにしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 상태를 켤까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Livestatus inschakelen?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activar er estat en dirècte?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Włączyć status na żywo?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ativar status em tempo real?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activezi starea în timp real?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Включить статус в реальном времени?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı durum açılsın mı?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Увімкнути статус наживо?"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Bật trạng thái trực tiếp?"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लाइव स्थिति चालू करें?"
           }
         },
         "zh-Hans": {
@@ -283360,41 +283396,153 @@
             "state": "translated",
             "value": "開啟即時狀態？"
           }
+        }
+      }
+    },
+    "Online": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En línia"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En línea"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Linean"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En liña"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En linha"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En ligne"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In linea"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çevrimiçi"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trực tuyến"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ऑनलाइन"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在线"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在線上"
+          }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ライブステータスをオンにしますか？"
+            "value": "オンライン"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Увімкнути статус наживо?"
+            "value": "У мережі"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Включить статус в реальном времени?"
+            "value": "В сети"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "실시간 상태를 켤까요?"
+            "value": "온라인"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "تفعيل الحالة المباشرة؟"
+            "value": "متصل"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "وضعیت زنده روشن شود؟"
+            "value": "آنلاین"
           }
         }
       }

@@ -10,6 +10,36 @@ import Observation
     private static let lastAnchorSentDefaultsKey = "digues.livePresence.lastAnchorSent.v1"
     nonisolated static let anchorRecreateCooldown: TimeInterval = 24 * 60 * 60
     nonisolated static let idleHysteresisMs = 400
+    nonisolated static let onlineHeartbeatIntervalSeconds: TimeInterval = 10
+    nonisolated static let onlineTTLMs = 15_000
+
+    struct OnlineHeartbeat: Sendable, Equatable {
+        let isActive: Bool
+        let ttlMs: Int
+        let from: String
+
+        nonisolated static func parse(_ data: Data) -> OnlineHeartbeat? {
+            guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                let vNum = root["v"] as? NSNumber, CFGetTypeID(vNum) != CFBooleanGetTypeID(),
+                vNum.doubleValue == Double(vNum.intValue), vNum.intValue == 1,
+                let t = root["t"] as? String, t == "online",
+                let state = root["state"] as? String, state == "active" || state == "away",
+                let rawFrom = root["from"] as? String,
+                let from = PresenceEvent.sanitizeSingleLine(rawFrom, minLength: 1, maxLength: 64)
+            else { return nil }
+            let ttlMs: Int
+            if let rawTTL = root["ttlMs"], !(rawTTL is NSNull) {
+                guard let num = rawTTL as? NSNumber, CFGetTypeID(num) != CFBooleanGetTypeID(),
+                    num.doubleValue == Double(num.intValue),
+                    (1_000...30_000).contains(num.intValue)
+                else { return nil }
+                ttlMs = num.intValue
+            } else {
+                ttlMs = LivePresence.onlineTTLMs
+            }
+            return OnlineHeartbeat(isActive: state == "active", ttlMs: ttlMs, from: from)
+        }
+    }
 
     struct AnchorCandidate: Sendable, Equatable {
         let messageId: Int
@@ -117,6 +147,21 @@ import Observation
         return try? JSONSerialization.data(withJSONObject: obj)
     }
 
+    /// Encodes a human in-chat `online` heartbeat (`active` or `away`) with a device-independent `from` tag.
+    nonisolated static func encodeOnlinePayload(isActive: Bool, ttlMs: Int = onlineTTLMs, from: String) -> Data? {
+        guard !from.isEmpty else { return nil }
+        var obj: [String: Any] = [
+            "v": 1,
+            "t": "online",
+            "state": isActive ? "active" : "away",
+            "from": from,
+        ]
+        if isActive {
+            obj["ttlMs"] = min(max(ttlMs, 1_000), 30_000)
+        }
+        return try? JSONSerialization.data(withJSONObject: obj)
+    }
+
     nonisolated static var anchorBundleURL: URL? {
         Bundle.main.url(forResource: "live-status.presence", withExtension: "xdc")
     }
@@ -128,8 +173,13 @@ import Observation
         return String(localized: "\(peerName) turned on live status")
     }
 
+    nonisolated static var onlineLabel: String {
+        String(localized: "Online")
+    }
+
     nonisolated static var reserveLabels: [String] {
-        [PresenceKind.typing, .recordingVoice, .recordingVideo, .uploading].compactMap(\.localizedFallbackLabel)
+        [onlineLabel]
+            + [PresenceKind.typing, .recordingVoice, .recordingVideo, .uploading].compactMap(\.localizedFallbackLabel)
     }
 
     private func persistEnabledChats() {

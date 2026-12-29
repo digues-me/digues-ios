@@ -40,12 +40,16 @@ import Observation
     }
 
     private var activeByChat: [ChatKey: ActivePresence] = [:]
+    private var onlineByChat: [ChatKey: Bool] = [:]
     private var nativeFlagByChat: [ChatKey: Bool] = [:]
     @ObservationIgnored private let livePresence: LivePresence
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let idleHysteresisMs: Int
     @ObservationIgnored private var reducersByChat: [ChatKey: PresenceFrameReducer] = [:]
+    @ObservationIgnored private var onlineLastSeqByChat: [ChatKey: [String: UInt32]] = [:]
     @ObservationIgnored private var expiryTasks: [ChatKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var onlineExpiryTasks: [ChatKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var heartbeatTasks: [ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var idleHysteresisTasks: [ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var syncCoalescers: [ChatKey: Coalescer] = [:]
     @ObservationIgnored private var activeChatIds: Set<ChatKey> = []
@@ -109,11 +113,17 @@ import Observation
     func forget(accountId: Int) {
         livePresence.forget(accountId: accountId)
         activeByChat = activeByChat.filter { $0.key.accountId != accountId }
+        onlineByChat = onlineByChat.filter { $0.key.accountId != accountId }
         nativeFlagByChat = nativeFlagByChat.filter { $0.key.accountId != accountId }
         persistNativeFlags()
         reducersByChat = reducersByChat.filter { $0.key.accountId != accountId }
+        onlineLastSeqByChat = onlineLastSeqByChat.filter { $0.key.accountId != accountId }
         for (key, task) in expiryTasks where key.accountId == accountId { task.cancel() }
         expiryTasks = expiryTasks.filter { $0.key.accountId != accountId }
+        for (key, task) in onlineExpiryTasks where key.accountId == accountId { task.cancel() }
+        onlineExpiryTasks = onlineExpiryTasks.filter { $0.key.accountId != accountId }
+        for (key, task) in heartbeatTasks where key.accountId == accountId { task.cancel() }
+        heartbeatTasks = heartbeatTasks.filter { $0.key.accountId != accountId }
         for (key, task) in idleHysteresisTasks where key.accountId == accountId { task.cancel() }
         idleHysteresisTasks = idleHysteresisTasks.filter { $0.key.accountId != accountId }
         for (key, task) in avatarIngestTasks where key.accountId == accountId { task.cancel() }
@@ -145,6 +155,11 @@ import Observation
 
     func active(accountId: Int, chatId: Int) -> ActivePresence? {
         activeByChat[ChatKey(accountId: accountId, chatId: chatId)]
+    }
+
+    /// True when a 1:1 human peer currently has this chat open and is sending live heartbeats.
+    func isOnline(accountId: Int, chatId: Int) -> Bool {
+        onlineByChat[ChatKey(accountId: accountId, chatId: chatId)] == true
     }
 
     /// Persisted capability flag so frame 0 already knows whether a 1:1 bot supports `webxdc-native`.
@@ -407,22 +422,27 @@ import Observation
         }
     }
 
-    /// Sends `idle` and leaves every joined human channel when the app goes to background.
+    /// Sends `idle` / `away` and leaves every joined human channel when the app goes to background.
     func suspendAll() {
         let humanKeys = Array(joinedHumanChats)
         for chatKey in humanKeys {
             joinedHumanChats.remove(chatKey)
             refreshTasks.removeValue(forKey: chatKey)?.cancel()
+            heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
             expiryTasks.removeValue(forKey: chatKey)?.cancel()
+            onlineExpiryTasks.removeValue(forKey: chatKey)?.cancel()
             idleHysteresisTasks.removeValue(forKey: chatKey)?.cancel()
             activeByChat.removeValue(forKey: chatKey)
+            onlineByChat.removeValue(forKey: chatKey)
             let hadLocal = localActivityByChat.removeValue(forKey: chatKey) != nil
             lastPublishedByChat.removeValue(forKey: chatKey)
             guard let anchorId = anchorMsgIdByChat[chatKey] else { continue }
             let msgKey = WebxdcStore.Key(accountId: chatKey.accountId, messageId: anchorId)
             advertisedAtByMessage.removeValue(forKey: msgKey)
             secondAdvertiseTasks.removeValue(forKey: msgKey)?.cancel()
-            enqueueLeave(chatKey: chatKey, anchorId: anchorId, sendIdleFirst: hadLocal, requireInactive: false)
+            enqueueLeave(
+                chatKey: chatKey, anchorId: anchorId, sendIdleFirst: hadLocal, sendAwayFirst: true,
+                requireInactive: false)
         }
     }
 
@@ -478,12 +498,15 @@ import Observation
         activeChatIds.remove(chatKey)
         let wasJoinedHuman = joinedHumanChats.remove(chatKey) != nil
         expiryTasks.removeValue(forKey: chatKey)?.cancel()
+        onlineExpiryTasks.removeValue(forKey: chatKey)?.cancel()
+        heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
         idleHysteresisTasks.removeValue(forKey: chatKey)?.cancel()
         refreshTasks.removeValue(forKey: chatKey)?.cancel()
         avatarIngestTasks.removeValue(forKey: chatKey)?.cancel()
         downloadTasks.removeValue(forKey: chatKey)?.cancel()
         pendingDownloadQueue.removeValue(forKey: chatKey)
         activeByChat.removeValue(forKey: chatKey)
+        onlineByChat.removeValue(forKey: chatKey)
         let hadLocal = localActivityByChat.removeValue(forKey: chatKey) != nil
         lastPublishedByChat.removeValue(forKey: chatKey)
 
@@ -496,7 +519,8 @@ import Observation
         }
         guard let anchorId else { return }
         enqueueLeave(
-            chatKey: chatKey, anchorId: anchorId, sendIdleFirst: wasJoinedHuman && hadLocal, requireInactive: true)
+            chatKey: chatKey, anchorId: anchorId, sendIdleFirst: wasJoinedHuman && hadLocal,
+            sendAwayFirst: wasJoinedHuman, requireInactive: true)
     }
 
     /// Applies a validated presence event (used by incoming realtime frames and tests).
@@ -647,6 +671,41 @@ import Observation
     private func bindHumanAnchor(chatKey: ChatKey, messageId: Int, force: Bool) async {
         joinedHumanChats.insert(chatKey)
         await bindAndAdvertise(chatKey: chatKey, messageId: messageId, isBot: false, isGroup: false, force: force)
+        guard joinedHumanChats.contains(chatKey), anchorMsgIdByChat[chatKey] == messageId else { return }
+        startOnlineHeartbeat(chatKey: chatKey, anchorId: messageId)
+    }
+
+    private func startOnlineHeartbeat(chatKey: ChatKey, anchorId: Int) {
+        enqueueOnline(chatKey: chatKey, anchorId: anchorId, isActive: true)
+        heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
+        heartbeatTasks[chatKey] = Task { [weak self] in
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(for: .seconds(LivePresence.onlineHeartbeatIntervalSeconds))
+                } catch { return }
+                guard let self, !Task.isCancelled,
+                    self.joinedHumanChats.contains(chatKey),
+                    self.anchorMsgIdByChat[chatKey] == anchorId
+                else { return }
+                self.enqueueOnline(chatKey: chatKey, anchorId: anchorId, isActive: true)
+            }
+        }
+    }
+
+    private func applyOnline(isActive: Bool, ttlMs: Int, accountId: Int, chatId: Int) {
+        let chatKey = ChatKey(accountId: accountId, chatId: chatId)
+        onlineExpiryTasks.removeValue(forKey: chatKey)?.cancel()
+        guard isActive else {
+            onlineByChat.removeValue(forKey: chatKey)
+            return
+        }
+        onlineByChat[chatKey] = true
+        onlineExpiryTasks[chatKey] = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(ttlMs)) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.onlineByChat.removeValue(forKey: chatKey)
+            self.onlineExpiryTasks.removeValue(forKey: chatKey)
+        }
     }
 
     private func bindAndAdvertise(
@@ -725,17 +784,52 @@ import Observation
         }
     }
 
-    private func enqueueLeave(chatKey: ChatKey, anchorId: Int, sendIdleFirst: Bool, requireInactive: Bool) {
+    private func enqueueOnline(chatKey: ChatKey, anchorId: Int, isActive: Bool) {
+        enqueue(chatKey: chatKey) { [weak self] in
+            guard let self, let client = self.client else { return }
+            guard self.joinedHumanChats.contains(chatKey),
+                self.anchorMsgIdByChat[chatKey] == anchorId,
+                let selfTag = await self.resolveSelfTag(accountId: chatKey.accountId)
+            else { return }
+            guard self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == anchorId else { return }
+            await self.sendOnlineNow(
+                client: client, chatKey: chatKey, anchorId: anchorId, isActive: isActive, selfTag: selfTag)
+        }
+    }
+
+    private func enqueueLeave(
+        chatKey: ChatKey, anchorId: Int, sendIdleFirst: Bool, sendAwayFirst: Bool, requireInactive: Bool
+    ) {
         enqueue(chatKey: chatKey) { [weak self] in
             guard let self, let client = self.client else { return }
             if requireInactive, self.activeChatIds.contains(chatKey) { return }
-            if sendIdleFirst, let selfTag = self.selfTagByAccount[chatKey.accountId] {
-                await self.sendFrameNow(
-                    client: client, chatKey: chatKey, anchorId: anchorId, kind: .idle, ttlMs: nil, selfTag: selfTag)
+            if let selfTag = self.selfTagByAccount[chatKey.accountId] {
+                if sendIdleFirst {
+                    await self.sendFrameNow(
+                        client: client, chatKey: chatKey, anchorId: anchorId, kind: .idle, ttlMs: nil, selfTag: selfTag)
+                }
+                if sendAwayFirst {
+                    await self.sendOnlineNow(
+                        client: client, chatKey: chatKey, anchorId: anchorId, isActive: false, selfTag: selfTag)
+                }
             }
             if requireInactive, self.activeChatIds.contains(chatKey) { return }
             _ = try? await client.request("leave_webxdc_realtime", [chatKey.accountId, anchorId], as: CoreNull.self)
         }
+    }
+
+    private func sendOnlineNow(
+        client: any CoreClient, chatKey: ChatKey, anchorId: Int, isActive: Bool, selfTag: String
+    ) async {
+        let sid = sidByChat[chatKey] ?? Self.randomSidHex()
+        sidByChat[chatKey] = sid
+        let seq = seqByChat[chatKey] ?? 0
+        seqByChat[chatKey] = seq &+ 1
+        guard let body = LivePresence.encodeOnlinePayload(isActive: isActive, from: selfTag),
+            let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
+        else { return }
+        _ = try? await client.request(
+            "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
     }
 
     private func sendFrameNow(
@@ -783,9 +877,12 @@ import Observation
                         "send_webxdc_realtime_advertisement", [event.contextId, messageId], as: CoreNull.self)
                 }
             }
-            // Iroh does not replay broadcasts; re-publish active local human activity so the newly joined peer sees it.
-            if !binding.isBot, let local = localActivityByChat[binding.chatKey] {
-                enqueueSend(chatKey: binding.chatKey, anchorId: messageId, kind: local.kind, ttlMs: local.ttlMs)
+            // Iroh does not replay broadcasts; immediately re-publish online + active local human activity.
+            if !binding.isBot {
+                enqueueOnline(chatKey: binding.chatKey, anchorId: messageId, isActive: true)
+                if let local = localActivityByChat[binding.chatKey] {
+                    enqueueSend(chatKey: binding.chatKey, anchorId: messageId, kind: local.kind, ttlMs: local.ttlMs)
+                }
             }
             return
         }
@@ -798,6 +895,22 @@ import Observation
         guard let binding = bindingsByMessage[msgKey] else { return }
         if !binding.isBot && !joinedHumanChats.contains(binding.chatKey) { return }
 
+        // Handle separate in-chat `online` heartbeats for human chats without touching `activeByChat`.
+        if !binding.isBot, let frame = WebxdcRealtimeFrame.decodeControl(data),
+            let heartbeat = LivePresence.OnlineHeartbeat.parse(frame.body)
+        {
+            var seqMap = onlineLastSeqByChat[binding.chatKey] ?? [:]
+            if let prev = seqMap[frame.sid], frame.seq <= prev { return }
+            seqMap[frame.sid] = frame.seq
+            onlineLastSeqByChat[binding.chatKey] = seqMap
+            guard let selfTag = selfTagByAccount[binding.chatKey.accountId], heartbeat.from != selfTag else { return }
+            lastFrameAtByChat[binding.chatKey] = now()
+            applyOnline(
+                isActive: heartbeat.isActive, ttlMs: heartbeat.ttlMs,
+                accountId: binding.chatKey.accountId, chatId: binding.chatKey.chatId)
+            return
+        }
+
         var reducer = reducersByChat[binding.chatKey] ?? PresenceFrameReducer()
         guard let parsed = reducer.apply(data, isBot: binding.isBot, isGroup: binding.isGroup) else { return }
         reducersByChat[binding.chatKey] = reducer
@@ -807,6 +920,10 @@ import Observation
                 let selfTag = selfTagByAccount[binding.chatKey.accountId],
                 from != selfTag
             else { return }
+            // Any valid activity frame from the peer also refreshes their in-chat online state.
+            applyOnline(
+                isActive: true, ttlMs: LivePresence.onlineTTLMs,
+                accountId: binding.chatKey.accountId, chatId: binding.chatKey.chatId)
         }
         apply(event: parsed, accountId: binding.chatKey.accountId, chatId: binding.chatKey.chatId, isHuman: !binding.isBot)
     }

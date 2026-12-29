@@ -1,7 +1,8 @@
 # Digues: rules for agents
 
-Digues is a native chatmail / Delta Chat client for iPhone and Mac. Swift 6. The iPhone app (iOS 26) is SwiftUI with a
-UIKit chat history (`UICollectionView`); the Mac app (macOS 26, Apple silicon) is AppKit. The core runs in-process
+Digues is a native chatmail / Delta Chat client for iPhone and Mac. Swift 6. The iPhone app (iOS 26) is UIKit-first
+(with legacy SwiftUI containers being phased out — build all new UI in pure UIKit); the Mac app (macOS 26, Apple
+silicon) is AppKit. The core runs in-process
 through the `chatmail-swift` package (`import Chatmail`) and is reached over the same JSON-RPC API as
 `deltachat-rpc-server`. Product behaviour follows Parla, the GTK Delta Chat client.
 
@@ -27,6 +28,10 @@ through the `chatmail-swift` package (`import Chatmail`) and is reached over the
 - The app is called **Digues** everywhere: code, strings, comments, tests, commits. Only the GTK client keeps "Parla".
 - Other messengers are named only in `README.md`, `NOTICE` files and the licensing section below. App code, comments,
   tests, UI strings and commits do not name them, except the one-line attribution header required below.
+- **UIKit only for new iOS UI.** Do not write new iPhone views, screens, controls, custom drawing, or animations in
+  SwiftUI (no SwiftUI `Canvas`, `TimelineView`, or new SwiftUI view trees). Build all new iOS UI in pure UIKit
+  (`UIView`, `UIViewController`, `CoreGraphics`, `CoreAnimation`, `CADisplayLink`), using a thin `UIViewRepresentable`
+  or `UIViewControllerRepresentable` host only where an existing legacy SwiftUI screen still embeds it.
 - **No layout shift and no content flicker.** Prefill what the first frame needs, reserve sizes for content that
   arrives later, keep warm caches synchronous for the first frame, keep the scroll anchor when rows change.
 - `core-build/` and the core itself are out of scope; change the app, not the engine.
@@ -282,7 +287,10 @@ python3 scripts/check-strings.py
 - User-facing errors use `error.localizedDescription`, never `String(describing:)`.
 - The app keeps no logs. No empty `catch {}`: say in one comment what the user is left with, or use `try?` when nothing is.
 
-## SwiftUI
+## Legacy SwiftUI (do not add new SwiftUI UI)
+
+New iOS UI must be written in pure UIKit (see "UIKit only for new iOS UI" above). When maintaining existing legacy
+SwiftUI screens:
 
 - **Avoid 1 MB main-thread stack overflow on physical iPhones.** Physical iPhones give the main thread a **1 MB** stack
   (the Simulator gives **8 MB**), so long SwiftUI modifier chains (`ModifiedContent<...>`) pass Simulator tests and crash

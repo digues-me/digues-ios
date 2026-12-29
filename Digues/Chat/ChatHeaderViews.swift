@@ -33,42 +33,73 @@ struct ChatHeaderAvatarView: View {
     }
 }
 
-/// Zero-layout-shift subtitle that reserves width for human Live Status labels on frame 0 and cross-fades cleanly.
+/// Zero-layout-shift subtitle backed by UIKit/CoreGraphics/CoreAnimation (`ChatHeaderSubtitleHost`).
+/// Reserves width for human Live Status labels (including the 24pt activity indicator) on frame 0 so nothing shifts.
 struct ChatHeaderSubtitle: View {
     let status: String?
     let activity: String?
+    var activityKind: ChatActivityIndicatorKind? = nil
+    var isOnline: Bool = false
     let reserveHumanLabels: Bool
     let font: Font
+    let uiFont: UIFont
     var alignment: Alignment = .center
 
     @Environment(\.diguesTheme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var uiState: ChatHeaderSubtitleUIView.State {
+        if let activity {
+            return .init(text: activity, indicator: activityKind, isAccent: true)
+        }
+        if isOnline {
+            return .init(text: LivePresence.onlineLabel, indicator: nil, isAccent: true)
+        }
+        return .init(text: status ?? "", indicator: nil, isAccent: false)
+    }
+
+    private var textAlignment: NSTextAlignment {
+        alignment == .leading ? .left : .center
+    }
 
     var body: some View {
         ZStack(alignment: alignment) {
+            // Hidden frame-0 width & height reserve so the glass pill never resizes on transitions.
             if reserveHumanLabels {
                 ForEach(LivePresence.reserveLabels, id: \.self) { label in
-                    Text(label)
-                        .font(font)
-                        .lineLimit(1)
-                        .hidden()
-                        .accessibilityHidden(true)
+                    HStack(spacing: 0) {
+                        if label != LivePresence.onlineLabel {
+                            Color.clear.frame(
+                                width: ChatActivityIndicatorUIView.indicatorSize.width,
+                                height: ChatActivityIndicatorUIView.indicatorSize.height)
+                        }
+                        Text(label).font(font).lineLimit(1)
+                    }
+                    .hidden()
+                    .accessibilityHidden(true)
                 }
             }
-            Text(status ?? "")
-                .font(font)
-                .foregroundStyle(theme.chrome.navBarSecondaryText)
-                .lineLimit(1)
-                .opacity(activity == nil ? 1 : 0)
-            Text(activity ?? "")
-                .font(font)
-                .foregroundStyle(theme.accent)
-                .lineLimit(1)
-                .opacity(activity == nil ? 0 : 1)
+            HStack(spacing: 0) {
+                if uiState.indicator != nil {
+                    Color.clear.frame(
+                        width: ChatActivityIndicatorUIView.indicatorSize.width,
+                        height: ChatActivityIndicatorUIView.indicatorSize.height)
+                }
+                Text(uiState.text.isEmpty ? " " : uiState.text).font(font).lineLimit(1)
+            }
+            .hidden()
+            .accessibilityHidden(true)
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: activity)
+        .overlay {
+            ChatHeaderSubtitleHost(
+                state: uiState,
+                font: uiFont,
+                secondaryColor: UIColor(theme.chrome.navBarSecondaryText),
+                accentColor: UIColor(theme.accent),
+                alignment: textAlignment
+            )
+        }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(activity ?? status ?? "")
+        .accessibilityLabel(uiState.text)
     }
 }
 
@@ -78,6 +109,8 @@ struct ChatHeaderToolbar: ToolbarContent {
     let seed: ChatListItem?
     let subtitle: String?
     var activitySubtitle: String? = nil
+    var activityKind: ChatActivityIndicatorKind? = nil
+    var isOnline: Bool = false
     var reserveLiveStatusWidth: Bool = false
     var effectiveStyle: ChatHeaderStyle? = nil
     var isOneToOneBotChat: Bool = false
@@ -135,6 +168,8 @@ struct ChatHeaderToolbar: ToolbarContent {
                     seed: seed,
                     subtitle: subtitle,
                     activitySubtitle: activitySubtitle,
+                    activityKind: activityKind,
+                    isOnline: isOnline,
                     reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     hasTwoTrailingActions: resolvedActions.count >= 2,
@@ -153,6 +188,8 @@ struct ChatHeaderToolbar: ToolbarContent {
                     seed: seed,
                     subtitle: subtitle,
                     activitySubtitle: activitySubtitle,
+                    activityKind: activityKind,
+                    isOnline: isOnline,
                     reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     tabRouter: tabRouter,
@@ -258,6 +295,8 @@ struct ChatCenteredHeaderView: View {
     let seed: ChatListItem?
     let subtitle: String?
     var activitySubtitle: String? = nil
+    var activityKind: ChatActivityIndicatorKind? = nil
+    var isOnline: Bool = false
     var reserveLiveStatusWidth: Bool = false
     var isBotHeader: Bool = false
     var botAvatar: BotAvatar? = nil
@@ -302,7 +341,7 @@ struct ChatCenteredHeaderView: View {
             .zIndex(1)
 
             // Fixed-chrome pill: sleek single-line capsule for bots when idle, expands smoothly for live presence.
-            let shownSubtitle = activitySubtitle ?? subtitle
+            let shownSubtitle = activitySubtitle ?? (isOnline ? LivePresence.onlineLabel : subtitle)
             let compactBotPill = isBotHeader && shownSubtitle == nil
             let pillHeight: CGFloat = compactBotPill ? 32 : (isBotHeader ? 44 : 48)
             let pillRadius: CGFloat = isBotHeader ? pillHeight / 2 : 22
@@ -316,12 +355,16 @@ struct ChatCenteredHeaderView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if subtitle != nil || activitySubtitle != nil {
+                if subtitle != nil || activitySubtitle != nil || isOnline {
+                    let subSize: CGFloat = isBotHeader ? 11.5 : 12
                     ChatHeaderSubtitle(
                         status: subtitle,
                         activity: activitySubtitle,
+                        activityKind: activityKind,
+                        isOnline: !isBotHeader && isOnline,
                         reserveHumanLabels: !isBotHeader && reserveLiveStatusWidth,
-                        font: DiguesSystemFont.font(size: isBotHeader ? 11.5 : 12, weight: .medium),
+                        font: DiguesSystemFont.font(size: subSize, weight: .medium),
+                        uiFont: DiguesSystemFont.uiFont(size: subSize, weight: .medium),
                         alignment: .center
                     )
                 }
@@ -373,6 +416,8 @@ private struct ChatCapsuleHeaderView: View {
     let seed: ChatListItem?
     let subtitle: String?
     var activitySubtitle: String? = nil
+    var activityKind: ChatActivityIndicatorKind? = nil
+    var isOnline: Bool = false
     var reserveLiveStatusWidth: Bool = false
     let isDeviceChat: Bool
     let hasTwoTrailingActions: Bool
@@ -397,12 +442,15 @@ private struct ChatCapsuleHeaderView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if subtitle != nil || activitySubtitle != nil {
+                if subtitle != nil || activitySubtitle != nil || isOnline {
                     ChatHeaderSubtitle(
                         status: subtitle,
                         activity: activitySubtitle,
+                        activityKind: activityKind,
+                        isOnline: isOnline,
                         reserveHumanLabels: reserveLiveStatusWidth,
                         font: DiguesTypography.navSubtitle,
+                        uiFont: DiguesSystemFont.uiFont(size: 12, weight: .medium),
                         alignment: .leading
                     )
                 }
@@ -438,6 +486,8 @@ private struct ChatClassicTitleView: View {
     let seed: ChatListItem?
     let subtitle: String?
     var activitySubtitle: String? = nil
+    var activityKind: ChatActivityIndicatorKind? = nil
+    var isOnline: Bool = false
     var reserveLiveStatusWidth: Bool = false
     let isDeviceChat: Bool
     let tabRouter: TabRouter?
@@ -458,12 +508,15 @@ private struct ChatClassicTitleView: View {
                         VerifiedBadgeView(kind: .deviceSystem, size: 15)
                     }
                 }
-                if subtitle != nil || activitySubtitle != nil {
+                if subtitle != nil || activitySubtitle != nil || isOnline {
                     ChatHeaderSubtitle(
                         status: subtitle,
                         activity: activitySubtitle,
+                        activityKind: activityKind,
+                        isOnline: isOnline,
                         reserveHumanLabels: reserveLiveStatusWidth,
                         font: DiguesTypography.navSubtitle,
+                        uiFont: DiguesSystemFont.uiFont(size: 12, weight: .medium),
                         alignment: .center
                     )
                 }

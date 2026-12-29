@@ -246,6 +246,8 @@ private struct ChatScreenContent: View {
                     seed: seed,
                     subtitle: baseSubtitle,
                     activitySubtitle: activitySubtitle,
+                    activityKind: activityIndicatorKind,
+                    isOnline: isPeerOnline,
                     reserveLiveStatusWidth: reserveLiveStatusWidth,
                     isDeviceChat: isDeviceChat,
                     tabRouter: tabRouter,
@@ -386,6 +388,8 @@ private struct ChatScreenContent: View {
                     seed: seed,
                     subtitle: baseSubtitle,
                     activitySubtitle: activitySubtitle,
+                    activityKind: activityIndicatorKind,
+                    isOnline: isPeerOnline,
                     reserveLiveStatusWidth: reserveLiveStatusWidth,
                     effectiveStyle: effectiveHeaderStyle,
                     isOneToOneBotChat: showsBotConfigButton,
@@ -853,6 +857,8 @@ private struct ChatScreenContent: View {
         let seed: ChatListItem?
         let subtitle: String?
         let activitySubtitle: String?
+        let activityKind: ChatActivityIndicatorKind?
+        let isOnline: Bool
         let reserveLiveStatusWidth: Bool
         let isDeviceChat: Bool
         let tabRouter: TabRouter?
@@ -936,6 +942,8 @@ private struct ChatScreenContent: View {
                         seed: seed,
                         subtitle: subtitle,
                         activitySubtitle: activitySubtitle,
+                        activityKind: activityKind,
+                        isOnline: isOnline,
                         reserveLiveStatusWidth: reserveLiveStatusWidth,
                         isBotHeader: store.isOneToOneBotChat,
                         botAvatar: BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId),
@@ -2087,6 +2095,15 @@ private struct ChatScreenContent: View {
 
     private var activitySubtitle: String? {
         activePresence?.displayText
+    }
+
+    private var activityIndicatorKind: ChatActivityIndicatorKind? {
+        activePresence.flatMap { ChatActivityIndicatorKind(presenceKind: $0.kind) }
+    }
+
+    private var isPeerOnline: Bool {
+        store.chat?.chatType == "Single" && store.peer?.isBot != true
+            && PresenceStore.shared.isOnline(accountId: store.accountId, chatId: store.chatId)
     }
 
     private var reserveLiveStatusWidth: Bool {
