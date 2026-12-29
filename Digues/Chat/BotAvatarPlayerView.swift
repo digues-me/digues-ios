@@ -211,10 +211,11 @@ import UIKit
 
         let incomingPlayer = player(forIsA: incomingIsA)
         let incomingDeck = deck(forIsA: incomingIsA)
+        let outgoingDeck = deck(forIsA: outgoingIsA)
         incomingPlayer.play()
 
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.24)
+        CATransaction.setAnimationDuration(0.12)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
         CATransaction.setCompletionBlock { [weak self] in
             Task { @MainActor [weak self] in
@@ -223,7 +224,10 @@ import UIKit
             }
         }
         incomingDeck.opacity = 1
+        outgoingDeck.opacity = 0
         CATransaction.commit()
+        // Hide static poster immediately once the first video frame is revealing so transparent pixels never show a ghost wolf underneath.
+        posterImageView.isHidden = true
     }
 
     private func finishTransition(incomingIsA: Bool, outgoingIsA: Bool) {
@@ -246,6 +250,7 @@ import UIKit
         deckA.opacity = 0
         deckB.opacity = 0
         CATransaction.commit()
+        posterImageView.isHidden = false
     }
 
     private func updatePlaybackState() {
@@ -416,6 +421,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
                 CATransaction.setAnimationDuration(0.18)
                 self.playerLayer.opacity = 1
                 CATransaction.commit()
+                self.posterImageView.isHidden = true
             }
         }
         player.play()
@@ -434,6 +440,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
         CATransaction.setDisableActions(true)
         playerLayer.opacity = 0
         CATransaction.commit()
+        posterImageView.isHidden = false
         BotAvatarListPlaybackPool.shared.release(id: poolId)
     }
 
