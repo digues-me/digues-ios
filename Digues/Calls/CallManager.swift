@@ -285,6 +285,7 @@ class CallManager: CallCoordinator {
         audio.lockForConfiguration()
         defer { audio.unlockForConfiguration() }
         try? audio.setActive(false)
+        AppAudioSession.configureAmbient()
     }
 
     private func configureAudio(video: Bool) {
@@ -337,5 +338,6 @@ extension CallManager: @preconcurrency CXProviderDelegate {
     func provider(_ provider: CXProvider, didDeactivate audioSession: AVAudioSession) {
         audio.audioSessionDidDeactivate(audioSession)
         audio.isAudioEnabled = false
+        AppAudioSession.configureAmbient(audioSession)
     }
 }

@@ -38,17 +38,18 @@ final class VoicePlayback {
     }
 
     func stop() {
+        let wasPlaying = playing
+        playing = false
         clock?.cancel()
         player?.stop()
         setEarMode(false)
-        if playing { deactivate() }
+        if wasPlaying { deactivate() }
         player = nil
         url = nil
         messageID = nil
         sender = nil
         position = 0
         duration = 0
-        playing = false
     }
 
     func toggle(_ file: URL, messageID: Int?, sender: String? = nil) throws {
@@ -146,7 +147,7 @@ final class VoicePlayback {
     }
 
     private func deactivate() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AppAudioSession.deactivateAndRestoreAmbient()
     }
 }
 

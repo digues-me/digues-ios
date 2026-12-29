@@ -293,6 +293,6 @@ enum RecordingAudioSession {
 
     @MainActor static func release() {
         VoicePlayback.shared.endRecording()
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AppAudioSession.deactivateAndRestoreAmbient()
     }
 }

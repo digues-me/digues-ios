@@ -30,6 +30,10 @@ final class VideoPlayback {
     isolated deinit {
         if let timeObserver { player.removeTimeObserver(timeObserver) }
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
+        if isPlaying {
+            player.pause()
+            AppAudioSession.deactivateAndRestoreAmbient()
+        }
     }
 
     var progress: Double { duration > 0 ? min(1, time / duration) : 0 }
@@ -41,9 +45,11 @@ final class VideoPlayback {
         isPlaying = true
     }
 
-    func pause() {
+    func pause(deactivateAudioSession: Bool = true) {
+        let wasPlaying = isPlaying
         player.pause()
         isPlaying = false
+        if wasPlaying, deactivateAudioSession { AppAudioSession.deactivateAndRestoreAmbient() }
     }
 
     func toggle() { isPlaying ? pause() : play() }
@@ -72,6 +78,7 @@ final class VideoPlayback {
     private func finished() {
         isPlaying = false
         time = duration
+        AppAudioSession.deactivateAndRestoreAmbient()
     }
 }
 

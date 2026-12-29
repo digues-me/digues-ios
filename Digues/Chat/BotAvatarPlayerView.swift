@@ -13,10 +13,19 @@ import UIKit
 
     static func configureSilentPlayer(_ player: AVPlayer) {
         player.isMuted = true
+        player.volume = 0
         player.preventsDisplaySleepDuringVideoPlayback = false
         player.allowsExternalPlayback = false
         player.audiovisualBackgroundPlaybackPolicy = .pauses
         player.actionAtItemEnd = .none
+        if #available(iOS 27.0, *) {
+            // Completes asynchronously, so `.ambient` remains required as the fallback for the initial `play()`.
+            player.setDisconnectedFromSystemAudio(true)
+        }
+    }
+
+    static func prepareForSilentPlayback() {
+        AppAudioSession.ensureAmbientIfSoloAmbient()
     }
 }
 
@@ -258,6 +267,7 @@ import UIKit
         CATransaction.commit()
 
         // Start playback immediately so AVPlayerLayer decodes and renders frame 0 before `isReadyForDisplay` fires.
+        BotAvatarPlaybackPolicy.prepareForSilentPlayback()
         incomingPlayer.play()
 
         if incomingDeck.isReadyForDisplay {
@@ -360,6 +370,7 @@ import UIKit
                 CATransaction.commit()
                 posterImageView.isHidden = true
             }
+            BotAvatarPlaybackPolicy.prepareForSilentPlayback()
             activePlayer.play()
         } else if let url = currentURL {
             startClip(url: url, loop: currentLoop)
@@ -493,6 +504,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
             return
         }
         guard queuePlayer == nil else {
+            BotAvatarPlaybackPolicy.prepareForSilentPlayback()
             queuePlayer?.play()
             return
         }
@@ -500,6 +512,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
 
         let player = AVQueuePlayer()
         BotAvatarPlaybackPolicy.configureSilentPlayer(player)
+        BotAvatarPlaybackPolicy.prepareForSilentPlayback()
         let template = AVPlayerItem(url: url)
         let looper = AVPlayerLooper(player: player, templateItem: template)
         self.queuePlayer = player

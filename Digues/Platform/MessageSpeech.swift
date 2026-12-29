@@ -34,6 +34,9 @@ final class MessageSpeech {
     /// The speed changed while paused: resume starts over from the word reached.
     @ObservationIgnored private var restart = false
 
+    /// True while server TTS owns the shared `AVAudioSession` (system speech uses its own session).
+    var usesAppAudioSession: Bool { playing && player != nil }
+
     func isReading(_ message: ChatMessage, accountId: Int) -> Bool {
         item?.accountId == accountId && item?.messageID == message.id
     }
@@ -62,8 +65,12 @@ final class MessageSpeech {
                 progressTask?.cancel()
                 progressTask = nil
                 playing = false
+                AppAudioSession.deactivateAndRestoreAmbient()
             } else {
                 VoicePlayback.shared.stop()
+                let session = AVAudioSession.sharedInstance()
+                try? session.setCategory(.playback, mode: .spokenAudio)
+                try? session.setActive(true)
                 player.rate = Float(VoicePlayback.shared.speed)
                 player.play()
                 playing = true
@@ -116,10 +123,12 @@ final class MessageSpeech {
         fetchTask = nil
         progressTask?.cancel()
         progressTask = nil
+        let hadAudioPlayer = player != nil
         player?.delegate = nil
         player?.stop()
         player = nil
         playerDelegate = nil
+        if hadAudioPlayer { AppAudioSession.deactivateAndRestoreAmbient() }
         synthesizer?.delegate = nil
         synthesizer?.stopSpeaking(at: .immediate)
         synthesizer = nil
@@ -147,15 +156,19 @@ final class MessageSpeech {
     }
 
     private func startAudioPlayer(with data: Data, generation token: Int) throws {
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .spokenAudio)
-        try? session.setActive(true)
         let audioPlayer = try AVAudioPlayer(data: data)
         audioPlayer.enableRate = true
         audioPlayer.rate = Float(VoicePlayback.shared.speed)
         let delegate = PlayerDelegate(generation: token)
         audioPlayer.delegate = delegate
-        guard audioPlayer.prepareToPlay(), audioPlayer.play() else {
+        guard audioPlayer.prepareToPlay() else {
+            throw OpenAISpeechClient.SpeechError.emptyAudio
+        }
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .spokenAudio)
+        try? session.setActive(true)
+        guard audioPlayer.play() else {
+            AppAudioSession.deactivateAndRestoreAmbient()
             throw OpenAISpeechClient.SpeechError.emptyAudio
         }
         self.player = audioPlayer

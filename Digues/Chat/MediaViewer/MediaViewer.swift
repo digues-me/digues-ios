@@ -161,10 +161,11 @@ struct MediaViewer: View {
     }
 
     private func playCurrent() {
-        playbacks.pauseAll()
+        let willPlayNext = current?.viewType == "Video" && PowerSaving.shared.allows(.autoplayVideos)
+        playbacks.pauseAll(deactivateAudioSession: !willPlayNext)
         guard let current else { return }
         playbacks.keep(neighbourhood)
-        if PowerSaving.shared.allows(.autoplayVideos) { playbacks.players[current.id]?.play() }
+        if willPlayNext { playbacks.players[current.id]?.play() }
     }
 
     private func heroImage(_ message: ChatMessage) -> UIImage? {
@@ -506,11 +507,13 @@ final class PlaybackCache {
                 ?? VideoPlayback(url: URL(fileURLWithPath: file), durationMs: message.duration)
         }
         guard Set(kept.keys) != Set(players.keys) else { return }
-        for (id, playback) in players where kept[id] == nil { playback.pause() }
+        for (id, playback) in players where kept[id] == nil { playback.pause(deactivateAudioSession: false) }
         players = kept
     }
 
-    func pauseAll() { for player in players.values { player.pause() } }
+    func pauseAll(deactivateAudioSession: Bool = true) {
+        for player in players.values { player.pause(deactivateAudioSession: deactivateAudioSession) }
+    }
 }
 
 enum MediaViewerFormat {
