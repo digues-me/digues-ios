@@ -338,7 +338,7 @@ struct ChatCenteredHeaderView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Profile")
-            .zIndex(1)
+            .zIndex(0)
 
             // Fixed-chrome pill: sleek single-line capsule for bots when idle, expands smoothly for live presence.
             let shownSubtitle = activitySubtitle ?? (isOnline ? LivePresence.onlineLabel : subtitle)
@@ -386,6 +386,7 @@ struct ChatCenteredHeaderView: View {
                 interactive: true
             )
             .modifier(BotPillShadow(isOn: isBotHeader))
+            .zIndex(1)
             .animation(.easeInOut(duration: 0.2), value: isBotHeader ? shownSubtitle : nil)
             .background { ProfileZoomSource(router: tabRouter, kind: .title) }
             .opacity(tabRouter?.profileSources.inFlight != true ? 1 : 0)
