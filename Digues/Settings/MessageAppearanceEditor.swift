@@ -65,10 +65,13 @@ struct MessageAppearanceEditor: View {
         .font(DiguesTypography.listRowTitle)
         .foregroundStyle(theme.list.primaryText)
         .frame(minHeight: 52)
-        if draft.textSize != nil {
+        Group {
             DiguesHairline()
             textSizeSlider
         }
+        .opacity(draft.textSize == nil ? 0 : 1)
+        .allowsHitTesting(draft.textSize != nil)
+        .accessibilityHidden(draft.textSize == nil)
     }
 
     private var textSizeSlider: some View {

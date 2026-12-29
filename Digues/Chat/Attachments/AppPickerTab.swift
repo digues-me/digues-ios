@@ -65,24 +65,28 @@ struct AppPickerTab: View {
                     .autocorrectionDisabled()
             }
             .listRowBackground(theme.list.blockCardBackground)
-            if trimmedQuery.isEmpty, let recent, !recent.isEmpty {
-                Section("Recently Used") { recentStrip(recent) }
-                    .listRowBackground(theme.list.blockCardBackground)
-            }
-            Section {
-                catalogueRows
-            } header: {
-                Picker("Category", selection: $category) {
-                    Text("All").tag(Category.all)
-                    Text("Tools").tag(Category.tools)
-                    Text("Games").tag(Category.games)
+            if let recent {
+                if trimmedQuery.isEmpty, !recent.isEmpty {
+                    Section("Recently Used") { recentStrip(recent) }
+                        .listRowBackground(theme.list.blockCardBackground)
                 }
-                .pickerStyle(.segmented)
-                .textCase(nil)
-                .padding(.bottom, 8)
-                .listRowInsets(EdgeInsets())
+                Section {
+                    catalogueRows
+                } header: {
+                    Picker("Category", selection: $category) {
+                        Text("All").tag(Category.all)
+                        Text("Tools").tag(Category.tools)
+                        Text("Games").tag(Category.games)
+                    }
+                    .pickerStyle(.segmented)
+                    .textCase(nil)
+                    .padding(.bottom, 8)
+                    .listRowInsets(EdgeInsets())
+                }
+                .listRowBackground(theme.list.blockCardBackground)
+            } else {
+                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 12)
             }
-            .listRowBackground(theme.list.blockCardBackground)
         }
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
@@ -205,36 +209,42 @@ struct AppPickerTab: View {
 
         var body: some View {
             VStack(spacing: 16) {
-                switch choice {
-                case .catalogue(let app):
-                    CatalogueIcon(app: app, size: 72, fetch: fetch)
-                    header(app.name, subtitle: app.summary)
-                    if let size = app.size {
-                        Text(size, format: .byteCount(style: .file))
-                            .font(DiguesFont(size: 13))
-                            .foregroundStyle(theme.list.secondaryText)
+                ScrollView {
+                    VStack(spacing: 16) {
+                        switch choice {
+                        case .catalogue(let app):
+                            CatalogueIcon(app: app, size: 72, fetch: fetch)
+                            header(app.name, subtitle: app.summary)
+                            if let size = app.size {
+                                Text(size, format: .byteCount(style: .file))
+                                    .font(DiguesFont(size: 13))
+                                    .foregroundStyle(theme.list.secondaryText)
+                            }
+                            if !app.details.isEmpty {
+                                Text(verbatim: app.details)
+                                    .font(DiguesFont(size: 15))
+                                    .foregroundStyle(theme.list.primaryText)
+                                    .multilineTextAlignment(.center)
+                            }
+                        case .recent(let message):
+                            let name =
+                                WebxdcStore.shared.info(accountId: accountId, messageId: message.id)?.name ?? message.fileName
+                                ?? ""
+                            WebxdcIcon(
+                                image: WebxdcStore.shared.icon(accountId: accountId, messageId: message.id), name: name, size: 72)
+                            header(name, subtitle: "")
+                        }
                     }
-                    if !app.details.isEmpty {
-                        Text(verbatim: app.details)
-                            .font(DiguesFont(size: 15))
-                            .foregroundStyle(theme.list.primaryText)
-                            .multilineTextAlignment(.center)
-                            .lineLimit(6)
-                    }
-                case .recent(let message):
-                    let name =
-                        WebxdcStore.shared.info(accountId: accountId, messageId: message.id)?.name ?? message.fileName ?? ""
-                    WebxdcIcon(image: WebxdcStore.shared.icon(accountId: accountId, messageId: message.id), name: name, size: 72)
-                    header(name, subtitle: "")
+                    .frame(maxWidth: .infinity)
                 }
-                Spacer(minLength: 0)
+                .scrollBounceBehavior(.basedOnSize)
                 Button(action: send) {
                     Text("Send to \(chatName)").lineLimit(1)
                 }
                 .buttonStyle(.primary)
             }
             .padding(24)
-            .presentationDetents([.medium])
+            .presentationDetents([.medium, .large])
             .presentationDragIndicator(.visible)
         }
 

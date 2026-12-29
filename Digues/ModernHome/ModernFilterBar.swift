@@ -33,6 +33,7 @@ final class ModernFilterBar: UIView {
     private var inactiveBackings: [UIView] = []
     /// Retained strongly because `UIContextMenuInteraction.delegate` is weak.
     private(set) var menuBridges: [ContextMenuBridge] = []
+    private var needsCentering = false
     private var progress: CGFloat = 0
     private var currentTheme = DiguesTheme.classic
 
@@ -88,6 +89,13 @@ final class ModernFilterBar: UIView {
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard needsCentering, scrollView.bounds.width > 0 else { return }
+        scrollView.layoutIfNeeded()
+        scrollLensIntoView(animated: false)
+    }
 
     func update(pills: [Pill], selectedId: String) {
         let structureChanged = pills.map(\.id) != self.pills.map(\.id) || pills.map(\.hasMenu) != self.pills.map(\.hasMenu)
@@ -149,7 +157,11 @@ final class ModernFilterBar: UIView {
             scrollLensIntoView(animated: false)
         } else if contentChanged || selectionChanged {
             applyContent()
-            guard !tracksPagerProgress, selectionChanged, let index = pills.firstIndex(where: { $0.id == selectedId }) else {
+            guard selectionChanged else {
+                if needsCentering { layoutIfNeeded() }
+                return
+            }
+            guard !tracksPagerProgress, let index = pills.firstIndex(where: { $0.id == selectedId }) else {
                 return
             }
             layoutIfNeeded()
@@ -201,6 +213,7 @@ final class ModernFilterBar: UIView {
         let inactiveFont = DiguesSystemFont.uiFont(size: fontSize, weight: .medium)
         let activeFont = DiguesSystemFont.uiFont(size: fontSize, weight: .semibold)
         let badgeFont = DiguesSystemFont.uiFont(size: 12, weight: .semibold)
+        let wasCentered = scrollView.bounds.width <= 0 || abs(scrollView.contentOffset.x - centeredOffsetX()) < 1
 
         for (index, pill) in pills.enumerated() where index < orderedPills.count {
             inactiveBackings[index].backgroundColor = inactiveBackground
@@ -222,7 +235,14 @@ final class ModernFilterBar: UIView {
                 badgeTextColor: badgeText,
                 badgeFont: badgeFont)
             // Reserve each pill's semibold width so selecting it never shifts its neighbours.
-            widthConstraints[index].constant = ceil(activePill.intrinsicContentSize.width)
+            let width = ceil(activePill.intrinsicContentSize.width)
+            if widthConstraints[index].constant != width {
+                widthConstraints[index].constant = width
+                if wasCentered, progress == progress.rounded(), !scrollView.isTracking, !scrollView.isDecelerating {
+                    needsCentering = true
+                    setNeedsLayout()
+                }
+            }
             pillView.accessibilityLabel = pill.title
             pillView.accessibilityValue = pill.unreadCount > 0 ? String(localized: "\(pill.unreadCount) unread") : nil
             if pill.id == selectedId {
@@ -281,7 +301,8 @@ final class ModernFilterBar: UIView {
     }
 
     private func scrollLensIntoView(animated: Bool) {
-        guard scrollView.bounds.width > 0 else { return }
+        needsCentering = scrollView.bounds.width <= 0
+        guard !needsCentering, !scrollView.isTracking, !scrollView.isDecelerating else { return }
         scrollView.setContentOffset(CGPoint(x: centeredOffsetX(), y: 0), animated: animated)
     }
 
@@ -362,7 +383,7 @@ final class ModernFilterBar: UIView {
 
             badgeLabel.translatesAutoresizingMaskIntoConstraints = false
             badgeLabel.textAlignment = .center
-            badgeLabel.setContentHuggingPriority(.required, for: .horizontal)
+            badgeLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
             badgeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
             badgeContainer.addSubview(badgeLabel)
 
@@ -381,9 +402,15 @@ final class ModernFilterBar: UIView {
             badgeLeadingConstraint = badgeLabel.leadingAnchor.constraint(equalTo: badgeContainer.leadingAnchor)
             badgeTrailingConstraint = badgeLabel.trailingAnchor.constraint(equalTo: badgeContainer.trailingAnchor)
 
+            let dotWidth = dotView.widthAnchor.constraint(equalToConstant: Self.dotSize)
+            let badgeWidth = badgeContainer.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.badgeHeight)
+            dotWidth.priority = UILayoutPriority(999)
+            badgeWidth.priority = UILayoutPriority(999)
+            badgeLeadingConstraint.priority = UILayoutPriority(999)
+            badgeTrailingConstraint.priority = UILayoutPriority(999)
             NSLayoutConstraint.activate([
                 heightAnchor.constraint(greaterThanOrEqualToConstant: Self.baseHeight),
-                dotView.widthAnchor.constraint(equalToConstant: Self.dotSize),
+                dotWidth,
                 dotView.heightAnchor.constraint(equalToConstant: Self.dotSize),
 
                 contentStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 7),
@@ -394,7 +421,8 @@ final class ModernFilterBar: UIView {
                 centerXConstraint,
 
                 badgeContainer.heightAnchor.constraint(equalToConstant: Self.badgeHeight),
-                badgeContainer.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.badgeHeight),
+                badgeWidth,
+                badgeLabel.centerXAnchor.constraint(equalTo: badgeContainer.centerXAnchor),
                 badgeLeadingConstraint,
                 badgeTrailingConstraint,
                 badgeLabel.centerYAnchor.constraint(equalTo: badgeContainer.centerYAnchor),

@@ -556,10 +556,7 @@ private struct ThemeStrip: View {
                         pair: defaultBubble,
                         isSelected: selectedThemeId == AppearanceSettings.defaultThemeId
                     ) {
-                        onSelect(nil)
-                        withAnimation(.easeInOut(duration: 0.25)) {
-                            proxy.scrollTo(AppearanceSettings.defaultThemeId, anchor: .center)
-                        }
+                        select(nil, proxy: proxy)
                     }
                     .id(AppearanceSettings.defaultThemeId)
 
@@ -569,10 +566,7 @@ private struct ThemeStrip: View {
                             pair: option.pair,
                             isSelected: selectedThemeId == option.id
                         ) {
-                            onSelect(option.id)
-                            withAnimation(.easeInOut(duration: 0.25)) {
-                                proxy.scrollTo(option.id, anchor: .center)
-                            }
+                            select(option.id, proxy: proxy)
                         }
                         .id(option.id)
                     }
@@ -586,11 +580,20 @@ private struct ThemeStrip: View {
                 }
             }
             .onChange(of: selectedThemeId) { _, newValue in
-                guard let newValue else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    proxy.scrollTo(newValue, anchor: .center)
-                }
+                if let newValue { center(newValue, proxy: proxy) }
             }
+        }
+    }
+
+    private func select(_ id: String?, proxy: ScrollViewProxy) {
+        let target = id ?? AppearanceSettings.defaultThemeId
+        if selectedThemeId == target { center(target, proxy: proxy) }
+        onSelect(id)
+    }
+
+    private func center(_ id: String, proxy: ScrollViewProxy) {
+        withAnimation(.easeInOut(duration: 0.25)) {
+            proxy.scrollTo(id, anchor: .center)
         }
     }
 }

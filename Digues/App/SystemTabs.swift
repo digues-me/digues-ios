@@ -348,11 +348,17 @@ final class TabNavigationController: UINavigationController, UINavigationControl
 
     /// Back to a root whose own view draws the header (no `UINavigationBar`): attach a pixel-exact copy of the
     /// leaving screen's bar to `from.view` so it slides 1:1 with the screen with zero vertical jump or glass pop.
+    /// The copy is the whole bar region with the content under it, so glass shadows aren't clipped and, being opaque,
+    /// it hides the real bar it overlaps for a frame on a cancelled swipe instead of drawing the glass twice.
     private func slideBarLeaving(_ from: UIViewController, coordinator: UIViewControllerTransitionCoordinator) {
-        guard let leaving = BarMaterialize.copy(of: navigationBar, in: from.view) else {
+        let region = CGRect(x: 0, y: 0, width: view.bounds.width, height: navigationBar.frame.maxY + 24)
+        guard let leaving = view.resizableSnapshotView(from: region, afterScreenUpdates: false, withCapInsets: .zero) else {
             setNavigationBarHidden(true, animated: true)
             return
         }
+        leaving.frame = from.view.convert(region, from: view)
+        leaving.isUserInteractionEnabled = false
+        from.view.addSubview(leaving)
         let inset = from.additionalSafeAreaInsets
         let barContribution = max(0, from.view.safeAreaInsets.top - view.safeAreaInsets.top - inset.top)
         from.additionalSafeAreaInsets.top += barContribution > 0 ? barContribution : navigationBar.frame.height
@@ -881,9 +887,9 @@ extension UIApplication {
 /// How a bar appears or leaves in place during a push or pop: opacity on a 0.32s spring without bounce
 /// (the system's toolbar glass blur needs private filters, so it is left out).
 @MainActor private enum BarMaterialize {
-    /// A still copy of `bar`, fixed in `container` above the sliding screens (or attached to `container` on top).
+    /// A still copy of `bar`, fixed in `container` above the sliding screens.
     /// The bar's own mask, which hides it while its copy stands in, is left out: its subviews are copied one by one.
-    static func copy(of bar: UIView, in container: UIView, below sibling: UIView? = nil) -> UIView? {
+    static func copy(of bar: UIView, in container: UIView, below sibling: UIView) -> UIView? {
         let copy = UIView()
         for subview in bar.subviews where !subview.isHidden {
             guard let part = subview.snapshotView(afterScreenUpdates: false) else { continue }
@@ -893,11 +899,7 @@ extension UIApplication {
         guard !copy.subviews.isEmpty else { return nil }
         copy.frame = container.convert(bar.bounds, from: bar)
         copy.isUserInteractionEnabled = false
-        if let sibling {
-            container.insertSubview(copy, belowSubview: sibling)
-        } else {
-            container.addSubview(copy)
-        }
+        container.insertSubview(copy, belowSubview: sibling)
         return copy
     }
 

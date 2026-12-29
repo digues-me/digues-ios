@@ -79,42 +79,39 @@ struct PrivacySettingsView: View {
                 .onChange(of: sendsLinkPreviews) { _, on in if !on { LinkPreviewStore.cancelAll() } }
                 .onChange(of: linkPreviewsEnabled) { _, on in if !on { LinkPreviewStore.cancelAll() } }
                 Section {
-                    Toggle(isOn: $cleanPastedLinks.animation()) {
+                    Toggle(isOn: $cleanPastedLinks) {
                         SettingsRowText("Pasted Links", detail: "Cleans links when you paste them")
                     }
                     .tint(theme.list.switchOn)
                     .onChange(of: cleanPastedLinks) { _, _ in PastedLinkCleaner.mirrorPreferenceToAppGroup() }
-                    Toggle(isOn: $cleanReceivedLinks.animation()) {
+                    Toggle(isOn: $cleanReceivedLinks) {
                         SettingsRowText("Received Links", detail: "Cleans links in messages you receive")
                     }
                     .tint(theme.list.switchOn)
-                    if cleanPastedLinks || cleanReceivedLinks {
-                        Button {
-                            filterURL = TrackingFilterStore.shared.address
-                            editingFilter = true
-                        } label: {
-                            filterListRow
-                        }
-                        .disabled(download != nil)
-                        if let filterError { Text(filterError).foregroundStyle(.secondary) }
+                    Button {
+                        filterURL = TrackingFilterStore.shared.address
+                        editingFilter = true
+                    } label: {
+                        filterListRow
                     }
+                    .disabled(download != nil || !(cleanPastedLinks || cleanReceivedLinks))
+                    if let filterError { Text(filterError).foregroundStyle(.secondary) }
                 } header: {
                     Text("Remove Tracking")
                 } footer: {
                     Text("Received messages are cleaned on this device only. The original stays in the message menu")
                 }
                 Section {
-                    Toggle(isOn: $opensLinksInApp.animation()) {
+                    Toggle(isOn: $opensLinksInApp) {
                         SettingsRowText("In-App Browser", detail: "Turn off to use your default browser")
                     }
                     .tint(theme.list.switchOn)
                     // The default browser hands links to their apps itself, so the choice only applies inside Digues.
-                    if opensLinksInApp {
-                        Toggle(isOn: $opensLinksInApps) {
-                            SettingsRowText("Open in Apps", detail: "Use the site's app")
-                        }
-                        .tint(theme.list.switchOn)
+                    Toggle(isOn: $opensLinksInApps) {
+                        SettingsRowText("Open in Apps", detail: "Use the site's app")
                     }
+                    .tint(theme.list.switchOn)
+                    .disabled(!opensLinksInApp)
                 } header: {
                     Text("Opening Links")
                 }

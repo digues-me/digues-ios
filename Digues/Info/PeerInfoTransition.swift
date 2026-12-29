@@ -329,17 +329,24 @@ final class ProfileArrivalAnimator: NSObject, UIViewControllerAnimatedTransition
         let previousBarMask = bar?.layer.mask
         let previousMaskView = bar?.mask
         if let bar {
-            let mask = UIView(frame: bar.bounds)
+            // The mask reaches past the bar and splits only at the title pill, so glass buttons and their shadows
+            // are never cut.
+            let outset: CGFloat = 24
+            let mask = UIView(frame: bar.bounds.insetBy(dx: -outset, dy: -outset))
             let rtl = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft
-            let leadingMask = UIView(
-                frame: CGRect(x: rtl ? bar.bounds.width - 68 : 0, y: 0, width: 68, height: bar.bounds.height))
             let trailingWidth = min(136, bar.bounds.width / 3)
-            trailingMask.frame = CGRect(
-                x: rtl ? 0 : bar.bounds.width - trailingWidth, y: 0, width: trailingWidth, height: bar.bounds.height)
+            let fallbackTitle = CGRect(
+                x: rtl ? trailingWidth : 68, y: 0, width: bar.bounds.width - 68 - trailingWidth, height: bar.bounds.height)
+            let title = arrival.titleRect.map { bar.convert($0, from: nil) } ?? fallbackTitle
+            let left = CGRect(x: 0, y: 0, width: max(0, title.minX + outset), height: mask.bounds.height)
+            let rightX = min(mask.bounds.width, title.maxX + outset)
+            let right = CGRect(x: rightX, y: 0, width: mask.bounds.width - rightX, height: mask.bounds.height)
+            let leadingMask = UIView(frame: rtl ? right : left)
+            trailingMask.frame = rtl ? left : right
             leadingMask.backgroundColor = .black
             trailingMask.backgroundColor = .black
             trailingMask.alpha = opening ? 0 : 1
-            handoverMask.frame = bar.bounds
+            handoverMask.frame = mask.bounds
             handoverMask.backgroundColor = .black
             handoverMask.alpha = 0
             mask.addSubview(leadingMask)

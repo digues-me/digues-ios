@@ -385,7 +385,7 @@ struct ChatCenteredHeaderView: View {
                 in: RoundedRectangle(cornerRadius: pillRadius, style: .continuous),
                 interactive: true
             )
-            .shadow(color: .black.opacity(isBotHeader ? 0.16 : 0), radius: 8, x: 0, y: 3)
+            .modifier(BotPillShadow(isOn: isBotHeader))
             .animation(.easeInOut(duration: 0.2), value: isBotHeader ? shownSubtitle : nil)
             .background { ProfileZoomSource(router: tabRouter, kind: .title) }
             .opacity(tabRouter?.profileSources.inFlight != true ? 1 : 0)
@@ -561,5 +561,18 @@ private struct ChatClassicAvatarButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Profile")
+    }
+}
+
+/// Only bot pills cast a shadow; a clear one still renders the glass offscreen.
+private struct BotPillShadow: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn {
+            content.shadow(color: .black.opacity(0.16), radius: 8, x: 0, y: 3)
+        } else {
+            content
+        }
     }
 }

@@ -472,12 +472,6 @@ final class ModernHomeViewController: UIViewController {
         bottomFade.colors = [resolvedBg.withAlphaComponent(0).cgColor, resolvedBg.cgColor]
         bottomFade.locations = [0, 0.72]
 
-        for glass in [doneGlass, searchPillGlass, editBarGlass] {
-            let effect = UIGlassEffect(style: .regular)
-            effect.isInteractive = true
-            glass.effect = effect
-        }
-
         profileUnreadDot.backgroundColor = UIColor(theme.accentFill)
         statusLabel.font = DiguesSystemFont.uiFont(size: 17, weight: .semibold)
         statusLabel.textColor = primary
@@ -660,14 +654,13 @@ final class ModernHomeViewController: UIViewController {
 
     private func configureActionButton(_ button: UIButton, action: HomeButtonAction, pointSize: CGFloat) {
         let primary = UIColor(currentTheme.chatList.titleText)
-        var config = UIButton.Configuration.glass()
+        // The glass is kept and only its content changes, so a theme flip doesn't rebuild the material.
+        var config = button.configuration ?? .glass()
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         config.baseForegroundColor = primary
-        if let symbol = action.symbolName {
-            config.image = UIImage(
-                systemName: symbol,
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .medium))
+        config.image = action.symbolName.flatMap {
+            UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: pointSize, weight: .medium))
         }
         button.configuration = config
         button.accessibilityLabel = action.title
@@ -714,10 +707,12 @@ final class ModernHomeViewController: UIViewController {
         if key != lastProfileBadgeKey {
             lastProfileBadgeKey = key
             let primary = UIColor(currentTheme.chatList.titleText)
-            var config = UIButton.Configuration.glass()
+            var config = profileButton.configuration ?? .glass()
             config.cornerStyle = .capsule
             config.contentInsets = .zero
             config.baseForegroundColor = primary
+            config.image = nil
+            config.attributedTitle = nil
 
             if let path = active?.avatarPath, let photo = UIImage.downsampled(contentsOfFile: path, maxPixelSize: 120) {
                 config.image = renderCircularPhoto(photo, diameter: 36)
@@ -1465,21 +1460,38 @@ final class ModernHomeViewController: UIViewController {
                     self.bottomActionButton.isHidden = false
                 }
             }
-            UIView.animate(
+            // The outgoing bar fades out before the incoming one fades in, so both never show at once.
+            let selecting = isSelecting
+            UIView.animateKeyframes(
                 withDuration: 0.22, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]
             ) {
-                self.searchPillGlass.alpha = self.isSelecting ? 0 : 1
-                self.editBarGlass.alpha = self.isSelecting ? 1 : 0
-                self.bottomActionButton.alpha = showBottomAction ? 1 : 0
+                UIView.addKeyframe(withRelativeStartTime: 0, relativeDuration: 0.5) {
+                    if selecting {
+                        self.searchPillGlass.alpha = 0
+                        self.bottomActionButton.alpha = 0
+                    } else {
+                        self.editBarGlass.alpha = 0
+                    }
+                }
+                UIView.addKeyframe(withRelativeStartTime: 0.5, relativeDuration: 0.5) {
+                    if selecting {
+                        self.editBarGlass.alpha = 1
+                    } else {
+                        self.searchPillGlass.alpha = 1
+                        self.bottomActionButton.alpha = showBottomAction ? 1 : 0
+                    }
+                }
             } completion: { _ in
-                guard self.selectionTransitionGeneration == generation else { return }
-                let finalShowBottom = !self.isSelecting && HomeButtonsStore.shared.bottom != .none
-                self.searchPillGlass.isHidden = self.isSelecting
-                self.editBarGlass.isHidden = !self.isSelecting
-                self.bottomActionButton.isHidden = !finalShowBottom
-                self.searchPillGlass.alpha = 1
-                self.editBarGlass.alpha = 1
-                self.bottomActionButton.alpha = 1
+                MainActor.assumeIsolated {
+                    guard self.selectionTransitionGeneration == generation else { return }
+                    let finalShowBottom = !self.isSelecting && HomeButtonsStore.shared.bottom != .none
+                    self.searchPillGlass.isHidden = self.isSelecting
+                    self.editBarGlass.isHidden = !self.isSelecting
+                    self.bottomActionButton.isHidden = !finalShowBottom
+                    self.searchPillGlass.alpha = 1
+                    self.editBarGlass.alpha = 1
+                    self.bottomActionButton.alpha = 1
+                }
             }
         } else {
             selectionTransitionGeneration += 1

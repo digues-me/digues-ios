@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct RecordingPanel: View {
     let recording: VoiceRecording
@@ -24,9 +25,8 @@ struct RecordingPanel: View {
                 let nudge = travel == 0 && !reduceMotion ? 3 - 3 * cos(.pi * recording.elapsed) : 0
                 RecordingStatusLayout(slide: isLocked ? 0 : nudge - travel / 2) {
                     HStack(spacing: keyboardPresented ? 7 : 25) {
-                        Circle().fill(Color(hex: 0xFF2D55))
+                        RecordingDot(reduceMotion: reduceMotion)
                             .frame(width: 10, height: 10)
-                            .opacity(reduceMotion ? 1 : 0.65 + 0.35 * cos(recording.elapsed * 5))
                         Text(
                             String(
                                 format: "%@,%02d", BubbleFormat.duration(seconds: recording.elapsed),
@@ -62,6 +62,40 @@ struct RecordingPanel: View {
             Image(systemName: "chevron.left").font(.system(size: 17, weight: .regular))
             Text("Slide to cancel").font(DiguesFont(size: 14))
         }.foregroundStyle(theme.composer.inputText)
+    }
+}
+
+private struct RecordingDot: UIViewRepresentable {
+    let reduceMotion: Bool
+
+    func makeUIView(context: Context) -> UIView {
+        let dot = UIView()
+        dot.backgroundColor = UIColor(Color(hex: 0xFF2D55))
+        dot.layer.cornerRadius = 5
+        dot.isUserInteractionEnabled = false
+        return dot
+    }
+
+    func updateUIView(_ dot: UIView, context: Context) {
+        if reduceMotion || UIAccessibility.isReduceMotionEnabled {
+            dot.layer.removeAnimation(forKey: "pulse")
+            return
+        }
+        guard dot.layer.animation(forKey: "pulse") == nil else { return }
+        let pulse = CABasicAnimation(keyPath: "opacity")
+        pulse.fromValue = 1
+        pulse.toValue = 0.3
+        pulse.duration = .pi / 5
+        pulse.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        pulse.autoreverses = true
+        pulse.repeatCount = .infinity
+        pulse.isRemovedOnCompletion = false
+        pulse.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+        dot.layer.add(pulse, forKey: "pulse")
+    }
+
+    static func dismantleUIView(_ dot: UIView, coordinator: ()) {
+        dot.layer.removeAnimation(forKey: "pulse")
     }
 }
 

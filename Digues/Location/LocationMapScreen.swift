@@ -36,16 +36,20 @@ struct LocationMapScreen: View {
 
     var body: some View {
         NavigationStack {
-            map
-                .ignoresSafeArea(edges: .bottom)
-                .safeAreaInset(edge: .bottom, spacing: 0) { panel }
-                .navigationTitle(place == nil ? "Live Location" : "Location")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") { dismiss() }
+            GeometryReader { geometry in
+                map
+                    .ignoresSafeArea(edges: .bottom)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        panel.frame(maxHeight: place == nil ? geometry.size.height / 2 : nil)
                     }
+            }
+            .navigationTitle(place == nil ? "Live Location" : "Location")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
                 }
+            }
         }
         .onAppear(perform: frame)
         .alert("Couldn't share location", isPresented: $stopFailed) {
@@ -102,22 +106,9 @@ struct LocationMapScreen: View {
                 }
                 .padding(16)
             } else {
-                ForEach(people) { point in
-                    Button {
-                        withAnimation {
-                            camera = .region(
-                                MKCoordinateRegion(center: point.coordinate, latitudinalMeters: 800, longitudinalMeters: 800))
-                        }
-                    } label: {
-                        personRow(point)
-                    }
-                    .buttonStyle(.plain)
-                }
-                if people.isEmpty {
-                    Text("Nobody is sharing a live location right now.")
-                        .font(DiguesTypography.contactSubtitle)
-                        .foregroundStyle(theme.list.secondaryText)
-                        .padding(16)
+                ViewThatFits(in: .vertical) {
+                    participantRows.fixedSize(horizontal: false, vertical: true)
+                    ScrollView { participantRows }
                 }
                 if isSharingHere {
                     Button(role: .destructive) {
@@ -132,12 +123,36 @@ struct LocationMapScreen: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .padding(16)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .layoutPriority(1)
                 }
             }
         }
         .padding(.bottom, 8)
         .frame(maxWidth: .infinity)
         .background(theme.list.blocksBackground)
+    }
+
+    private var participantRows: some View {
+        VStack(spacing: 0) {
+            ForEach(people) { point in
+                Button {
+                    withAnimation {
+                        camera = .region(
+                            MKCoordinateRegion(center: point.coordinate, latitudinalMeters: 800, longitudinalMeters: 800))
+                    }
+                } label: {
+                    personRow(point)
+                }
+                .buttonStyle(.plain)
+            }
+            if people.isEmpty {
+                Text("Nobody is sharing a live location right now.")
+                    .font(DiguesTypography.contactSubtitle)
+                    .foregroundStyle(theme.list.secondaryText)
+                    .padding(16)
+            }
+        }
     }
 
     private func personRow(_ point: Location) -> some View {

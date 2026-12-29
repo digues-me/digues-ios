@@ -171,8 +171,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         requestBadge.textAlignment = .center
         requestBadge.layer.cornerRadius = 8
         requestBadge.clipsToBounds = true
-        requestBadge.setContentHuggingPriority(.required, for: .horizontal)
-        requestBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
+        requestBadge.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        requestBadge.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         muteIcon.translatesAutoresizingMaskIntoConstraints = false
         muteIcon.contentMode = .scaleAspectFit
@@ -187,8 +187,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         pinIcon.translatesAutoresizingMaskIntoConstraints = false
         pinIcon.contentMode = .scaleAspectFit
         pinIcon.image = UIImage(named: "ChatListPinned")?.withRenderingMode(.alwaysTemplate)
-        pinIcon.setContentHuggingPriority(.required, for: .horizontal)
-        pinIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        pinIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        pinIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         timeLabel.translatesAutoresizingMaskIntoConstraints = false
         timeLabel.numberOfLines = 1
@@ -233,7 +233,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         unreadBadge.translatesAutoresizingMaskIntoConstraints = false
         unreadBadge.textAlignment = .center
-        unreadBadge.setContentHuggingPriority(.required, for: .horizontal)
+        unreadBadge.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         unreadBadge.setContentCompressionResistancePriority(.required, for: .horizontal)
         unreadContainer.addSubview(unreadBadge)
 
@@ -275,7 +275,20 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let mediaThumbHeight = mediaThumbView.heightAnchor.constraint(equalToConstant: 18)
         mediaThumbHeight.priority = UILayoutPriority(999)
 
+        // The stack collapses hidden arranged views to zero width.
+        let collapsibleWidths = [
+            requestBadge.widthAnchor.constraint(greaterThanOrEqualToConstant: 52),
+            unreadContainer.widthAnchor.constraint(greaterThanOrEqualToConstant: 20),
+            pinIcon.widthAnchor.constraint(equalToConstant: 20),
+            unreadBadge.leadingAnchor.constraint(greaterThanOrEqualTo: unreadContainer.leadingAnchor, constant: 6),
+            unreadBadge.trailingAnchor.constraint(lessThanOrEqualTo: unreadContainer.trailingAnchor, constant: -6),
+        ]
+        for constraint in collapsibleWidths { constraint.priority = UILayoutPriority(999) }
+        let compactWidth = unreadContainer.widthAnchor.constraint(equalTo: unreadBadge.widthAnchor, constant: 12)
+        compactWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate(collapsibleWidths)
         NSLayoutConstraint.activate([
+            compactWidth,
             avatarContainer.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: Self.horizontalInset),
             avatarContainer.topAnchor.constraint(greaterThanOrEqualTo: contentView.topAnchor, constant: 11),
             avatarContainer.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -11),
@@ -297,7 +310,6 @@ final class ModernChatRowCell: UICollectionViewListCell {
             mediaPlayIcon.centerYAnchor.constraint(equalTo: mediaThumbView.centerYAnchor),
 
             requestBadge.heightAnchor.constraint(greaterThanOrEqualToConstant: 18),
-            requestBadge.widthAnchor.constraint(greaterThanOrEqualToConstant: 52),
 
             textStack.leadingAnchor.constraint(equalTo: avatarContainer.trailingAnchor, constant: Self.avatarToTextGap),
             textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Self.horizontalInset),
@@ -306,11 +318,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
             textStack.bottomAnchor.constraint(lessThanOrEqualTo: contentView.bottomAnchor, constant: -11),
 
             unreadContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 20),
-            unreadContainer.widthAnchor.constraint(greaterThanOrEqualToConstant: 20),
-            pinIcon.widthAnchor.constraint(equalToConstant: 20),
             pinIcon.heightAnchor.constraint(equalToConstant: 20),
-            unreadBadge.leadingAnchor.constraint(equalTo: unreadContainer.leadingAnchor, constant: 6),
-            unreadBadge.trailingAnchor.constraint(equalTo: unreadContainer.trailingAnchor, constant: -6),
+            unreadBadge.centerXAnchor.constraint(equalTo: unreadContainer.centerXAnchor),
             unreadBadge.centerYAnchor.constraint(equalTo: unreadContainer.centerYAnchor),
         ])
 

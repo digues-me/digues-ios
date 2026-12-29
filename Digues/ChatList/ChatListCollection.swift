@@ -666,7 +666,9 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
             DiguesHaptics.menuLift()
 
             weak var peekMenu: ChatPeekMenu?
+            var previewReady = false
             let previewController = menuConfig.preview(environment) {
+                previewReady = true
                 peekMenu?.markPreviewReady()
             }
             let menu = ChatPeekMenu(
@@ -720,7 +722,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
             )
             peekMenu = menu
             activePeekMenu = menu
-            menu.show(over: self, waitForReady: menuConfig.waitsForReady)
+            menu.show(over: self, waitForReady: menuConfig.waitsForReady && !previewReady)
         }
         collectionView.addGestureRecognizer(contextGesture)
     }

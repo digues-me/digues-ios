@@ -147,6 +147,8 @@ private struct HomeButtonsPreviewCard: View {
             if let symbol = bottom.symbolName {
                 actionCircle(symbol: symbol, size: 44, iconSize: 17)
                     .transition(.scale(scale: 0.85).combined(with: .opacity))
+            } else {
+                Color.clear.frame(width: 44, height: 44)
             }
         }
         .frame(height: 44)

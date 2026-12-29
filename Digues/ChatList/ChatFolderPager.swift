@@ -69,7 +69,6 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         scrollView.topEdgeEffect.isHidden = true
         scrollView.backgroundColor = .clear
         scrollView.delegate = self
-        scrollView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.addSubview(scrollView)
 
         let pan = FolderPagerPanGestureRecognizer(target: self, action: #selector(handlePagerPan(_:)))
@@ -195,6 +194,8 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         isAdjustingLayout = true
         defer { isAdjustingLayout = false }
 
+        let previousWidth = scrollView.bounds.width
+        let previousOffset = scrollView.contentOffset.x
         if scrollView.frame != view.bounds {
             scrollView.frame = view.bounds
         }
@@ -206,7 +207,15 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
                 child.view.frame = frame
             }
         }
-        if !isInteractiveDragging, settleLink == nil {
+        if settleLink != nil, previousWidth > 0, previousWidth != size.width {
+            // Scale the whole spring so its next tick follows the same fractional page trajectory.
+            let scale = size.width / previousWidth
+            settleStartX *= scale
+            settleTargetX = (settleTargetX / previousWidth).rounded() * size.width
+            settleInitialVelocity *= scale
+            settleVelocity *= scale
+            scrollView.contentOffset.x = previousOffset * scale
+        } else if !isInteractiveDragging, settleLink == nil {
             scrollToSelected(animated: false)
         }
     }

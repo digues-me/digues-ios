@@ -223,11 +223,15 @@ struct ChatSearchPanel: View {
             Spacer(minLength: 0)
             if !search.filter.isEmpty, search.showsList || !search.ids.isEmpty {
                 Button(action: toggleList) {
-                    Text(search.showsList ? "Show as Chat" : "Show as List")
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: 40)
-                        .diguesGlassPill(.panel, interactive: true)
-                        .contentShape(Capsule().inset(by: -2))
+                    ZStack {
+                        Text("Show as Chat").hidden()
+                        Text("Show as List").hidden()
+                        Text(search.showsList ? "Show as Chat" : "Show as List")
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 40)
+                    .diguesGlassPill(.panel, interactive: true)
+                    .contentShape(Capsule().inset(by: -2))
                 }
                 .disabled(!search.isCurrent && !search.showsList)
             }
@@ -319,10 +323,16 @@ struct ChatSearchPanel: View {
             Group {
                 if search.ids.isEmpty {
                     Text("No Results")
-                } else if search.showsList {
-                    Button(action: toggleList) { Text("\(search.ids.count) messages") }
                 } else {
-                    Text("\(search.index + 1) of \(search.ids.count)")
+                    ZStack {
+                        Text("\(search.ids.count) of \(search.ids.count)").hidden()
+                        Text("\(search.ids.count) messages").hidden()
+                        if search.showsList {
+                            Button(action: toggleList) { Text("\(search.ids.count) messages") }
+                        } else {
+                            Text("\(search.index + 1) of \(search.ids.count)")
+                        }
+                    }
                 }
             }
             .monospacedDigit()

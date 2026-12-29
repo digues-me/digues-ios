@@ -24,6 +24,8 @@ struct MediaViewer: View {
     /// The picture flying between the bubble and the viewer; the pager is hidden while it flies.
     @State private var hero: Hero?
     @State private var isOpen: Bool
+    /// The pager stays hidden until it has scrolled to the opened item, so the first item never flashes.
+    @State private var isPositioned = false
     /// The running open or close sequence.
     @State private var transition: Task<Void, any Error>?
     @AppStorage(MediaPreferences.tapToShowNextMedia) private var tapToShowNextMedia = true
@@ -65,7 +67,13 @@ struct MediaViewer: View {
     var body: some View {
         GeometryReader { geometry in
             // The first pass can be zero-sized; a pager built then keeps an offset for 20pt pages.
-            if geometry.size.width > 0 { pager(geometry.size).opacity(hero == nil && !isDismissing ? 1 : 0) }
+            if geometry.size.width > 0 {
+                // Without a flight, the pages fade in with the black (separate modifiers animate independently).
+                pager(geometry.size)
+                    .opacity(hero == nil && !isDismissing ? 1 : 0)
+                    .opacity(isOpen ? 1 : 0)
+                    .opacity(isPositioned ? 1 : 0)
+            }
         }
         .ignoresSafeArea()
         .overlay { heroLayer }
@@ -113,7 +121,12 @@ struct MediaViewer: View {
             .frame(width: size.width + gutter)
             .offset(x: -gutter / 2)
             // The binding alone does not move a lazy pager that has not laid out the item yet.
-            .onAppear { DispatchQueue.main.async { proxy.scrollTo(initialId) } }
+            .onAppear {
+                DispatchQueue.main.async {
+                    proxy.scrollTo(initialId)
+                    isPositioned = true
+                }
+            }
         }
     }
 
@@ -226,13 +239,14 @@ struct MediaViewer: View {
         }
     }
 
-    /// Shrinks the current picture back into its bubble when it is on screen; otherwise the old fade.
+    /// Shrinks the current picture back into its bubble when it is on screen and not zoomed; otherwise the old fade.
     private func close() {
         guard !isDismissing else { return }
         transition?.cancel()  // closing mid-open
         endHero()
         playbacks.pauseAll()
-        if let current, let source, let rect = source.frame(current), let image = heroImage(current) {
+        // A zoomed picture would jump to the fitted size before flying, so it fades instead.
+        if !isZoomed, let current, let source, let rect = source.frame(current), let image = heroImage(current) {
             // The picture swaps for the hero at once; only the black and the chrome fade (0.1 s).
             let removeCopy = source.flyBubble(current, expandedRect(image, offset: dragDistance), true)
             source.setHidden(current, true)

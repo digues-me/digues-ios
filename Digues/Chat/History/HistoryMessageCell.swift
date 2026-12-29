@@ -23,6 +23,8 @@ final class HistoryMessageCell: UICollectionViewCell {
     private var highlight: UIView?
     private weak var marker: HistoryBubbleMarker.Marker?
     private weak var extractedMarker: HistoryExtractedMarker.Marker?
+    /// The lifted bubble's cutout while the context menu or the media viewer holds it.
+    private var extractedRect: CGRect?
     private var selectionBadge: HistorySelectionBadge?
     private var showsSelection = false
     private var isMessageSelected = false
@@ -232,13 +234,19 @@ final class HistoryMessageCell: UICollectionViewCell {
     }
 
     func setExtracted(_ rect: CGRect?) {
-        guard let rect else {
+        extractedRect = rect
+        applyExtractedMask()
+    }
+
+    /// Rebuilt on every layout so a row that resizes under an open menu keeps a cutout matching its bounds.
+    private func applyExtractedMask() {
+        guard let extractedRect else {
             contentView.layer.mask = nil
             return
         }
         let mask = CAShapeLayer()
         let path = UIBezierPath(rect: contentView.bounds)
-        path.append(UIBezierPath(rect: rect))
+        path.append(UIBezierPath(rect: extractedRect))
         mask.fillRule = .evenOdd
         mask.path = path.cgPath
         contentView.layer.mask = mask
@@ -296,6 +304,7 @@ final class HistoryMessageCell: UICollectionViewCell {
         if let selectionBadge, showsSelection {
             selectionBadge.center = CGPoint(x: Self.selectionLeading + HistorySelectionBadge.side / 2, y: bounds.midY)
         }
+        if extractedRect != nil { applyExtractedMask() }
     }
 
     func setSelection(active: Bool, selected: Bool, theme: DiguesTheme, animated: Bool) {
@@ -351,7 +360,8 @@ final class HistoryMessageCell: UICollectionViewCell {
             }
         } else {
             isMessageSelected = false
-            animateShift()
+            // Live row updates must not cancel an active press squeeze or reply swipe.
+            if modeChanged { animateShift() }
             guard let badge = selectionBadge else { return }
             if animated && modeChanged {
                 let exitX = badge.center.x - 42

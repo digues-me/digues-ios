@@ -407,10 +407,15 @@ struct AttachmentSheet: View {
             // "All | N Selected" segments; the second shows only the picked items.
             HStack(spacing: 0) {
                 segment(String(localized: "All"), isOn: !showsSelectedOnly) { showsSelectedOnly = false }
-                segment(String(localized: "\(selectedCount) Selected"), isOn: showsSelectedOnly) { showsSelectedOnly = true }
+                segment(
+                    String(localized: "\(selectedCount) Selected"),
+                    reserving: String(localized: "\(max(99, selectedCount)) Selected"),
+                    isOn: showsSelectedOnly
+                ) { showsSelectedOnly = true }
             }
             .padding(3)
             .diguesGlassPill(.panel)
+            .padding(.horizontal, 52)
         } else if usesPhotoKit && showsAlbumMenu {
             albumMenu
         } else {
@@ -448,15 +453,22 @@ struct AttachmentSheet: View {
         .onChange(of: library.album) { gridOffset = 0 }
     }
 
-    private func segment(_ text: String, isOn: Bool, action: @escaping () -> Void) -> some View {
+    private func segment(_ text: String, reserving widthLabel: String? = nil, isOn: Bool, action: @escaping () -> Void)
+        -> some View
+    {
         Button(action: action) {
-            Text(text)
-                .font(DiguesSystemFont.font(size: 15, weight: .semibold, monospacedDigit: true))
-                .foregroundStyle(theme.list.primaryText)
-                .padding(.horizontal, 14)
-                .frame(height: 32)
-                .background { if isOn { Capsule().fill(theme.list.primaryText.opacity(0.1)) } }
-                .contentShape(Capsule())
+            ZStack {
+                if let widthLabel { Text(widthLabel).hidden() }
+                Text(text)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .font(DiguesSystemFont.font(size: 15, weight: .semibold, monospacedDigit: true))
+            .foregroundStyle(theme.list.primaryText)
+            .padding(.horizontal, 14)
+            .frame(height: 32)
+            .background { if isOn { Capsule().fill(theme.list.primaryText.opacity(0.1)) } }
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
     }

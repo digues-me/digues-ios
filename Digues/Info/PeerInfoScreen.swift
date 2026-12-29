@@ -1190,8 +1190,16 @@ struct PeerInfoScreen: View {
         let height = max(40, 22 + ceil(DiguesTypography.peerPaneTab.pointSize(for: typeSize) * 1.2))
         return ViewThatFits(in: .horizontal) {
             tabItems(height: height).fixedSize(horizontal: true, vertical: false)
-            ScrollView(.horizontal) { tabItems(height: height) }
-                .scrollIndicators(.hidden)
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal) { tabItems(height: height) }
+                    .scrollIndicators(.hidden)
+                    .onChange(of: pane, initial: true) { previous, current in
+                        guard let current else { return }
+                        withAnimation(reduceMotion || previous == current ? nil : .smooth(duration: 0.35)) {
+                            proxy.scrollTo(current.id, anchor: .center)
+                        }
+                    }
+            }
         }
         .frame(height: height)
         .diguesGlassPill()
@@ -1222,6 +1230,7 @@ struct PeerInfoScreen: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(pane == item ? .isSelected : [])
+                .id(item.id)
             }
         }
         .padding(3)

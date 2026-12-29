@@ -48,44 +48,54 @@ struct QRScannerView: View {
                         case (false, false): "Point the camera at a Delta Chat or Digues QR code."
                         }
                     let instructions = Text(text).font(DiguesTypography.onboardingSubtitle)
-                    ViewThatFits(in: .vertical) {
-                        VStack(spacing: 12) {
-                            Text("Scan QR Code").font(DiguesTypography.onboardingTitle)
-                            instructions
-                        }
-                        instructions
-                    }
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-                    .frame(width: size.width, height: max(0, frame.minY - 48 - topBarBottom(insetTop)), alignment: .bottom)
-                    .offset(y: topBarBottom(insetTop))
-
-                    if let error {
-                        Text(error)
+                    let errorBanner = error.map {
+                        Text($0)
                             .font(DiguesSystemFont.font(size: 16, weight: .medium))
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
+                    }
+                    if size.width > size.height {
+                        HStack(spacing: 12) {
+                            ScrollView {
+                                VStack(spacing: 12) {
+                                    errorBanner
+                                    instructions
+                                }
+                                .foregroundStyle(.white)
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: .infinity)
+                            }
+                            .scrollBounceBehavior(.basedOnSize)
+                            .defaultScrollAnchor(.center, for: .alignment)
+                            .padding(.top, topBarBottom(insetTop))
+                            .padding(.bottom, safe.safeAreaInsets.bottom + 10)
+                            .frame(maxWidth: .infinity)
+                            Color.clear.frame(width: side)
+                            controls(vertical: true).frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, max(safe.safeAreaInsets.leading, safe.safeAreaInsets.trailing) + 12)
+                        .frame(width: size.width, height: size.height)
+                    } else {
+                        ViewThatFits(in: .vertical) {
+                            VStack(spacing: 12) {
+                                Text("Scan QR Code").font(DiguesTypography.onboardingTitle)
+                                instructions
+                            }
+                            instructions
+                        }
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
+                        .frame(width: size.width, height: max(0, frame.minY - 48 - topBarBottom(insetTop)), alignment: .bottom)
+                        .offset(y: topBarBottom(insetTop))
+
+                        errorBanner
                             .frame(width: size.width)
                             .offset(y: frame.maxY + 48)
+                        controls(vertical: false)
+                            .frame(width: size.width)
+                            .offset(y: min(frame.maxY + 98, size.height - 72 - 10))
                     }
-
-                    HStack(spacing: 24) {
-                        PhotosPicker(selection: $photo, matching: .images) {
-                            ScannerGlassIcon(systemName: "photo.on.rectangle")
-                        }
-                        .accessibilityLabel("Choose from Gallery")
-                        if hasTorch {
-                            Button {
-                                torchOn.toggle()
-                            } label: {
-                                ScannerGlassIcon(systemName: torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                            }
-                            .accessibilityLabel("Flashlight")
-                        }
-                    }
-                    .frame(width: size.width)
-                    .offset(y: min(frame.maxY + 98, size.height - 72 - 10))
 
                     HStack {
                         Button {
@@ -98,7 +108,7 @@ struct QRScannerView: View {
                         Spacer()
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, safe.safeAreaInsets.leading + 16)
                     .padding(.top, insetTop + 10)
                 }
             }
@@ -123,6 +133,26 @@ struct QRScannerView: View {
         }
     }
 
+    private func controls(vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 24)) : AnyLayout(HStackLayout(spacing: 24))
+        return layout {
+            PhotosPicker(selection: $photo, matching: .images) {
+                ScannerGlassIcon(systemName: "photo.on.rectangle")
+            }
+            .accessibilityLabel("Choose from Gallery")
+
+            Button {
+                torchOn.toggle()
+            } label: {
+                ScannerGlassIcon(systemName: torchOn ? "flashlight.on.fill" : "flashlight.off.fill")
+            }
+            .accessibilityLabel("Flashlight")
+            .opacity(hasTorch ? 1 : 0)
+            .disabled(!hasTorch)
+            .accessibilityHidden(!hasTorch)
+        }
+    }
+
     @concurrent static func decode(_ data: Data) async -> String? { QRImage.decode(data) }
 
     /// Bottom of the close button row plus a gap.
@@ -130,7 +160,7 @@ struct QRScannerView: View {
 
     static func viewfinderSide(_ size: CGSize) -> CGFloat {
         let side = max(240, size.width - 132)
-        // Landscape: leave room for the texts above and the buttons below.
+        // Landscape keeps the square centered between the two side columns.
         return size.width > size.height ? max(240, min(side, size.height - 240)) : side
     }
 

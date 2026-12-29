@@ -40,6 +40,8 @@ final class HistoryMessageMenu: UIViewController {
     private var expanded = false
     private var panel: UIHostingController<ReactionPanel>?
     private static let expandedHeight: CGFloat = 360
+    /// Screen coordinates; the expanded panel's search field raises the keyboard.
+    private var keyboardFrame = CGRect.null
 
     init(
         message: ChatMessage, actions: ChatActions, receipts: [MessageReadReceipt] = [], readCount: Int? = nil,
@@ -473,8 +475,12 @@ final class HistoryMessageMenu: UIViewController {
         smallDrop.frame = smallDropContainer.bounds
         if expanded {
             // The panel keeps the bar's top edge and grows down over the message, moving up only when out of room.
-            let height = min(Self.expandedHeight, safe.height)
-            let top = max(safe.minY, min(stripFrame.minY, safe.maxY - height))
+            var bottom = safe.maxY
+            if !keyboardFrame.isNull, let screen = view.window?.screen {
+                bottom = min(bottom, view.convert(keyboardFrame, from: screen.coordinateSpace).minY - 8)
+            }
+            let height = max(1, min(Self.expandedHeight, bottom - safe.minY))
+            let top = max(safe.minY, min(stripFrame.minY, bottom - height))
             place(stripContainer, CGRect(x: stripX, y: top, width: stripWidth, height: height))
             strip.frame = stripContainer.bounds
             panel?.view.frame = strip.bounds
@@ -656,11 +662,18 @@ final class HistoryMessageMenu: UIViewController {
         panel.safeAreaRegions = []
         panel.view.backgroundColor = .clear
         panel.view.alpha = 0
+        // The grid would spill past the glass while it grows; the strip itself stays unclipped for the hovered emoji.
+        panel.view.clipsToBounds = true
+        panel.view.layer.cornerRadius = 23
+        panel.view.layer.cornerCurve = .continuous
         addChild(panel)
         panel.view.frame = strip.bounds
         strip.contentView.addSubview(panel.view)
         panel.didMove(toParent: self)
         self.panel = panel
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(keyboardWillChangeFrame(_:)),
+            name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         for gesture in strip.gestureRecognizers ?? [] { gesture.isEnabled = false }
         card.isUserInteractionEnabled = false
         // Same shape as the capsule at the bar's height, so the corners hold while it grows.
@@ -679,6 +692,14 @@ final class HistoryMessageMenu: UIViewController {
             UIView.animate(springDuration: 0.4, bounce: 0.1, initialSpringVelocity: 0, delay: 0, options: [], animations: changes)
         }
         UIAccessibility.post(notification: .screenChanged, argument: panel.view)
+    }
+
+    /// Runs inside the keyboard's animation, so the panel moves with it.
+    @objc private func keyboardWillChangeFrame(_ note: Notification) {
+        guard let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        keyboardFrame = end
+        view.setNeedsLayout()
+        view.layoutIfNeeded()
     }
 
     private func confirmDelete() {
