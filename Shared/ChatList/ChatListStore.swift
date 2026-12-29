@@ -334,6 +334,17 @@ final class ChatListStore {
 
     /// Finds the newest visible message before a silent bot pack so the chat list doesn't display "Bot Avatar" or "📱 Bot Avatar".
     /// Returns nil on RPC failure so a transient read error is never cached as an empty preview.
+    private func isSingleBotChat(chatId: Int) async -> Bool {
+        guard let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
+        else { return false }
+        for contactId in contactIds where contactId > 9 {
+            if (try? await client.peerContact(accountId: accountId, contactId: contactId))?.isBot == true {
+                return true
+            }
+        }
+        return false
+    }
+
     private func previousVisibleSummary(in chatId: Int, before messageId: Int) async -> (
         text: String, media: ChatListMediaPreview?, isAnchorOnly: Bool
     )? {
@@ -359,6 +370,9 @@ final class ChatListStore {
                 continue
             }
             if await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId, knownBot: true) {
+                continue
+            }
+            if ChatStore.isHiddenAuxiliaryBotCommand(message, isSingle: true, isPeerBot: true) {
                 continue
             }
             let rawSummary =
@@ -387,7 +401,12 @@ final class ChatListStore {
             let isEmpty = chat.summaryText2.isEmpty
             let msgType = messageTypes[chat.id]
             let isSilentCandidate = Self.isSilentNativeSummaryCandidate(chat, lastMessageType: msgType)
-            if isEmpty || isSilentCandidate || StickerSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
+            let trimmedSummary = chat.summaryText2.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            let isAuxCommandCandidate =
+                chat.chatType == "Single"
+                && (trimmedSummary == "/config" || trimmedSummary == "/settings" || trimmedSummary == "/sync")
+            if isEmpty || isSilentCandidate || isAuxCommandCandidate
+                || StickerSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
                 || ChatListMediaSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
             {
                 candidates.append((chat.id, msgId, chat.summaryText2, isEmpty, chat.chatType == "Single"))
@@ -420,9 +439,19 @@ final class ChatListStore {
                 for (msgId, result) in messages {
                     guard case .message(let message) = result else { continue }
                     let coreSummary = coreSummaries[msgId] ?? ""
-                    if singleIds.contains(msgId),
-                        await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId)
-                    {
+                    let isHiddenSilent: Bool
+                    if singleIds.contains(msgId) {
+                        if await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId) {
+                            isHiddenSilent = true
+                        } else if ChatStore.isHiddenAuxiliaryBotCommand(message, isSingle: true, isPeerBot: true) {
+                            isHiddenSilent = await isSingleBotChat(chatId: message.chatId)
+                        } else {
+                            isHiddenSilent = false
+                        }
+                    } else {
+                        isHiddenSilent = false
+                    }
+                    if isHiddenSilent {
                         if let fallback = await previousVisibleSummary(in: message.chatId, before: msgId) {
                             if message.isPendingWebxdcPreMessage {
                                 // Pending pre-message: keep provisional so completion re-evaluates the real archive.

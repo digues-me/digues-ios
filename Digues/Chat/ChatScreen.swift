@@ -1267,9 +1267,7 @@ private struct ChatScreenContent: View {
         guard store.chat?.chatType == "Single",
             let peer = store.peer, peer.isBot,
             let msgId = BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId),
-            let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot,
-            snapshot.state == .open,
-            !snapshot.commands.isEmpty
+            let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot
         else { return botCommands }
         let member = bots.first.map { MentionRoster.Member($0) } ?? MentionRoster.Member(peer)
         return BotCommands.fromConfig(snapshot.commands, bot: member)
@@ -2398,6 +2396,16 @@ private struct ChatComposerContainerView: View {
                 allowsLinkPreviews: !store.isWebxdcNativeBotChat,
                 onSendText: { text, mode, hidesLinkPreview, linkPreview in
                     PresenceStore.shared.publish(kind: .idle, accountId: store.accountId, chatId: store.chatId)
+                    if mode == nil, store.isOneToOneBotChat {
+                        let cmd = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                        if cmd == "/config" || cmd == "/settings" {
+                            if BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId) != nil {
+                                // An open bot-config card already exists; avoid sending redundant `/config` traffic.
+                                return true
+                            }
+                            return await store.sendAuxiliaryCommand("/config")
+                        }
+                    }
                     let sent = await store.send(
                         text, mode: mode, hidesLinkPreview: hidesLinkPreview, linkPreview: linkPreview)
                     if sent, case .edit = mode {

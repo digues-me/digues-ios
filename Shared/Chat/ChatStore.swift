@@ -298,6 +298,8 @@ final class ChatStore {
                 } == true
             let hidden =
                 isHiddenSilentPill
+                || Self.isHiddenAuxiliaryBotCommand(
+                    message, isSingle: isSingle, isPeerBot: isPeerBot)
                 || Self.isSilentNativeWebxdc(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
                     pendingWebxdcIds: pendingNativeIds)
@@ -631,6 +633,15 @@ final class ChatStore {
 
     /// Sends a standalone bot command (such as `/config`) without clearing the user's unsent composer draft.
     @discardableResult
+    /// Outgoing `/config`, `/settings`, and `/sync` messages in 1:1 bot chats are hidden from the timeline and chat list.
+    nonisolated static func isHiddenAuxiliaryBotCommand(
+        _ message: ChatMessage, isSingle: Bool, isPeerBot: Bool
+    ) -> Bool {
+        guard isSingle, isPeerBot, message.isOutgoing, message.viewType == "Text" else { return false }
+        let trimmed = message.text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return trimmed == "/config" || trimmed == "/settings" || trimmed == "/sync"
+    }
+
     func sendAuxiliaryCommand(_ text: String) async -> Bool {
         guard chat?.canSend == true, chat?.isContactRequest != true else { return false }
         do {
