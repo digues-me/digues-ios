@@ -69,4 +69,11 @@ struct LaunchSplashTests {
         )
         #expect(action == .wait)
     }
+
+    @Test func preservesLiveBreathingScaleAndFallsBackOnInvalidPresentationValues() {
+        #expect(LaunchSplashView.resolvedExitStartScale(presentationScale: 1.024) == 1.024)
+        #expect(LaunchSplashView.resolvedExitStartScale(presentationScale: nil) == 1.0)
+        #expect(LaunchSplashView.resolvedExitStartScale(presentationScale: .nan) == 1.0)
+        #expect(LaunchSplashView.resolvedExitStartScale(presentationScale: 0.0) == 1.0)
+    }
 }
