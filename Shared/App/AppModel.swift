@@ -675,7 +675,6 @@ final class AppModel {
             Task { await start() }
         }
         if scenePhase == .background {
-            PresenceStore.shared.suspendAll()
             iCloudRefreshTask?.cancel()
             iCloudRefreshTask = nil
             iCloudRefreshToken = nil
@@ -752,6 +751,7 @@ final class AppModel {
             } else {
                 // The next start connects through the new proxy anyway.
                 reconnecting = []
+                await PresenceStore.shared.suspendAllAndWait()
                 try? await client.stopIOForAllAccounts()
                 isIORunning = false
             }

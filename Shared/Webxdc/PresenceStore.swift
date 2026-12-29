@@ -43,6 +43,7 @@ import Observation
     private var onlineByChat: [ChatKey: Bool] = [:]
     private var nativeFlagByChat: [ChatKey: Bool] = [:]
     @ObservationIgnored private let livePresence: LivePresence
+    @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let idleHysteresisMs: Int
     @ObservationIgnored private var reducersByChat: [ChatKey: PresenceFrameReducer] = [:]
@@ -78,13 +79,15 @@ import Observation
 
     init(
         livePresence: LivePresence = .shared,
+        defaults: UserDefaults = .standard,
         now: @escaping @Sendable () -> Date = { .now },
         idleHysteresisMs: Int = LivePresence.idleHysteresisMs
     ) {
         self.livePresence = livePresence
+        self.defaults = defaults
         self.now = now
         self.idleHysteresisMs = idleHysteresisMs
-        if let saved = UserDefaults.standard.stringArray(forKey: Self.nativeChatsDefaultsKey) {
+        if let saved = defaults.stringArray(forKey: Self.nativeChatsDefaultsKey) {
             for raw in saved {
                 let parts = raw.split(separator: ":")
                 if parts.count == 2, let accountId = Int(parts[0]), let chatId = Int(parts[1]) {
@@ -297,7 +300,12 @@ import Observation
             else { return }
 
             if let winner = LivePresence.chooseAnchor(candidates: candidates) {
-                await self.bindHumanAnchor(chatKey: chatKey, messageId: winner.messageId, force: false)
+                // Already joined on this exact anchor: skip re-advertising and heartbeat restart on every new message.
+                if self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == winner.messageId {
+                    return
+                }
+                let needsForce = !self.joinedHumanChats.contains(chatKey)
+                await self.bindHumanAnchor(chatKey: chatKey, messageId: winner.messageId, force: needsForce)
                 return
             }
 
@@ -422,7 +430,7 @@ import Observation
         }
     }
 
-    /// Sends `idle` / `away` and leaves every joined human channel when the app goes to background.
+    /// Sends `idle` / `away` and leaves every joined human channel when IO is stopping for background.
     func suspendAll() {
         let humanKeys = Array(joinedHumanChats)
         for chatKey in humanKeys {
@@ -443,6 +451,16 @@ import Observation
             enqueueLeave(
                 chatKey: chatKey, anchorId: anchorId, sendIdleFirst: hadLocal, sendAwayFirst: true,
                 requireInactive: false)
+        }
+    }
+
+    /// Suspends every joined human channel and waits for queued `away` + `leave` ops to finish before `stop_io`.
+    func suspendAllAndWait() async {
+        let humanKeys = Array(joinedHumanChats)
+        guard !humanKeys.isEmpty else { return }
+        suspendAll()
+        for chatKey in humanKeys {
+            await opsByChat[chatKey]?.value
         }
     }
 
@@ -507,6 +525,7 @@ import Observation
         pendingDownloadQueue.removeValue(forKey: chatKey)
         activeByChat.removeValue(forKey: chatKey)
         onlineByChat.removeValue(forKey: chatKey)
+        onlineLastSeqByChat.removeValue(forKey: chatKey)
         let hadLocal = localActivityByChat.removeValue(forKey: chatKey) != nil
         lastPublishedByChat.removeValue(forKey: chatKey)
 
@@ -639,11 +658,12 @@ import Observation
 
     private func sendLiveStatusAnchor(accountId: Int, chatId: Int, client: any CoreClient) async -> Int? {
         guard let url = LivePresence.anchorBundleURL else { return nil }
+        // Record before awaiting so overlapping toggles/syncs cannot send a duplicate anchor.
+        livePresence.recordAnchorSent(accountId: accountId, chatId: chatId)
         let data = MessageData(viewtype: "Webxdc", file: url.path, filename: "live-status.presence.xdc")
         guard let msgId = try? await client.request("send_msg", [accountId, chatId, data], as: Int.self) else {
             return nil
         }
-        livePresence.recordAnchorSent(accountId: accountId, chatId: chatId)
         return msgId
     }
 
@@ -679,11 +699,18 @@ import Observation
         enqueueOnline(chatKey: chatKey, anchorId: anchorId, isActive: true)
         heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
         heartbeatTasks[chatKey] = Task { [weak self] in
+            // Quick follow-up 2s after join so the peer sees "online" as soon as Iroh finishes handshaking.
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard let self, !Task.isCancelled,
+                self.joinedHumanChats.contains(chatKey),
+                self.anchorMsgIdByChat[chatKey] == anchorId
+            else { return }
+            self.enqueueOnline(chatKey: chatKey, anchorId: anchorId, isActive: true)
             while !Task.isCancelled {
                 do {
                     try await Task.sleep(for: .seconds(LivePresence.onlineHeartbeatIntervalSeconds))
                 } catch { return }
-                guard let self, !Task.isCancelled,
+                guard !Task.isCancelled,
                     self.joinedHumanChats.contains(chatKey),
                     self.anchorMsgIdByChat[chatKey] == anchorId
                 else { return }
@@ -697,6 +724,9 @@ import Observation
         onlineExpiryTasks.removeValue(forKey: chatKey)?.cancel()
         guard isActive else {
             onlineByChat.removeValue(forKey: chatKey)
+            expiryTasks.removeValue(forKey: chatKey)?.cancel()
+            idleHysteresisTasks.removeValue(forKey: chatKey)?.cancel()
+            activeByChat.removeValue(forKey: chatKey)
             return
         }
         onlineByChat[chatKey] = true
@@ -802,6 +832,8 @@ import Observation
     ) {
         enqueue(chatKey: chatKey) { [weak self] in
             guard let self, let client = self.client else { return }
+            // Skip if the chat was already rejoined (e.g. fast background -> foreground) before this op ran.
+            if self.joinedHumanChats.contains(chatKey) { return }
             if requireInactive, self.activeChatIds.contains(chatKey) { return }
             if let selfTag = self.selfTagByAccount[chatKey.accountId] {
                 if sendIdleFirst {
@@ -813,6 +845,7 @@ import Observation
                         client: client, chatKey: chatKey, anchorId: anchorId, isActive: false, selfTag: selfTag)
                 }
             }
+            if self.joinedHumanChats.contains(chatKey) { return }
             if requireInactive, self.activeChatIds.contains(chatKey) { return }
             _ = try? await client.request("leave_webxdc_realtime", [chatKey.accountId, anchorId], as: CoreNull.self)
         }
@@ -856,18 +889,26 @@ import Observation
 
     private func persistNativeFlags() {
         let keys = nativeFlagByChat.compactMap { $0.value ? $0.key.storageKey : nil }.sorted()
-        UserDefaults.standard.set(keys, forKey: Self.nativeChatsDefaultsKey)
+        defaults.set(keys, forKey: Self.nativeChatsDefaultsKey)
     }
 
     func handle(_ event: CoreEvent) {
         if event.kind == .webxdcRealtimeAdvertisementReceived, let messageId = event.msgId {
-            // Peer may have restarted with a new Iroh identity; reciprocate once per 10s so it learns our NodeAddr.
+            // Peer may have restarted with a new Iroh identity; reciprocate at most once per 60s and only if
+            // no peer frame has arrived since our last advertisement (prevents infinite advertisement ping-pong).
             let msgKey = WebxdcStore.Key(accountId: event.contextId, messageId: messageId)
             guard let binding = bindingsByMessage[msgKey], activeChatIds.contains(binding.chatKey) else { return }
             if !binding.isBot && !joinedHumanChats.contains(binding.chatKey) { return }
             let currentTime = now()
-            let shouldReciprocate =
-                advertisedAtByMessage[msgKey].map { currentTime.timeIntervalSince($0) >= 10 } ?? true
+            let lastAd = advertisedAtByMessage[msgKey]
+            let alreadyConnected =
+                if let lastAd, let lastFrame = lastFrameAtByChat[binding.chatKey] {
+                    lastFrame >= lastAd
+                } else {
+                    false
+                }
+            let cooldown: TimeInterval = binding.isBot ? 10 : 60
+            let shouldReciprocate = !alreadyConnected && (lastAd.map { currentTime.timeIntervalSince($0) >= cooldown } ?? true)
             if shouldReciprocate {
                 advertisedAtByMessage[msgKey] = currentTime
                 Task { [weak self] in

@@ -11,7 +11,7 @@ import Observation
     nonisolated static let anchorRecreateCooldown: TimeInterval = 24 * 60 * 60
     nonisolated static let idleHysteresisMs = 400
     nonisolated static let onlineHeartbeatIntervalSeconds: TimeInterval = 10
-    nonisolated static let onlineTTLMs = 15_000
+    nonisolated static let onlineTTLMs = 25_000
 
     struct OnlineHeartbeat: Sendable, Equatable {
         let isActive: Bool

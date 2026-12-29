@@ -827,9 +827,16 @@ private struct ChatScreenContent: View {
                     if composerMode == nil, let reply = store.draftReply { composerMode = .reply(reply) }
                 }
                 // The notification extension may have fetched into this chat from its own process, without events here.
-                .onChange(of: model.scenePhase) { _, phase in
+                .onChange(of: model.scenePhase) { old, phase in
                     store.isVisible = appeared() && phase == .active
-                    if phase == .active { store.reload() }
+                    if phase == .active {
+                        store.reload()
+                        // Only re-sync when returning from background while IO was already running; IO restarts
+                        // trigger `PresenceStore.handleNetworkRestarted()` once core finishes starting IO.
+                        if old == .background, model.isIORunning {
+                            onUpdateBotCommands()
+                        }
+                    }
                 }
                 .onChange(of: store.members, initial: true) { onSyncMembers() }
                 .onChange(of: store.messages.last?.id) { onUpdateBotCommands() }
@@ -1585,6 +1592,8 @@ private struct ChatScreenContent: View {
             }
         }
         actions.download = { [weak store] message in Task { await store?.download(message) } }
+        actions.prefetchMedia = { [weak store] messages in store?.prefetchMedia(messages) }
+        actions.cancelMediaPrefetch = { [weak store] in store?.cancelMediaPrefetch() }
         actions.resend = { [weak store] message in Task { await store?.resend(message) } }
         actions.readReceipts = { [weak store, session] message in
             guard let store, message.isOutgoing, message.state == 28 else { return [] }

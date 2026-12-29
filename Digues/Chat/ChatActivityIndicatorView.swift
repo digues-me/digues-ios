@@ -72,6 +72,9 @@ final class ChatActivityIndicatorUIView: UIView {
         backgroundColor = .clear
         isUserInteractionEnabled = false
         contentMode = .redraw
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: ChatActivityIndicatorUIView, _) in
+            view.setNeedsDisplay()
+        }
     }
 
     @available(*, unavailable)
@@ -101,6 +104,7 @@ final class ChatActivityIndicatorUIView: UIView {
         }
         startTime = CACurrentMediaTime()
         let link = CADisplayLink(target: DisplayLinkProxy(target: self), selector: #selector(DisplayLinkProxy.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         displayLink = link
     }
@@ -270,6 +274,23 @@ final class ChatHeaderSubtitleUIView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
+    private static func colorsEqual(_ lhs: UIColor, _ rhs: UIColor, traits: UITraitCollection) -> Bool {
+        var lr: CGFloat = 0
+        var lg: CGFloat = 0
+        var lb: CGFloat = 0
+        var la: CGFloat = 0
+        var rr: CGFloat = 0
+        var rg: CGFloat = 0
+        var rb: CGFloat = 0
+        var ra: CGFloat = 0
+        let a = lhs.resolvedColor(with: traits)
+        let b = rhs.resolvedColor(with: traits)
+        guard a.getRed(&lr, green: &lg, blue: &lb, alpha: &la),
+            b.getRed(&rr, green: &rg, blue: &rb, alpha: &ra)
+        else { return a == b }
+        return abs(lr - rr) < 0.001 && abs(lg - rg) < 0.001 && abs(lb - rb) < 0.001 && abs(la - ra) < 0.001
+    }
+
     func update(
         state: State,
         font: UIFont,
@@ -280,7 +301,8 @@ final class ChatHeaderSubtitleUIView: UIView {
     ) {
         let styleChanged =
             self.font != font || self.alignment != alignment
-            || self.secondaryColor != secondaryColor || self.accentColor != accentColor
+            || !Self.colorsEqual(self.secondaryColor, secondaryColor, traits: traitCollection)
+            || !Self.colorsEqual(self.accentColor, accentColor, traits: traitCollection)
         self.font = font
         self.secondaryColor = secondaryColor
         self.accentColor = accentColor

@@ -232,7 +232,7 @@ struct LivePresenceTests {
 
         let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
         let events = EventDispatcher(client: core)
-        let store = PresenceStore(livePresence: lp, idleHysteresisMs: 0)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
         store.attach(client: core, events: events)
         defer {
             store.forget(accountId: accountId)
@@ -280,7 +280,7 @@ struct LivePresenceTests {
         let lp = LivePresence(defaults: defaults)
         let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
         let events = EventDispatcher(client: core)
-        let store = PresenceStore(livePresence: lp, idleHysteresisMs: 0)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
         store.attach(client: core, events: events)
         defer {
             store.forget(accountId: accountId)
@@ -321,7 +321,7 @@ struct LivePresenceTests {
 
         let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
         let events = EventDispatcher(client: core)
-        let store = PresenceStore(livePresence: lp, now: { clock.now }, idleHysteresisMs: 0)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, now: { clock.now }, idleHysteresisMs: 0)
         store.attach(client: core, events: events)
         defer {
             store.forget(accountId: accountId)
@@ -374,7 +374,7 @@ struct LivePresenceTests {
 
         let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
         let events = EventDispatcher(client: core)
-        let store = PresenceStore(livePresence: lp, idleHysteresisMs: 0)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
         store.attach(client: core, events: events)
         defer {
             store.forget(accountId: accountId)
@@ -425,6 +425,57 @@ struct LivePresenceTests {
         #expect(!store.isOnline(accountId: accountId, chatId: 10))
     }
 
+    @Test @MainActor func suspendAllFollowedBySyncHumanChatRejoinsAndPublishesOnline() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.suspendRejoin.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9916
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        let adsBeforeSuspend = core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count
+
+        // Backgrounding leaves the channel.
+        await store.suspendAllAndWait()
+        #expect(core.rpcLog.last == "leave_webxdc_realtime")
+        let dataBeforeRejoin = core.rpcLog.filter { $0 == "send_webxdc_realtime_data" }.count
+
+        // Returning to foreground re-syncs and must force-advertise + send online heartbeat again.
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement", count: adsBeforeSuspend + 1)
+        try await core.waitForMethod("send_webxdc_realtime_data", count: dataBeforeRejoin + 1)
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        #expect(core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count == adsBeforeSuspend + 1)
+        let lastFrame = try #require(core.sentRealtimePayloads.last.flatMap(WebxdcRealtimeFrame.decodeControl))
+        let online = try #require(LivePresence.OnlineHeartbeat.parse(lastFrame.body))
+        #expect(online.isActive)
+
+        // Subsequent sync while already joined on the same anchor must NOT re-advertise.
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        #expect(core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count == adsBeforeSuspend + 1)
+    }
+
     @Test @MainActor func clearHistoryRetainsWinningHumanAnchorAndSilencesNotification() async throws {
         let dir = try Self.makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
@@ -459,7 +510,7 @@ private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
     private let lock = NSLock()
     private var _rpcLog: [String] = []
     private var _sentRealtimePayloads: [Data] = []
-    private var waiters: [String: [CheckedContinuation<Void, Never>]] = [:]
+    private var waiters: [String: [(targetCount: Int, cont: CheckedContinuation<Void, Never>)]] = [:]
 
     var rpcLog: [String] { lock.withLock { _rpcLog } }
     var sentRealtimePayloads: [Data] { lock.withLock { _sentRealtimePayloads } }
@@ -469,15 +520,15 @@ private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
         self.ephemeralTimer = ephemeralTimer
     }
 
-    func waitForMethod(_ method: String) async throws {
-        let alreadySeen = lock.withLock { _rpcLog.contains(method) }
+    func waitForMethod(_ method: String, count targetCount: Int = 1) async throws {
+        let alreadySeen = lock.withLock { _rpcLog.filter { $0 == method }.count >= targetCount }
         if alreadySeen { return }
         await withCheckedContinuation { cont in
             lock.withLock {
-                if _rpcLog.contains(method) {
+                if _rpcLog.filter({ $0 == method }).count >= targetCount {
                     cont.resume()
                 } else {
-                    waiters[method, default: []].append(cont)
+                    waiters[method, default: []].append((targetCount, cont))
                 }
             }
         }
@@ -487,7 +538,19 @@ private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
         let toResume: [CheckedContinuation<Void, Never>] = lock.withLock {
             _rpcLog.append(method)
             if let payload { _sentRealtimePayloads.append(payload) }
-            return waiters.removeValue(forKey: method) ?? []
+            let currentCount = _rpcLog.filter { $0 == method }.count
+            guard let list = waiters[method] else { return [] }
+            var ready: [CheckedContinuation<Void, Never>] = []
+            var remaining: [(targetCount: Int, cont: CheckedContinuation<Void, Never>)] = []
+            for entry in list {
+                if currentCount >= entry.targetCount {
+                    ready.append(entry.cont)
+                } else {
+                    remaining.append(entry)
+                }
+            }
+            waiters[method] = remaining.isEmpty ? nil : remaining
+            return ready
         }
         for cont in toResume { cont.resume() }
     }
