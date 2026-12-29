@@ -197,6 +197,87 @@ struct WebxdcPresenceAndAvatarTests {
         // Only ordinary Mini App (6) and outgoing .avatar.xdc (7) appear in Apps; incoming silent packs are hidden.
         #expect(peerInfo.media[.apps]?.map(\.id) == [7, 6])
     }
+
+    @Test func sevenMegabyteAvatarPreMessageIsHiddenWhileGeneralMiniAppIsNot() throws {
+        let avatarJSON = """
+            {"id":20,"chatId":10,"fromId":5,"text":" [Mini App – 7.0 MiB]","state":10,
+             "timestamp":20,"sortTimestamp":20,"receivedTimestamp":20,"downloadState":"Available",
+             "fileBytes":7340032,"fileName":"Bot Avatar",
+             "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+             "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+            """
+        let generalJSON = """
+            {"id":21,"chatId":10,"fromId":5,"text":" [Mini App – 7.0 MiB]","state":10,
+             "timestamp":21,"sortTimestamp":21,"receivedTimestamp":21,"downloadState":"Available",
+             "fileBytes":7340032,"fileName":"Chess Game",
+             "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+             "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+            """
+        let avatarMsg = try JSONDecoder().decode(ChatMessage.self, from: Data(avatarJSON.utf8))
+        let generalMsg = try JSONDecoder().decode(ChatMessage.self, from: Data(generalJSON.utf8))
+
+        #expect(avatarMsg.isPendingWebxdcPreMessage)
+        #expect(avatarMsg.isSilentNativeWebxdcCandidate)
+        #expect(!generalMsg.isPendingWebxdcPreMessage)
+        #expect(!generalMsg.isSilentNativeWebxdcCandidate)
+    }
+
+    @Test func botAvatarManifestParsesFloatingVideoAndDefaultsCircle() throws {
+        let floatingJSON = """
+            {
+              "v": 1,
+              "rev": 3,
+              "poster": "poster.png",
+              "flat": "flat.png",
+              "presentation": "floating",
+              "states": {
+                "idle": { "file": "idle.mov", "fallback": "idle.webm", "loop": true }
+              }
+            }
+            """
+        let parsed = try #require(BotAvatarManifest.parse(Data(floatingJSON.utf8)))
+        #expect(parsed.presentation == .floating)
+        #expect(parsed.flat == "flat.png")
+        #expect(parsed.hasVideoStates)
+        #expect(parsed.effectiveMaxArchiveBytes == BotAvatarManifest.maxVideoArchiveBytes)
+        #expect(parsed.states[.idle]?.fallback == "idle.webm")
+
+        let legacyJSON = """
+            {
+              "v": 1,
+              "rev": 1,
+              "poster": "idle.png",
+              "states": { "idle": { "file": "idle.tgs", "loop": true } }
+            }
+            """
+        let legacy = try #require(BotAvatarManifest.parse(Data(legacyJSON.utf8)))
+        #expect(legacy.presentation == .circle)
+        #expect(!legacy.hasVideoStates)
+        #expect(legacy.effectiveMaxArchiveBytes == BotAvatarManifest.maxArchiveBytes)
+    }
+
+    @Test @MainActor func botAvatarStoreHydratesFromDiskAndCleansUpOnForget() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-avatar-store-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let folder = tempRoot.appendingPathComponent("7/42-100-rev2", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: folder.appendingPathComponent("poster.png"))
+        let meta = PersistedBotAvatarMeta(rev: 2, presentation: .floating, idleVideoFile: "idle.mov")
+        try JSONEncoder().encode(meta).write(to: folder.appendingPathComponent("meta.json"))
+        try Data([0x00]).write(to: folder.appendingPathComponent("idle.mov"))
+
+        let store = BotAvatarStore(cacheRoot: tempRoot)
+        let cached = try #require(store.chatListAvatar(accountId: 7, chatId: 42))
+        #expect(cached.rev == 2)
+        #expect(cached.presentation == .floating)
+        #expect(cached.idleVideoURL?.lastPathComponent == "idle.mov")
+
+        store.forget(accountId: 7)
+        #expect(store.chatListAvatar(accountId: 7, chatId: 42) == nil)
+        #expect(!FileManager.default.fileExists(atPath: tempRoot.appendingPathComponent("7").path))
+    }
 }
 
 private final class BotClearHistoryCore: CoreClient, @unchecked Sendable {

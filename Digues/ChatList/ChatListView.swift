@@ -615,7 +615,7 @@ struct ChatListRow: View {
 
     var body: some View {
         ChatListRowLayout(
-            avatar: { ChatListAvatar(item: item) },
+            avatar: { ChatListAvatar(item: item, accountId: accountId, animateIdle: true) },
             title: {
                 HStack(spacing: 3) {
                     Text(item.displayName)
@@ -938,13 +938,35 @@ private struct ChatFolderTagsStrip: View {
 
 struct ChatListAvatar: View {
     let item: ChatListItem
+    var accountId: Int? = nil
+    var animateIdle: Bool = false
     var size = DiguesMetrics.ChatList.avatarSize
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         if item.isDeviceTalk {
             AvatarView(style: .deviceMessages, size: size)
         } else if item.isSelfTalk {
             AvatarView(style: .savedMessages, size: size)
+        } else if let accountId,
+            let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
+            cached.presentation == .floating,
+            let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)
+        {
+            Group {
+                if animateIdle, let idleURL = cached.idleVideoURL {
+                    BotAvatarListIdleView(posterImage: posterImage, videoURL: idleURL, floating: true)
+                } else {
+                    Image(uiImage: posterImage)
+                        .resizable()
+                        .scaledToFit()
+                }
+            }
+            .frame(width: size, height: size)
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.08 : 0.14), radius: 3, x: 0, y: 1.5)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(item.name)
         } else {
             AvatarView(
                 id: item.id, name: item.name, coreColor: item.avatarContactColor,

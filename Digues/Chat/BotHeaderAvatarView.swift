@@ -12,9 +12,12 @@ struct BotHeaderAvatarView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.diguesTheme) private var theme
     @State private var pulse = false
     @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    @State private var thermalThrottled =
+        ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
     @State private var finishedTerminalPresence: PresenceStore.ActivePresence?
 
     private var activeKind: PresenceKind {
@@ -24,21 +27,38 @@ struct BotHeaderAvatarView: View {
     }
 
     private var shouldAnimate: Bool {
-        !reduceMotion && !lowPowerMode && scenePhase == .active
+        !reduceMotion && !lowPowerMode && !thermalThrottled && scenePhase == .active
+    }
+
+    private var isFloating: Bool {
+        avatar?.presentation == .floating
     }
 
     var body: some View {
-        ZStack {
-            if let avatar {
-                customAvatarContent(avatar)
+        Group {
+            if isFloating, let avatar {
+                customAvatarContent(avatar, floating: true)
+                    .frame(width: size, height: size)
+                    .shadow(
+                        color: .black.opacity(colorScheme == .dark ? 0.08 : (elevated ? 0.24 : 0.18)),
+                        radius: elevated ? 10 : 6,
+                        x: 0,
+                        y: elevated ? 4 : 3
+                    )
             } else {
-                defaultAvatarContent
+                ZStack {
+                    if let avatar {
+                        customAvatarContent(avatar, floating: false)
+                    } else {
+                        defaultAvatarContent
+                    }
+                }
+                .frame(width: size, height: size)
+                .clipShape(Circle())
+                .overlay { statusRing }
+                .shadow(color: .black.opacity(elevated ? 0.24 : 0), radius: 10, x: 0, y: 4)
             }
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .overlay { statusRing }
-        .shadow(color: .black.opacity(elevated ? 0.24 : 0), radius: 10, x: 0, y: 4)
         .onChange(of: presence) { _, next in
             if next != finishedTerminalPresence {
                 finishedTerminalPresence = nil
@@ -53,32 +73,55 @@ struct BotHeaderAvatarView: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
         }
+        .onReceive(NotificationCenter.default.publisher(for: ProcessInfo.thermalStateDidChangeNotification)) { _ in
+            thermalThrottled = ProcessInfo.processInfo.thermalState.rawValue >= ProcessInfo.ThermalState.serious.rawValue
+        }
     }
 
     @ViewBuilder
-    private func customAvatarContent(_ avatar: BotAvatar) -> some View {
+    private func customAvatarContent(_ avatar: BotAvatar, floating: Bool) -> some View {
         if shouldAnimate, let clip = avatar.clip(for: activeKind) {
-            BotAvatarLottiePlayer(
-                clip: clip,
-                posterImage: avatar.posterImage,
-                size: size,
-                onFinishedNonLooping: {
-                    if let presence, presence.kind == .done || presence.kind == .error {
-                        finishedTerminalPresence = presence
+            if case .video(let url) = clip.media {
+                BotAvatarVideoView(
+                    videoURL: url,
+                    posterImage: avatar.posterImage,
+                    loop: clip.loop,
+                    cacheKey: clip.cacheKey,
+                    floating: floating,
+                    onFinishedNonLooping: {
+                        if let presence, presence.kind == .done || presence.kind == .error {
+                            finishedTerminalPresence = presence
+                        }
                     }
-                }
-            )
+                )
+            } else {
+                BotAvatarLottiePlayer(
+                    clip: clip,
+                    posterImage: avatar.posterImage,
+                    size: size,
+                    floating: floating,
+                    onFinishedNonLooping: {
+                        if let presence, presence.kind == .done || presence.kind == .error {
+                            finishedTerminalPresence = presence
+                        }
+                    }
+                )
+            }
         } else if let clip = avatar.clip(for: activeKind),
             case .frames(let frames) = clip.media,
             let still = frames.first?.image
         {
-            Image(decorative: still, scale: 1)
-                .resizable()
-                .scaledToFill()
+            if floating {
+                Image(decorative: still, scale: 1).resizable().scaledToFit()
+            } else {
+                Image(decorative: still, scale: 1).resizable().scaledToFill()
+            }
         } else {
-            Image(decorative: avatar.posterImage, scale: 1)
-                .resizable()
-                .scaledToFill()
+            if floating {
+                Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFit()
+            } else {
+                Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFill()
+            }
         }
     }
 
@@ -153,6 +196,7 @@ private struct BotAvatarLottiePlayer: View {
     let clip: BotAvatar.StateClip
     let posterImage: CGImage
     let size: CGFloat
+    var floating: Bool = false
     let onFinishedNonLooping: () -> Void
 
     @State private var currentFrame: CGImage?
@@ -161,17 +205,23 @@ private struct BotAvatarLottiePlayer: View {
     var body: some View {
         Group {
             if let currentFrame {
-                Image(decorative: currentFrame, scale: displayScale)
-                    .resizable()
-                    .scaledToFill()
+                if floating {
+                    Image(decorative: currentFrame, scale: displayScale).resizable().scaledToFit()
+                } else {
+                    Image(decorative: currentFrame, scale: displayScale).resizable().scaledToFill()
+                }
             } else {
-                Image(decorative: posterImage, scale: 1)
-                    .resizable()
-                    .scaledToFill()
+                if floating {
+                    Image(decorative: posterImage, scale: 1).resizable().scaledToFit()
+                } else {
+                    Image(decorative: posterImage, scale: 1).resizable().scaledToFill()
+                }
             }
         }
         .task(id: clip.cacheKey) {
             switch clip.media {
+            case .video:
+                return
             case .lottie(let animation):
                 let side = max(32, Int((size * displayScale).rounded()))
                 let frames = LottieFrames.shared(

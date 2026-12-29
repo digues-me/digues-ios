@@ -248,8 +248,8 @@ enum WebxdcNativeTrust {
     }
 
     /// Computes which message ids are safe to delete when clearing a chat's history. For 1:1 bot chats, preserves
-    /// silent `webxdc-native` packs (and pending pre-messages under 1 MiB) so presence, avatar and config survive.
-    /// Throws on any incomplete read so a transient failure never deletes bot anchors.
+    /// silent `webxdc-native` packs (and pending pre-messages up to 1 MiB, or 8 MiB for `.avatar.xdc` packs) so
+    /// presence, avatar and config survive. Throws on any incomplete read so a transient failure never deletes bot anchors.
     static func clearHistoryPlan(client: any CoreClient, accountId: Int, chatId: Int) async throws -> ClearHistoryPlan {
         let chat = try await client.getBasicChatInfo(accountId: accountId, chatId: chatId)
         let ids = try await client.getMessageIds(accountId: accountId, chatId: chatId)
