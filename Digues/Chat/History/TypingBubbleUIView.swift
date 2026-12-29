@@ -93,6 +93,122 @@ import UIKit
     }
 }
 
+/// Expressive pure UIKit + CoreGraphics + CADisplayLink 3-dot wave sized specifically for chat bubbles.
+final class TypingBubbleDotsUIView: UIView {
+    static let dotsSize = CGSize(width: 44, height: 22)
+
+    var dotColor: UIColor {
+        didSet { setNeedsDisplay() }
+    }
+
+    private var displayLink: CADisplayLink?
+    private var startTime: CFTimeInterval = CACurrentMediaTime()
+    private var elapsed: CFTimeInterval = 0
+
+    @MainActor private final class DisplayLinkProxy: NSObject {
+        weak var target: TypingBubbleDotsUIView?
+        init(target: TypingBubbleDotsUIView) { self.target = target }
+        @objc func tick(_ link: CADisplayLink) { target?.tick(link) }
+    }
+
+    init(color: UIColor) {
+        self.dotColor = color
+        super.init(frame: CGRect(origin: .zero, size: Self.dotsSize))
+        isOpaque = false
+        backgroundColor = .clear
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TypingBubbleDotsUIView, _) in
+            view.setNeedsDisplay()
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    isolated deinit {
+        displayLink?.invalidate()
+    }
+
+    override var intrinsicContentSize: CGSize { Self.dotsSize }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil {
+            startAnimation()
+        } else {
+            stopAnimation()
+        }
+    }
+
+    private func startAnimation() {
+        stopAnimation()
+        if UIAccessibility.isReduceMotionEnabled {
+            elapsed = 0
+            setNeedsDisplay()
+            return
+        }
+        startTime = CACurrentMediaTime()
+        let link = CADisplayLink(target: DisplayLinkProxy(target: self), selector: #selector(DisplayLinkProxy.tick(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+
+    private func stopAnimation() {
+        displayLink?.invalidate()
+        displayLink = nil
+    }
+
+    private func tick(_ link: CADisplayLink) {
+        elapsed = link.timestamp - startTime
+        setNeedsDisplay()
+    }
+
+    override func draw(_ rect: CGRect) {
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        context.clear(bounds)
+        let resolved = dotColor.resolvedColor(with: traitCollection)
+        let reduced = UIAccessibility.isReduceMotionEnabled
+
+        let baseDiameter: CGFloat = 8.0
+        let spacing: CGFloat = 13.0
+        let cycle: CFTimeInterval = 1.15
+        let stagger: CFTimeInterval = 0.16
+        let bounceHeight: CGFloat = 5.5
+        let baselineY = bounds.midY + 2.0
+        let startX = bounds.midX - spacing
+
+        for i in 0..<3 {
+            let phase: CGFloat
+            if reduced {
+                phase = 0.35
+            } else {
+                let t =
+                    ((elapsed - Double(i) * stagger).truncatingRemainder(dividingBy: cycle) + cycle)
+                    .truncatingRemainder(dividingBy: cycle) / cycle
+                // Active hop occupies first 58% of each cycle; rests cleanly on baseline for the rest.
+                if t < 0.58 {
+                    let u = t / 0.58
+                    phase = CGFloat(sin(u * .pi))
+                } else {
+                    phase = 0
+                }
+            }
+
+            let scale: CGFloat = reduced ? 1.0 : (0.88 + 0.22 * phase)
+            let diameter = baseDiameter * scale
+            let alpha: CGFloat = reduced ? 0.72 : (0.45 + 0.55 * phase)
+            let cx = startX + CGFloat(i) * spacing
+            let cy = baselineY - (reduced ? 0 : bounceHeight * phase)
+
+            context.setFillColor(resolved.withAlphaComponent(alpha).cgColor)
+            context.fillEllipse(
+                in: CGRect(x: cx - diameter / 2, y: cy - diameter / 2, width: diameter, height: diameter))
+        }
+    }
+}
+
 /// Pure UIKit incoming typing bubble (`A1`) with fixed height matching a one-line incoming message bubble.
 final class TypingBubbleUIView: UIView {
     static let bubbleHeight: CGFloat = 38
@@ -100,37 +216,37 @@ final class TypingBubbleUIView: UIView {
     static let rowHeight: CGFloat = bubbleHeight + verticalPadding * 2
 
     private let bubbleView = UIView()
-    private let indicator: ChatActivityIndicatorUIView
+    private let dotsView: TypingBubbleDotsUIView
     private var currentStroke: UIColor?
 
     override init(frame: CGRect) {
-        self.indicator = ChatActivityIndicatorUIView(kind: .typing, color: .secondaryLabel)
+        self.dotsView = TypingBubbleDotsUIView(color: .secondaryLabel)
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
         isAccessibilityElement = true
         accessibilityLabel = String(localized: "Typing")
 
-        bubbleView.layer.cornerRadius = 18
+        bubbleView.layer.cornerRadius = 19
         bubbleView.layer.cornerCurve = .continuous
         bubbleView.layer.borderWidth = 0.5
         bubbleView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(bubbleView)
 
-        indicator.translatesAutoresizingMaskIntoConstraints = false
-        bubbleView.addSubview(indicator)
+        dotsView.translatesAutoresizingMaskIntoConstraints = false
+        bubbleView.addSubview(dotsView)
 
         NSLayoutConstraint.activate([
             bubbleView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
             bubbleView.topAnchor.constraint(equalTo: topAnchor, constant: Self.verticalPadding),
             bubbleView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.verticalPadding),
             bubbleView.heightAnchor.constraint(equalToConstant: Self.bubbleHeight),
-            bubbleView.widthAnchor.constraint(equalToConstant: 56),
+            bubbleView.widthAnchor.constraint(equalToConstant: 68),
 
-            indicator.centerXAnchor.constraint(equalTo: bubbleView.centerXAnchor),
-            indicator.centerYAnchor.constraint(equalTo: bubbleView.centerYAnchor),
-            indicator.widthAnchor.constraint(equalToConstant: ChatActivityIndicatorUIView.indicatorSize.width),
-            indicator.heightAnchor.constraint(equalToConstant: ChatActivityIndicatorUIView.indicatorSize.height),
+            dotsView.centerXAnchor.constraint(equalTo: bubbleView.centerXAnchor),
+            dotsView.centerYAnchor.constraint(equalTo: bubbleView.centerYAnchor),
+            dotsView.widthAnchor.constraint(equalToConstant: TypingBubbleDotsUIView.dotsSize.width),
+            dotsView.heightAnchor.constraint(equalToConstant: TypingBubbleDotsUIView.dotsSize.height),
         ])
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TypingBubbleUIView, _) in
@@ -145,7 +261,7 @@ final class TypingBubbleUIView: UIView {
         bubbleView.backgroundColor = fill
         currentStroke = stroke
         refreshBorderColor()
-        indicator.indicatorColor = dotColor
+        dotsView.dotColor = dotColor
     }
 
     private func refreshBorderColor() {
