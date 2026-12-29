@@ -158,7 +158,8 @@ struct BotHeaderAvatarView: View {
     private var isActiveBreathing: Bool {
         switch activeKind {
         case .thinking, .searching, .working, .waitingForUser, .speaking, .typing,
-            .recordingVoice, .recordingVideo, .uploading:
+            .recordingVoice, .recordingVideo, .choosingSticker, .choosingGif,
+            .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile:
             true
         case .idle, .done, .error:
             false
@@ -168,7 +169,8 @@ struct BotHeaderAvatarView: View {
     private func ringColor(for kind: PresenceKind) -> Color? {
         switch kind {
         case .idle: nil
-        case .thinking, .searching, .working, .speaking, .typing, .recordingVoice, .recordingVideo, .uploading:
+        case .thinking, .searching, .working, .speaking, .typing, .recordingVoice, .recordingVideo,
+            .choosingSticker, .choosingGif, .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile:
             theme.accent
         case .waitingForUser: .orange
         case .done: .green
@@ -185,7 +187,8 @@ struct BotHeaderAvatarView: View {
         case .idle:
             pulse = false
         case .thinking, .searching, .working, .waitingForUser, .speaking, .typing,
-            .recordingVoice, .recordingVideo, .uploading, .done, .error:
+            .recordingVoice, .recordingVideo, .choosingSticker, .choosingGif,
+            .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile, .done, .error:
             pulse = true
         }
     }

@@ -616,14 +616,15 @@ final class ChatStore {
         -> [OutgoingAttachment]
     {
         var sent = 0
+        let uploadKind = PresenceKind.uploadingKind(for: attachments.map(\.viewtype))
         if !attachments.isEmpty {
             scrollToNewestRevision += 1
-            if let uploadKind = PresenceKind.uploadingKind(for: attachments.map(\.viewtype)) {
+            if let uploadKind {
                 PresenceStore.shared.publish(kind: uploadKind, accountId: accountId, chatId: chatId)
             }
         }
         defer {
-            if !attachments.isEmpty {
+            if uploadKind != nil {
                 PresenceStore.shared.publish(kind: .idle, accountId: accountId, chatId: chatId)
             }
         }

@@ -193,7 +193,11 @@ import Observation
 
     nonisolated static var reserveLabels: [String] {
         [onlineLabel]
-            + [PresenceKind.typing, .recordingVoice, .recordingVideo, .uploading].compactMap(\.localizedFallbackLabel)
+            + [
+                PresenceKind.typing, .recordingVoice, .recordingVideo,
+                .choosingSticker, .choosingGif,
+                .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile,
+            ].compactMap(\.localizedFallbackLabel)
     }
 
     private func persistEnabledChats() {

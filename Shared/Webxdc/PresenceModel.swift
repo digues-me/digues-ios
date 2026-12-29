@@ -60,7 +60,12 @@ enum PresenceKind: String, Sendable, Equatable, Hashable, CaseIterable {
     case typing
     case recordingVoice = "recording_voice"
     case recordingVideo = "recording_video"
+    case choosingSticker = "choosing_sticker"
+    case choosingGif = "choosing_gif"
     case uploading
+    case uploadingPhoto = "uploading_photo"
+    case uploadingVideo = "uploading_video"
+    case uploadingFile = "uploading_file"
     case idle
     case thinking
     case searching
@@ -72,8 +77,11 @@ enum PresenceKind: String, Sendable, Equatable, Hashable, CaseIterable {
 
     nonisolated var isBotOnly: Bool {
         switch self {
-        case .typing, .recordingVoice, .recordingVideo, .uploading, .idle: false
-        case .thinking, .searching, .working, .waitingForUser, .speaking, .done, .error: true
+        case .typing, .recordingVoice, .recordingVideo, .choosingSticker, .choosingGif,
+            .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile, .idle:
+            false
+        case .thinking, .searching, .working, .waitingForUser, .speaking, .done, .error:
+            true
         }
     }
 
@@ -83,7 +91,11 @@ enum PresenceKind: String, Sendable, Equatable, Hashable, CaseIterable {
         case .typing: String(localized: "typing")
         case .recordingVoice: String(localized: "recording audio")
         case .recordingVideo: String(localized: "recording video")
-        case .uploading: String(localized: "sending file")
+        case .choosingSticker: String(localized: "choosing a sticker")
+        case .choosingGif: String(localized: "choosing a GIF")
+        case .uploading, .uploadingFile: String(localized: "sending file")
+        case .uploadingPhoto: String(localized: "sending photo")
+        case .uploadingVideo: String(localized: "sending video")
         case .thinking: String(localized: "Thinking…")
         case .searching: String(localized: "Searching…")
         case .working: String(localized: "Working…")
@@ -92,6 +104,16 @@ enum PresenceKind: String, Sendable, Equatable, Hashable, CaseIterable {
         case .done: String(localized: "Done")
         case .error: String(localized: "Error")
         }
+    }
+
+    /// Picks the specific upload activity for an outgoing attachment batch, or `nil` for instant stickers/voice notes.
+    nonisolated static func uploadingKind(for viewtypes: [String]) -> PresenceKind? {
+        guard !viewtypes.isEmpty else { return nil }
+        if viewtypes.allSatisfy({ $0 == "Sticker" || $0 == "Voice" }) { return nil }
+        if viewtypes.allSatisfy({ $0 == "Image" || $0 == "Gif" }) { return .uploadingPhoto }
+        if viewtypes.allSatisfy({ $0 == "Video" }) { return .uploadingVideo }
+        if viewtypes.allSatisfy({ $0 == "File" || $0 == "Audio" }) { return .uploadingFile }
+        return .uploading
     }
 }
 

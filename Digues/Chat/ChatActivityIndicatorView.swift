@@ -8,6 +8,7 @@ enum ChatActivityIndicatorKind: Equatable, Sendable {
     case typing
     case recordingVoice
     case recordingVideo
+    case choosing
     case uploading
 
     init?(presenceKind: PresenceKind) {
@@ -15,7 +16,8 @@ enum ChatActivityIndicatorKind: Equatable, Sendable {
         case .typing: self = .typing
         case .recordingVoice: self = .recordingVoice
         case .recordingVideo: self = .recordingVideo
-        case .uploading: self = .uploading
+        case .choosingSticker, .choosingGif: self = .choosing
+        case .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile: self = .uploading
         default: return nil
         }
     }
@@ -24,13 +26,14 @@ enum ChatActivityIndicatorKind: Equatable, Sendable {
         switch self {
         case .typing, .recordingVoice: 0.7
         case .recordingVideo: 0.9
+        case .choosing: 2.0
         case .uploading: 1.75
         }
     }
 
     var usesEaseInEaseOut: Bool {
         switch self {
-        case .typing, .recordingVoice: false
+        case .typing, .recordingVoice, .choosing: false
         case .recordingVideo, .uploading: true
         }
     }
@@ -156,6 +159,8 @@ final class ChatActivityIndicatorUIView: UIView {
             drawRecordingVoice(in: context, color: color)
         case .recordingVideo:
             drawRecordingVideo(in: context, color: color)
+        case .choosing:
+            drawChoosing(in: context, color: color)
         case .uploading:
             drawUploading(in: context, color: color)
         }
@@ -215,6 +220,55 @@ final class ChatActivityIndicatorUIView: UIView {
         let radius = 3.5 - wave * 0.66
         context.setAlpha(alpha)
         context.fillEllipse(in: CGRect(x: 16.0 - radius, y: 9.0 - radius, width: radius * 2.0, height: radius * 2.0))
+    }
+
+    private func drawChoosing(in context: CGContext, color: UIColor) {
+        context.setFillColor(color.cgColor)
+        context.setStrokeColor(color.cgColor)
+        context.setLineWidth(1.0)
+
+        var heightProgress: CGFloat = progress * 4.0
+        if heightProgress > 3.0 {
+            heightProgress = 4.0 - heightProgress
+        } else if heightProgress > 2.0 {
+            heightProgress = heightProgress - 2.0
+            heightProgress *= heightProgress
+        } else if heightProgress > 1.0 {
+            heightProgress = 2.0 - heightProgress
+        } else {
+            heightProgress *= heightProgress
+        }
+
+        var pupilProgress: CGFloat = progress * 4.0
+        if pupilProgress > 2.0 {
+            pupilProgress = 3.0 - pupilProgress
+        }
+        pupilProgress = min(1.0, max(0.0, pupilProgress))
+        pupilProgress *= pupilProgress
+
+        var positionProgress: CGFloat = progress * 2.0
+        if positionProgress > 1.0 {
+            positionProgress = 2.0 - positionProgress
+        }
+
+        let eyeWidth: CGFloat = 6.0
+        let eyeHeight: CGFloat = 11.0 - 2.0 * heightProgress
+        let eyeOffset: CGFloat = -1.0 + positionProgress * 2.0
+        let centerY = bounds.height / 2.0
+        let leftCenter = CGPoint(x: bounds.width / 2.0 - eyeWidth / 2.0 - 1.0 + eyeOffset, y: centerY)
+        let rightCenter = CGPoint(x: bounds.width / 2.0 + eyeWidth / 2.0 + 1.0 + eyeOffset, y: centerY)
+
+        let pupilSize: CGFloat = 4.0
+        let pupilOffsetX: CGFloat = (-1.0 + pupilProgress * 2.0) * eyeWidth / 4.0
+
+        for center in [leftCenter, rightCenter] {
+            context.strokeEllipse(
+                in: CGRect(x: center.x - eyeWidth / 2.0, y: center.y - eyeHeight / 2.0, width: eyeWidth, height: eyeHeight))
+            context.fillEllipse(
+                in: CGRect(
+                    x: center.x - pupilSize / 2.0 + pupilOffsetX, y: center.y - pupilSize / 2.0,
+                    width: pupilSize, height: pupilSize))
+        }
     }
 
     private func drawUploading(in context: CGContext, color: UIColor) {

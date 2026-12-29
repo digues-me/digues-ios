@@ -422,7 +422,8 @@ struct ComposerBar: View {
             isEditing: { isEditing },
             onExpandPanel: expandPanel,
             onHoldKeyboardRoom: holdKeyboardRoom,
-            onLoadChatStickers: loadChatStickers
+            onLoadChatStickers: loadChatStickers,
+            onActivity: onActivity
         )
     }
 
@@ -640,6 +641,26 @@ struct ComposerBar: View {
         let onExpandPanel: (Bool) -> Void
         let onHoldKeyboardRoom: (Bool, Bool) -> Void
         let onLoadChatStickers: () async -> [String]
+        let onActivity: (PresenceKind) -> Void
+        @AppStorage(ComposerPanelTab.storageKey) private var panelTab = ComposerPanelTab.stickers
+
+        private func publishPanelActivity() {
+            guard !isEditing() else {
+                onActivity(.idle)
+                return
+            }
+            if panelShown {
+                switch panelTab {
+                case .stickers: onActivity(.choosingSticker)
+                case .gifs: onActivity(.choosingGif)
+                case .emoji: onActivity(.idle)
+                }
+            } else if InlineQuery.parse(text)?.kind == .gif {
+                onActivity(.choosingGif)
+            } else {
+                onActivity(.idle)
+            }
+        }
 
         func body(content: Content) -> some View {
             content
@@ -676,8 +697,13 @@ struct ComposerBar: View {
                     focused = true
                 }
                 .onChange(of: panelShown) {
+                    publishPanelActivity()
                     guard !panelShown, panelLift > 0 else { return }
                     onExpandPanel(false)
+                }
+                .onChange(of: panelTab) {
+                    guard panelShown else { return }
+                    publishPanelActivity()
                 }
                 // On the same slide as the collapse button: the room slides away under it.
                 .onChange(of: focused && keyboard == .panel) { _, open in if !open { onHoldKeyboardRoom(false, focused) } }
@@ -786,7 +812,11 @@ struct ComposerBar: View {
                 let changed = newValue != text
                 text = newValue
                 if changed, !editing {
-                    onActivity(newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .idle : .typing)
+                    if InlineQuery.parse(newValue)?.kind == .gif {
+                        onActivity(.choosingGif)
+                    } else {
+                        onActivity(newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? .idle : .typing)
+                    }
                 }
             }
         )

@@ -129,6 +129,87 @@ struct LivePresenceTests {
         #expect(PresenceEvent.parse(botOnly, isBot: false, isGroup: false) == nil)
     }
 
+    @Test(arguments: [
+        (PresenceKind.choosingSticker, ChatActivityIndicatorKind.choosing),
+        (PresenceKind.choosingGif, ChatActivityIndicatorKind.choosing),
+        (PresenceKind.uploadingPhoto, ChatActivityIndicatorKind.uploading),
+        (PresenceKind.uploadingVideo, ChatActivityIndicatorKind.uploading),
+        (PresenceKind.uploadingFile, ChatActivityIndicatorKind.uploading),
+    ])
+    func newHumanPresenceKindsParseEncodeAndMapToIndicators(
+        kind: PresenceKind, expectedIndicator: ChatActivityIndicatorKind
+    ) throws {
+        #expect(!kind.isBotOnly)
+        #expect(kind.localizedFallbackLabel != nil)
+        #expect(ChatActivityIndicatorKind(presenceKind: kind) == expectedIndicator)
+
+        let encoded = try #require(LivePresence.encodePayload(kind: kind, ttlMs: 6000, from: "0123456789abcdef"))
+        let parsed = try #require(PresenceEvent.parse(encoded, isBot: false, isGroup: false))
+        #expect(parsed.kind == kind)
+        #expect(parsed.from == "0123456789abcdef")
+    }
+
+    @Test(arguments: [
+        (["Image"], PresenceKind.uploadingPhoto),
+        (["Image", "Gif"], PresenceKind.uploadingPhoto),
+        (["Video"], PresenceKind.uploadingVideo),
+        (["File"], PresenceKind.uploadingFile),
+        (["Audio"], PresenceKind.uploadingFile),
+        (["Image", "Video"], PresenceKind.uploading),
+        (["Sticker"], nil),
+        (["Voice"], nil),
+        ([], nil),
+    ])
+    func uploadingKindMatchesAttachmentBatch(viewtypes: [String], expected: PresenceKind?) {
+        #expect(PresenceKind.uploadingKind(for: viewtypes) == expected)
+    }
+
+    @Test(arguments: [
+        PresenceKind.choosingSticker,
+        .choosingGif,
+        .uploadingPhoto,
+        .uploadingVideo,
+        .uploadingFile,
+    ])
+    @MainActor func publishSendsAllNewHumanPresenceKinds(kind: PresenceKind) async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.publish.\(kind.rawValue).\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9921
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+        await store.drainOperations(accountId: accountId, chatId: 10)
+
+        store.publish(kind: kind, accountId: accountId, chatId: 10)
+        await store.drainOperations(accountId: accountId, chatId: 10)
+
+        let decodedKinds = core.sentRealtimePayloads.compactMap { raw -> PresenceKind? in
+            guard let frame = WebxdcRealtimeFrame.decodeControl(raw),
+                let ev = PresenceEvent.parse(frame.body, isBot: false, isGroup: false)
+            else { return nil }
+            return ev.kind
+        }
+        #expect(decodedKinds.contains(kind))
+    }
+
     @Test func chooseAnchorPicksNewestPerSenderThenLowestTagDeterministically() {
         let a = LivePresence.selfTag(address: "alice@example.org")
         let b = LivePresence.selfTag(address: "bob@example.org")

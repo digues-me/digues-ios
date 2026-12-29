@@ -424,15 +424,15 @@ import Observation
             ttlMs = 6_000
             throttle = 4.0
             autoRefresh = false
-        case .recordingVoice, .recordingVideo:
+        case .recordingVoice, .recordingVideo, .choosingSticker, .choosingGif:
             ttlMs = 6_000
             throttle = 4.0
             autoRefresh = true
-        case .uploading:
+        case .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile:
             ttlMs = 15_000
             throttle = 10.0
             autoRefresh = true
-        default:
+        case .idle, .thinking, .searching, .working, .waitingForUser, .speaking, .done, .error:
             return
         }
 
