@@ -1,6 +1,8 @@
 import Chatmail
 import Foundation
+import SwiftUI
 import Testing
+import UIKit
 
 @testable import Digues
 
@@ -466,5 +468,115 @@ struct BotConfigReducerTests {
         #expect(labels["glimmer"] == "glimmer · Muse-Glimmer-1.5-30B-Uncensored-MLX-oQ6e")
         #expect(labels["qwen"] == "qwen · Qwen4-35B-A3B-Uncensored-MLX-oQ4e")
         #expect(labels["ignored"] == nil)
+    }
+
+    @Test @MainActor func selectSettingRowRendersSingleLineAndCentered() async throws {
+        final class StaticBotCore: CoreClient, @unchecked Sendable {
+            let updatesJSON: String
+            init(updatesJSON: String) { self.updatesJSON = updatesJSON }
+            func request<R: Decodable & Sendable>(
+                _ method: String, _ params: [any Encodable & Sendable], as type: R.Type
+            ) async throws -> R {
+                if method == "get_webxdc_status_updates", let result = updatesJSON as? R {
+                    return result
+                }
+                throw CancellationError()
+            }
+        }
+
+        let accountId = 77
+        let chatId = 88
+        let messageId = 9901
+        let updatesJSON = """
+            [
+              {
+                "serial": 1,
+                "payload": {
+                  "v": 1,
+                  "seq": 1,
+                  "state": "open",
+                  "title": "El Llop™ settings",
+                  "settings": [
+                    {
+                      "id": "model",
+                      "label": "Model",
+                      "kind": "select",
+                      "value": "gpt",
+                      "options": ["gpt", "glimmer"],
+                      "optionLabels": {
+                        "gpt": "gpt · gpt-6.2-sol",
+                        "glimmer": "glimmer · Muse-Glimmer-1.5-30B-Uncensored-MLX-oQ6e"
+                      }
+                    }
+                  ],
+                  "commands": [
+                    { "name": "model", "args": "<alias|provider/model>", "description": "Switch active AI model" },
+                    { "name": "config", "description": "Open bot settings" },
+                    { "name": "sync", "description": "Restore bot presence, avatar, and settings" },
+                    { "name": "compact", "args": "[focus]", "description": "Summarize older chat history to save context & quota" },
+                    { "name": "approvals", "args": "[revoke <tool>|clear]", "description": "View or revoke always-allow permissions" }
+                  ]
+                }
+              }
+            ]
+            """
+        let core = StaticBotCore(updatesJSON: updatesJSON)
+        let events = EventDispatcher(client: core)
+        let store = BotConfigStore()
+        store.attach(client: core, events: events)
+        defer { UserDefaults.standard.removeObject(forKey: "digues.botConfig.latest.\(accountId).\(chatId)") }
+        await store.load(accountId: accountId, chatId: chatId, messageId: messageId)
+
+        let appearance = AppearanceStore()
+        let renderedSize = CGSize(width: 393, height: 852)
+        try await KeyWindowTestLock.withLock {
+            let scene = try #require(
+                UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+            )
+            for (name, style, isDark) in [
+                ("dark", UIUserInterfaceStyle.dark, true),
+                ("light", UIUserInterfaceStyle.light, false),
+            ] {
+                let sheet = BotConfigSheet(
+                    chat: nil,
+                    seed: nil,
+                    accountId: accountId,
+                    chatId: chatId,
+                    messageId: messageId,
+                    initialTab: .settings,
+                    store: store,
+                    messages: { [] },
+                    onRequestConfig: { false }
+                )
+                .environment(\.diguesTheme, appearance.appTheme(isDark: isDark))
+                .environment(\.colorScheme, isDark ? .dark : .light)
+
+                let host = UIHostingController(rootView: sheet)
+                host.overrideUserInterfaceStyle = style
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(origin: .zero, size: renderedSize)
+                window.overrideUserInterfaceStyle = style
+                window.rootViewController = host
+                window.makeKeyAndVisible()
+                host.view.frame = window.bounds
+                host.view.setNeedsLayout()
+                host.view.layoutIfNeeded()
+                try await Task.sleep(for: .milliseconds(150))
+
+                let renderer = UIGraphicsImageRenderer(size: renderedSize)
+                let image = renderer.image { _ in
+                    window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
+                }
+                #expect(image.size == renderedSize)
+
+                if let outDir = ProcessInfo.processInfo.environment["DIGUES_BOTCONFIG_SHOT_DIR"], !outDir.isEmpty {
+                    let dirURL = URL(fileURLWithPath: outDir)
+                    try FileManager.default.createDirectory(at: dirURL, withIntermediateDirectories: true)
+                    let fileURL = dirURL.appendingPathComponent("bot-config-settings-\(name).png")
+                    try #require(image.pngData()).write(to: fileURL)
+                }
+                window.isHidden = true
+            }
+        }
     }
 }

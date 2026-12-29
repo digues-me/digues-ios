@@ -119,7 +119,7 @@ struct BotConfigHeaderButton: View {
 
 // MARK: - Root Settings Sheet (Muse Profile Tabs + Grok Bot Routines)
 
-private enum BotConfigTab: String, CaseIterable, Identifiable {
+enum BotConfigTab: String, CaseIterable, Identifiable {
     case identity
     case routines
     case permissions
@@ -152,6 +152,7 @@ struct BotConfigSheet: View {
     let accountId: Int
     let chatId: Int
     let messageId: Int?
+    let store: BotConfigStore
     let messages: () -> [ChatMessage]
     let onRequestConfig: () async -> Bool
 
@@ -179,12 +180,32 @@ struct BotConfigSheet: View {
     @State private var cachedSnapshot: BotConfigSnapshot?
     @State private var cachedMessageId: Int?
     @State private var overrideMessageId: Int?
-    @State private var selectedTab: BotConfigTab = .identity
+    @State private var selectedTab: BotConfigTab
     @State private var pendingRevoke: PendingRevokePermission?
     @State private var copiedCommandId: String?
     @State private var copyClearTask: Task<Void, Never>?
 
-    private var store: BotConfigStore { BotConfigStore.shared }
+    init(
+        chat: ChatInfo?,
+        seed: ChatListItem?,
+        accountId: Int,
+        chatId: Int,
+        messageId: Int?,
+        initialTab: BotConfigTab = .identity,
+        store: BotConfigStore = .shared,
+        messages: @escaping () -> [ChatMessage],
+        onRequestConfig: @escaping () async -> Bool
+    ) {
+        self.chat = chat
+        self.seed = seed
+        self.accountId = accountId
+        self.chatId = chatId
+        self.messageId = messageId
+        self.store = store
+        self.messages = messages
+        self.onRequestConfig = onRequestConfig
+        _selectedTab = State(initialValue: initialTab)
+    }
 
     private var activeMessageId: Int? {
         overrideMessageId ?? messageId ?? store.latestMessageId(accountId: accountId, chatId: chatId)
@@ -917,18 +938,13 @@ struct BotConfigSheet: View {
                 }
 
             case .select(let current, let options, let optionLabels):
-                HStack {
-                    Text(setting.label)
-                        .font(DiguesTypography.listRowTitle)
-                        .foregroundStyle(theme.list.primaryText)
-                    Spacer()
-                    if pending {
-                        ProgressView().controlSize(.small)
-                    }
+                let selectedValue = settingString(setting, fallback: current, messageId: messageId)
+                let selectedLabel = optionLabels[selectedValue] ?? selectedValue
+                Menu {
                     Picker(
                         setting.label,
                         selection: Binding(
-                            get: { settingString(setting, fallback: current, messageId: messageId) },
+                            get: { selectedValue },
                             set: { nextValue in
                                 Task {
                                     await store.sendAction(
@@ -945,10 +961,34 @@ struct BotConfigSheet: View {
                             Text(verbatim: optionLabels[opt] ?? opt).tag(opt)
                         }
                     }
-                    .pickerStyle(.menu)
-                    .labelsHidden()
-                    .disabled(pending)
+                } label: {
+                    HStack(alignment: .center, spacing: 12) {
+                        Text(setting.label)
+                            .font(DiguesTypography.listRowTitle)
+                            .foregroundStyle(theme.list.primaryText)
+                            .lineLimit(1)
+                            .layoutPriority(1)
+                        Spacer(minLength: 8)
+                        if pending {
+                            ProgressView().controlSize(.small)
+                        }
+                        HStack(spacing: 5) {
+                            Text(verbatim: selectedLabel)
+                                .font(DiguesTypography.listRowTitle)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                            Image(systemName: "chevron.up.chevron.down")
+                                .font(.caption.weight(.semibold))
+                        }
+                        .foregroundStyle(theme.accent)
+                    }
+                    .frame(minHeight: 28)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(pending)
+                .accessibilityLabel(setting.label)
+                .accessibilityValue(selectedLabel)
             }
 
             if let rowError {
