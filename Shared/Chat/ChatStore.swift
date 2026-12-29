@@ -329,16 +329,65 @@ final class ChatStore {
                 liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName,
                 disappearedMarkers: windowedMarkers)
         }
+        return Self.buildFallbackHistoryItems(
+            visibleMessages: visibleMessages,
+            pageIds: pageIds,
+            fallbackRows: fallbackRows,
+            isGroup: group,
+            rowKeys: rowKeys,
+            unreadBoundary: effectiveUnreadBoundary,
+            rawUnreadBoundary: unreadBoundaryId,
+            liveStatusAnchorIds: liveStatusAnchorIds,
+            liveStatusPeerName: liveStatusPeerName,
+            disappearedMarkers: windowedMarkers)
+    }
+
+    static func buildFallbackHistoryItems(
+        visibleMessages: [ChatMessage],
+        pageIds: [Int],
+        fallbackRows: [Int: RecoveredMessage],
+        isGroup: Bool,
+        rowKeys: [Int: Int],
+        unreadBoundary: Int?,
+        rawUnreadBoundary: Int?,
+        liveStatusAnchorIds: Set<Int>,
+        liveStatusPeerName: String,
+        disappearedMarkers: [DisappearedMarker]
+    ) -> [HistoryItem] {
         let byId = Dictionary(visibleMessages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let liveIds = Set(visibleMessages.map(\.id)).union(fallbackRows.keys)
+        let sortedMarkers =
+            disappearedMarkers
+            .filter { !liveIds.contains($0.messageId) }
+            .sorted { ($0.sortTimestamp, $0.messageId) < ($1.sortTimestamp, $1.messageId) }
+        var nextMarker = 0
         var items: [HistoryItem] = []
         var run: [ChatMessage] = []
         var lastDay: Date?
-        func appendRun() {
+        func appendRun(flushRemainingMarkers: Bool) {
+            let runMarkers: [DisappearedMarker]
+            if flushRemainingMarkers {
+                runMarkers = nextMarker < sortedMarkers.count ? Array(sortedMarkers[nextMarker...]) : []
+                nextMarker = sortedMarkers.count
+            } else if let last = run.last {
+                let start = nextMarker
+                while nextMarker < sortedMarkers.count,
+                    (sortedMarkers[nextMarker].sortTimestamp, sortedMarkers[nextMarker].messageId)
+                        <= (last.sortTimestamp, last.id)
+                {
+                    nextMarker += 1
+                }
+                runMarkers = start < nextMarker ? Array(sortedMarkers[start..<nextMarker]) : []
+            } else {
+                runMarkers = []
+            }
+            guard !run.isEmpty || !runMarkers.isEmpty else { return }
             // build never opens a run with the separator; here a recovered row is already above it.
-            if !items.isEmpty, let boundary = effectiveUnreadBoundary, run.first?.id == boundary { items.append(.unread) }
+            if !items.isEmpty, let boundary = unreadBoundary, run.first?.id == boundary { items.append(.unread) }
             for item in HistoryItem.build(
-                run, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary,
-                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName)
+                run, isGroup: isGroup, rowKeys: rowKeys, unreadBoundary: unreadBoundary,
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName,
+                disappearedMarkers: runMarkers)
             {
                 if case .day(let day, _) = item {
                     if day == lastDay { continue }
@@ -353,13 +402,13 @@ final class ChatStore {
             if let message = byId[id] {
                 run.append(message)
             } else if let recovered = fallbackRows[id] {
-                appendRun()
-                if !items.isEmpty, id == unreadBoundaryId { items.append(.unread) }
+                appendRun(flushRemainingMarkers: false)
+                if !items.isEmpty, id == rawUnreadBoundary { items.append(.unread) }
                 items.append(.recovered(recovered))
             }
         }
         run.append(contentsOf: visibleMessages.filter { !page.contains($0.id) })
-        appendRun()
+        appendRun(flushRemainingMarkers: true)
         return items
     }
     var oldestPageId: Int? { pageIds.first }
@@ -683,8 +732,23 @@ final class ChatStore {
                         filename: wireFilename, quotedMessageId: index == 0 ? quoting?.id : nil))
                 if item.concealment == .viewOnce, let chat, !chat.isSelfTalk, !chat.isDeviceChat {
                     let recipients = chat.chatType == "Group" ? chat.contactIds?.filter { $0 != 1 } : nil
+                    let nowTs = Int64(Date.now.timeIntervalSince1970)
+                    let kind: DisappearedMarker.Kind =
+                        switch item.viewtype {
+                        case "Video": .video
+                        case "Gif": .gif
+                        default: .photo
+                        }
+                    let snapshot = ViewOnceReaper.OutgoingSnapshot(
+                        chatId: chat.id,
+                        isGroup: chat.chatType == "Group",
+                        sortTimestamp: nowTs,
+                        sentTimestamp: nowTs,
+                        kind: kind,
+                        deliveryState: 20
+                    )
                     ViewOnceReaper.shared.trackOutgoing(
-                        accountId: accountId, messageId: sentId, recipientIds: recipients)
+                        accountId: accountId, messageId: sentId, recipientIds: recipients, snapshot: snapshot)
                 }
                 sent += 1
             }
@@ -957,10 +1021,12 @@ final class ChatStore {
     @discardableResult func delete(_ messageIds: [Int], forAll: Bool) async -> Bool {
         let realIds = messageIds.filter { $0 > 0 }
         guard !realIds.isEmpty else { return true }
-        return await perform {
+        let deleted = await perform {
             try await DisappearedMarkerStore.shared.deleteMessages(
                 client: client, accountId: accountId, messageIds: realIds, forAll: forAll)
         }
+        if deleted { ViewOnceReaper.shared.forgetOutgoing(accountId: accountId, messageIds: realIds) }
+        return deleted
     }
 
     /// Sends the viewed signal (for incoming View Once) and deletes the local copy after closing the viewer.
@@ -981,7 +1047,7 @@ final class ChatStore {
             }
         }
         guard !forAll.isEmpty || !forMe.isEmpty else { return true }
-        return await perform {
+        let deleted = await perform {
             if !forAll.isEmpty {
                 try await DisappearedMarkerStore.shared.deleteMessages(
                     client: client, accountId: accountId, messageIds: forAll, forAll: true)
@@ -991,6 +1057,8 @@ final class ChatStore {
                     client: client, accountId: accountId, messageIds: forMe)
             }
         }
+        if deleted { ViewOnceReaper.shared.forgetOutgoing(accountId: accountId, messageIds: forAll + forMe) }
+        return deleted
     }
 
     func setPinned(_ message: ChatMessage, _ isPinned: Bool) async {

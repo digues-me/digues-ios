@@ -276,6 +276,41 @@ struct DisappearedMarkersTests {
         #expect(!store.hasSnapshot(accountId: 1, messageId: 50))
         #expect(store.markers(accountId: 1, chatId: 10).isEmpty)
     }
+
+    @Test func fallbackHistoryRowsKeepDisappearedMarkers() throws {
+        let baseTs: Int64 = 1_700_000_000
+        let msg1 = try makeMessage(id: 1, timestamp: baseTs + 100)
+        let msg3 = try makeMessage(id: 3, timestamp: baseTs + 300)
+        let recovered2 = RecoveredMessage(id: 2, text: "Fallback", author: nil, outgoing: false)
+
+        let earlyMarker = DisappearedMarker(
+            accountId: 1, chatId: 10, messageId: 10, sortTimestamp: baseTs + 50, sentTimestamp: baseTs + 50,
+            disappearedTimestamp: baseTs + 60, fromId: 1, isOutgoing: true, senderName: nil, kind: .photo,
+            deliveryState: 28, cause: .viewOnceOpened)
+        let trailingMarker = DisappearedMarker(
+            accountId: 1, chatId: 10, messageId: 11, sortTimestamp: baseTs + 350, sentTimestamp: baseTs + 350,
+            disappearedTimestamp: baseTs + 360, fromId: 1, isOutgoing: true, senderName: nil, kind: .photo,
+            deliveryState: 28, cause: .viewOnceOpened)
+        let recoveredIdMarker = DisappearedMarker(
+            accountId: 1, chatId: 10, messageId: 2, sortTimestamp: baseTs + 200, sentTimestamp: baseTs + 200,
+            disappearedTimestamp: baseTs + 210, fromId: 1, isOutgoing: true, senderName: nil, kind: .photo,
+            deliveryState: 28, cause: .viewOnceOpened)
+
+        let items = ChatStore.buildFallbackHistoryItems(
+            visibleMessages: [msg1, msg3],
+            pageIds: [1, 2, 3],
+            fallbackRows: [2: recovered2],
+            isGroup: false,
+            rowKeys: [:],
+            unreadBoundary: nil,
+            rawUnreadBoundary: nil,
+            liveStatusAnchorIds: [],
+            liveStatusPeerName: "",
+            disappearedMarkers: [earlyMarker, trailingMarker, recoveredIdMarker])
+
+        let ids = items.compactMap(\.messageId)
+        #expect(ids == [10, 1, 2, 3, 11])
+    }
 }
 
 @MainActor

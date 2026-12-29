@@ -442,6 +442,11 @@ final class DisappearedMarkerStore {
         }
     }
 
+    func isAppDeleted(accountId: Int, messageId: Int) -> Bool {
+        pruneAppDeleted(reference: now())
+        return appDeleted[messageKey(accountId: accountId, messageId: messageId)] != nil
+    }
+
     /// Single helper for app-initiated deletions: records the ids as app-deleted before asking core to delete them.
     func deleteMessages(
         client: any CoreClient, accountId: Int, messageIds: [Int], forAll: Bool = false

@@ -774,6 +774,7 @@ final class ChatListStore {
     func delete(_ chatIds: [Int]) {
         for id in chatIds {
             remove(id, archiving: false)
+            ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: id)
             DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: id)
         }
         run("delete_chat", chatIds.map { [accountId, $0] }, removing: chatIds)
@@ -782,6 +783,7 @@ final class ChatListStore {
     /// Deletes every clearable message of the chat and keeps the chat (and bot `webxdc-native` anchors).
     func clearHistory(_ chatId: Int) async throws {
         defer { reload() }
+        ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
         DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
         let plan = try await WebxdcNativeStore.clearHistoryPlan(client: client, accountId: accountId, chatId: chatId)
         if !plan.deleteIds.isEmpty {

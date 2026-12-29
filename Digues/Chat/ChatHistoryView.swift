@@ -2610,6 +2610,7 @@ private extension HistoryItem {
             l == r && lp == rp && ln == rn && la == ra && lg == rg && lm == rm && lsp == rsp && lhf == rhf
         case let (.day(lhs, _), .day(rhs, _)): lhs == rhs
         case let (.service(_, lhs, li), .service(_, rhs, ri)): lhs == rhs && li == ri
+        case let (.disappeared(lhs, _), .disappeared(rhs, _)): lhs == rhs
         case (.unread, .unread): true
         default: false
         }

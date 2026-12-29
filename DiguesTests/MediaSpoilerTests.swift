@@ -447,6 +447,63 @@ struct MediaSpoilerTests {
         #expect(await client.recordedMethods.isEmpty)
     }
 
+    @Test func reaperRecordsMarkerWhenOutgoingViewOnceIsDeletedRemotelyByAnotherDevice() async throws {
+        let suite = "MediaSpoilerTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let dir = FileManager.default.temporaryDirectory.appending(
+            path: "ViewOnceSyncTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let sentAt: Int64 = 1_700_000_000
+        let nowDate = Date(timeIntervalSince1970: TimeInterval(sentAt + 45))
+        let markerStore = DisappearedMarkerStore(directory: dir, now: { nowDate })
+        let client = RecordingViewOnceClient()
+
+        let singleSnapshot = ViewOnceReaper.OutgoingSnapshot(
+            chatId: 10, isGroup: false, sortTimestamp: sentAt, sentTimestamp: sentAt, kind: .photo, deliveryState: 22)
+        let groupSnapshot = ViewOnceReaper.OutgoingSnapshot(
+            chatId: 20, isGroup: true, sortTimestamp: sentAt + 5, sentTimestamp: sentAt + 5, kind: .video, deliveryState: 26)
+        let manualSnapshot = ViewOnceReaper.OutgoingSnapshot(
+            chatId: 10, isGroup: false, sortTimestamp: sentAt + 10, sentTimestamp: sentAt + 10, kind: .photo, deliveryState: 26)
+
+        let reaper = ViewOnceReaper(defaults: defaults, now: { nowDate }, markerStore: markerStore)
+        reaper.trackOutgoing(accountId: 1, messageId: 101, recipientIds: nil, snapshot: singleSnapshot)
+        reaper.trackOutgoing(accountId: 1, messageId: 102, recipientIds: [12, 13], snapshot: groupSnapshot)
+        reaper.trackOutgoing(accountId: 1, messageId: 103, recipientIds: nil, snapshot: manualSnapshot)
+        // Manual local delete must not produce a marker.
+        reaper.forgetOutgoing(accountId: 1, messageIds: [103])
+
+        // All messages are absent from core (simulating another device having already called delete_messages_for_all).
+        await client.setExistingMsgIds([])
+        await reaper.sweepAll(client: client)
+
+        let singleMarkers = markerStore.markers(accountId: 1, chatId: 10)
+        #expect(singleMarkers.count == 1)
+        let single = try #require(singleMarkers.first)
+        #expect(single.messageId == 101)
+        #expect(single.isOutgoing)
+        #expect(single.kind == .photo)
+        #expect(single.cause == .viewOnceOpened)
+        #expect(single.deliveryState == 28)
+
+        let groupMarkers = markerStore.markers(accountId: 1, chatId: 20)
+        #expect(groupMarkers.count == 1)
+        let group = try #require(groupMarkers.first)
+        #expect(group.messageId == 102)
+        #expect(group.isOutgoing)
+        #expect(group.kind == .video)
+        #expect(group.cause == .viewOnceOpenedByAll)
+        #expect(group.deliveryState == 28)
+
+        // A follow-up sweep after local reap must not duplicate markers.
+        await reaper.sweepAll(client: client)
+        #expect(markerStore.markers(accountId: 1, chatId: 10).count == 1)
+        #expect(markerStore.markers(accountId: 1, chatId: 20).count == 1)
+    }
+
     // MARK: - Helpers
 
     private actor RecordingViewOnceClient: CoreClient {

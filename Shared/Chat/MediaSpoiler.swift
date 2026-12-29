@@ -207,11 +207,29 @@ enum SpoilerCoverCache {
 @MainActor final class ViewOnceReaper {
     static let shared = ViewOnceReaper()
 
+    struct OutgoingSnapshot: Codable, Equatable, Sendable {
+        let chatId: Int
+        let isGroup: Bool
+        let sortTimestamp: Int64
+        let sentTimestamp: Int64
+        let kind: DisappearedMarker.Kind
+        let deliveryState: Int
+    }
+
     struct PendingOutgoing: Codable, Equatable, Sendable {
         let accountId: Int
         let messageId: Int
         /// Non-self member IDs snapshotted when sent in a group chat so later membership changes never delete unopened copies.
         let recipientIds: [Int]?
+        /// Metadata snapshotted while the message is live so a synced deletion from another device still leaves a marker.
+        let snapshot: OutgoingSnapshot?
+
+        init(accountId: Int, messageId: Int, recipientIds: [Int]?, snapshot: OutgoingSnapshot? = nil) {
+            self.accountId = accountId
+            self.messageId = messageId
+            self.recipientIds = recipientIds
+            self.snapshot = snapshot
+        }
     }
 
     struct PendingIncoming: Codable, Equatable, Sendable {
@@ -233,6 +251,8 @@ enum SpoilerCoverCache {
     private var activeViewerKeys: Set<String> = []
     private var inFlightDeletes: Set<String> = []
     private var sweepTask: Task<Void, Never>?
+    private var sweepPending = false
+    private var sweepPendingAccountId: Int?
 
     init(
         defaults: UserDefaults = .standard,
@@ -252,15 +272,51 @@ enum SpoilerCoverCache {
         self.client = client
     }
 
-    func trackOutgoing(accountId: Int, messageId: Int, recipientIds: [Int]?) {
+    func trackOutgoing(
+        accountId: Int, messageId: Int, recipientIds: [Int]?, snapshot: OutgoingSnapshot? = nil
+    ) {
         guard messageId > 0 else { return }
         let key = storageKey(accountId: accountId, messageId: messageId)
-        let entry = PendingOutgoing(accountId: accountId, messageId: messageId, recipientIds: recipientIds)
-        guard pendingOutgoing[key] != entry else { return }
-        // Preserve an existing recipient snapshot if one was captured at send time.
-        if let existing = pendingOutgoing[key], existing.recipientIds != nil, recipientIds == nil { return }
+        let existing = pendingOutgoing[key]
+        // Preserve an existing recipient snapshot if one was captured at send time, and keep existing metadata if none is passed.
+        let mergedRecipients = existing?.recipientIds ?? recipientIds
+        let mergedSnapshot = snapshot ?? existing?.snapshot
+        let entry = PendingOutgoing(
+            accountId: accountId, messageId: messageId, recipientIds: mergedRecipients, snapshot: mergedSnapshot)
+        guard existing != entry else { return }
         pendingOutgoing[key] = entry
         persistOutgoing()
+    }
+
+    func forgetOutgoing(accountId: Int, messageIds: [Int]) {
+        var changed = false
+        for messageId in messageIds where messageId > 0 {
+            let key = storageKey(accountId: accountId, messageId: messageId)
+            if pendingOutgoing.removeValue(forKey: key) != nil { changed = true }
+        }
+        if changed { persistOutgoing() }
+    }
+
+    func clearChat(accountId: Int, chatId: Int) {
+        let before = pendingOutgoing.count
+        pendingOutgoing = pendingOutgoing.filter { _, item in
+            !(item.accountId == accountId && item.snapshot?.chatId == chatId)
+        }
+        if pendingOutgoing.count != before { persistOutgoing() }
+    }
+
+    func clearAccount(accountId: Int) {
+        let beforeOut = pendingOutgoing.count
+        pendingOutgoing = pendingOutgoing.filter { $0.value.accountId != accountId }
+        if pendingOutgoing.count != beforeOut { persistOutgoing() }
+        let beforeIn = pendingIncoming.count
+        pendingIncoming = pendingIncoming.filter { $0.value.accountId != accountId }
+        if pendingIncoming.count != beforeIn { persistIncoming() }
+    }
+
+    private func hasPendingOutgoing(for accountId: Int) -> Bool {
+        if accountId == 0 { return !pendingOutgoing.isEmpty }
+        return pendingOutgoing.values.contains { $0.accountId == accountId }
     }
 
     func beginViewing(accountId: Int, messageId: Int) {
@@ -278,16 +334,34 @@ enum SpoilerCoverCache {
         switch event.kind {
         case .overflow:
             scheduleSweep(accountId: event.contextId == 0 ? nil : event.contextId)
-        case .reactionsChanged, .msgsChanged:
-            guard let msgId = event.msgId, msgId > 0 else { return }
+        case .unknown("MsgDeleted"):
             let accountId = event.contextId
+            if hasPendingOutgoing(for: accountId) {
+                scheduleSweep(accountId: accountId == 0 ? nil : accountId)
+            }
+        case .reactionsChanged, .msgsChanged:
+            let accountId = event.contextId
+            guard let msgId = event.msgId, msgId > 0 else {
+                // Core emits MsgsChanged(chatId, 0) / (0, 0) after a synced Chat-Delete from another device.
+                if event.kind == .msgsChanged, hasPendingOutgoing(for: accountId) {
+                    scheduleSweep(accountId: accountId == 0 ? nil : accountId)
+                }
+                return
+            }
             Task { [weak self] in
-                guard let self,
-                    let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
-                    message.isViewOnce, message.isOutgoing,
-                    let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: message.chatId)
-                else { return }
-                await self.reconcile(message: message, chat: chat, accountId: accountId, client: client)
+                guard let self else { return }
+                do {
+                    let message = try await client.getMessage(accountId: accountId, messageId: msgId)
+                    guard message.isViewOnce, message.isOutgoing,
+                        let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: message.chatId)
+                    else { return }
+                    await self.reconcile(message: message, chat: chat, accountId: accountId, client: client)
+                } catch {
+                    let key = self.storageKey(accountId: accountId, messageId: msgId)
+                    if self.pendingOutgoing[key] != nil {
+                        self.scheduleSweep(accountId: accountId)
+                    }
+                }
             }
         default:
             break
@@ -295,11 +369,28 @@ enum SpoilerCoverCache {
     }
 
     func scheduleSweep(accountId: Int? = nil) {
-        guard let client else { return }
-        sweepTask?.cancel()
+        guard client != nil else { return }
+        if sweepTask != nil {
+            if !sweepPending {
+                sweepPending = true
+                sweepPendingAccountId = accountId
+            } else if sweepPendingAccountId != accountId {
+                sweepPendingAccountId = nil
+            }
+            return
+        }
         sweepTask = Task { [weak self] in
             guard let self else { return }
-            await self.sweepAll(accountId: accountId, client: client)
+            defer { self.sweepTask = nil }
+            var nextAccountId: Int? = accountId
+            while !Task.isCancelled {
+                guard let client = self.client else { return }
+                await self.sweepAll(accountId: nextAccountId, client: client)
+                guard self.sweepPending else { break }
+                nextAccountId = self.sweepPendingAccountId
+                self.sweepPending = false
+                self.sweepPendingAccountId = nil
+            }
         }
     }
 
@@ -329,6 +420,7 @@ enum SpoilerCoverCache {
         for item in outgoing {
             guard !Task.isCancelled else { return }
             let key = storageKey(accountId: item.accountId, messageId: item.messageId)
+            guard pendingOutgoing[key] != nil, !inFlightDeletes.contains(key) else { continue }
             do {
                 let message = try await client.getMessage(accountId: item.accountId, messageId: item.messageId)
                 guard message.isViewOnce, message.isOutgoing else {
@@ -339,7 +431,10 @@ enum SpoilerCoverCache {
                 await reconcile(message: message, chat: chat, accountId: item.accountId, client: client)
             } catch {
                 if await isMessageConfirmedAbsent(accountId: item.accountId, messageId: item.messageId, client: client) {
-                    clearPendingOutgoing(for: key)
+                    if let currentItem = pendingOutgoing[key] {
+                        recordSyncedOutgoingDeletionIfNeeded(for: currentItem)
+                        clearPendingOutgoing(for: key)
+                    }
                 }
             }
         }
@@ -365,7 +460,17 @@ enum SpoilerCoverCache {
         }
         let key = storageKey(accountId: accountId, messageId: message.id)
         guard !inFlightDeletes.contains(key) else { return }
-        trackOutgoing(accountId: accountId, messageId: message.id, recipientIds: nil)
+        let sortTs = message.sortTimestamp > 0 ? message.sortTimestamp : message.timestamp
+        let sentTs = message.timestamp > 0 ? message.timestamp : sortTs
+        let snapshot = OutgoingSnapshot(
+            chatId: message.chatId,
+            isGroup: chat.chatType == "Group",
+            sortTimestamp: sortTs,
+            sentTimestamp: sentTs,
+            kind: DisappearedMarker.kind(for: message),
+            deliveryState: message.state
+        )
+        trackOutgoing(accountId: accountId, messageId: message.id, recipientIds: nil, snapshot: snapshot)
 
         // Check local-only 24 h expiry first for delivered messages (state >= 26) so late reactions never delete-for-all
         // past the deadline, while unsent/failed messages are never silently cancelled.
@@ -446,6 +551,43 @@ enum SpoilerCoverCache {
         }
     }
 
+    /// Records a disappeared marker when a tracked outgoing View Once message was deleted from another device
+    /// (for example, another Digues device reaped it via `delete_messages_for_all` first).
+    // shortcut: a synced manual delete from another device reads as opened, until core reports why a message was deleted.
+    private func recordSyncedOutgoingDeletionIfNeeded(for item: PendingOutgoing) {
+        guard let snapshot = item.snapshot else { return }
+        guard !markerStore.isAppDeleted(accountId: item.accountId, messageId: item.messageId) else { return }
+        let current = now()
+        let cause: DisappearedMarker.Cause
+        if snapshot.sentTimestamp > 0,
+            current.timeIntervalSince(Date(timeIntervalSince1970: TimeInterval(snapshot.sentTimestamp))) >= maxSenderLifetime
+        {
+            cause = .viewOnceExpired
+        } else if snapshot.isGroup {
+            cause = .viewOnceOpenedByAll
+        } else {
+            cause = .viewOnceOpened
+        }
+        let deliveryState =
+            cause == .viewOnceExpired ? max(snapshot.deliveryState, 26) : max(snapshot.deliveryState, 28)
+        let disappearedTs = max(snapshot.sentTimestamp, Int64(current.timeIntervalSince1970))
+        markerStore.record(
+            DisappearedMarker(
+                accountId: item.accountId,
+                chatId: snapshot.chatId,
+                messageId: item.messageId,
+                sortTimestamp: snapshot.sortTimestamp,
+                sentTimestamp: snapshot.sentTimestamp,
+                disappearedTimestamp: disappearedTs,
+                fromId: 1,
+                isOutgoing: true,
+                senderName: nil,
+                kind: snapshot.kind,
+                deliveryState: deliveryState,
+                cause: cause
+            ))
+    }
+
     private func isMessageConfirmedAbsent(accountId: Int, messageId: Int, client: any CoreClient) async -> Bool {
         guard
             let existing = try? await client.request(
@@ -468,6 +610,8 @@ enum SpoilerCoverCache {
                 try await markerStore.deleteMessages(
                     client: client, accountId: accountId, messageIds: [message.id], forAll: true)
                 clearPendingOutgoing(for: key)
+                return
+            } catch is CancellationError {
                 return
             } catch {
                 // Unencrypted messages cannot be deleted for all; fall back to local deletion below.
