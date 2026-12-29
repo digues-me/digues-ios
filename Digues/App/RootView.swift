@@ -435,10 +435,10 @@ private struct MainTabView: View {
             target = parent
         }
         guard target.chatId == chatId, target.viewType == "Webxdc" else { return nil }
+        let chatInfo = try? await session.client.getBasicChatInfo(accountId: accountId, chatId: chatId)
+        let isSingleChat = chatInfo?.chatType == "Single"
         let isOneToOneBot: Bool
-        if !target.isOutgoing,
-            let chatInfo = try? await session.client.getBasicChatInfo(accountId: accountId, chatId: chatId),
-            chatInfo.chatType == "Single",
+        if !target.isOutgoing, isSingleChat,
             let sender = try? await session.client.request(
                 "get_contact", [accountId, target.fromId], as: PeerContact.self)
         {
@@ -447,7 +447,8 @@ private struct MainTabView: View {
             isOneToOneBot = false
         }
         let destination = await WebxdcRouting.destination(
-            for: target, accountId: accountId, href: href, isOneToOneBotChat: isOneToOneBot, client: session.client,
+            for: target, accountId: accountId, href: href, isOneToOneBotChat: isOneToOneBot,
+            isSingleChat: isSingleChat, client: session.client,
             isStickerCatalog: StickerCatalogStore.isCandidate)
         return ResolvedPendingWebxdc(message: target, destination: destination)
     }

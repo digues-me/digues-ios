@@ -83,9 +83,14 @@ final class TrackingFilterStore {
         let (text, list) = try await Self.download(url, account: account, client: client)
         try Task.checkCancellation()
         guard current == generation, model.phase == .ready(accountId: account) else { throw CancellationError() }
+        await TrackingFilter.writeShared(text, to: sharedFileURL)
+        guard current == generation, model.phase == .ready(accountId: account) else {
+            await TrackingFilter.writeShared(
+                (defaults.dictionary(forKey: key)?["text"] as? String), to: sharedFileURL)
+            throw CancellationError()
+        }
         expires = Date().addingTimeInterval(list.lifetime)
         defaults.set(["text": text, "expires": expires, "url": url], forKey: key)
-        await TrackingFilter.writeShared(text, to: sharedFileURL)
         filter = list
         address = url
     }

@@ -3,7 +3,7 @@
 import SwiftUI
 import UIKit
 
-/// Activity indicator style matching Telegram for iOS (`ChatTitleActivityNode`).
+/// Activity indicator style for live chat header status.
 enum ChatActivityIndicatorKind: Equatable, Sendable {
     case typing
     case recordingVoice
@@ -36,9 +36,7 @@ enum ChatActivityIndicatorKind: Equatable, Sendable {
     }
 }
 
-/// Pure UIKit + CoreGraphics + CADisplayLink activity indicator adapted from Telegram for iOS
-/// (`ChatTypingActivityContentNode`, `ChatRecordingVoiceActivityContentNode`,
-/// `ChatRecordingVideoActivityContentNode`, `ChatUploadingActivityContentNode`).
+/// Pure UIKit + CoreGraphics + CADisplayLink activity indicator for typing, recording and uploading states.
 final class ChatActivityIndicatorUIView: UIView {
     static let indicatorSize = CGSize(width: 24, height: 16)
 
@@ -247,8 +245,8 @@ final class ChatActivityIndicatorUIView: UIView {
     }
 }
 
-/// Pure UIKit subtitle container with CoreAnimation fade + 4pt vertical slide transitions matching Telegram's
-/// `ChatTitleActivityContentNode` (`transitionDuration = 0.2`, `y: ±4`).
+/// Pure UIKit subtitle container with CoreAnimation fade + 4pt vertical slide transitions
+/// (`transitionDuration = 0.2`, `y: ±4`).
 final class ChatHeaderSubtitleUIView: UIView {
     struct State: Equatable {
         let text: String
@@ -423,7 +421,7 @@ final class ChatHeaderSubtitleUIView: UIView {
     }
 }
 
-/// Thin UIKit host so Digues's SwiftUI header pills render Telegram's exact UIKit/CoreGraphics/CoreAnimation subtitle.
+/// Thin UIKit host so Digues's header pills render the UIKit/CoreGraphics/CoreAnimation subtitle.
 struct ChatHeaderSubtitleHost: UIViewRepresentable {
     let state: ChatHeaderSubtitleUIView.State
     let font: UIFont

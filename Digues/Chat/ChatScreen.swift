@@ -1521,7 +1521,8 @@ private struct ChatScreenContent: View {
                 else { return }
                 let destination = await WebxdcRouting.destination(
                     for: parent, accountId: accountId, href: href, isOneToOneBotChat: store.isOneToOneBotChat,
-                    client: client, isStickerCatalog: StickerCatalogStore.isCandidate)
+                    isSingleChat: store.chat?.chatType == "Single", client: client,
+                    isStickerCatalog: StickerCatalogStore.isCandidate)
                 guard !Task.isCancelled, store.isVisible, model.phase == .ready(accountId: accountId) else { return }
                 switch destination {
                 case .ignore:

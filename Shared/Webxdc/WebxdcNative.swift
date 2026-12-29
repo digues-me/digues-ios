@@ -424,6 +424,7 @@ enum WebxdcOpenDestination: Sendable, Equatable {
         accountId: Int,
         href: String?,
         isOneToOneBotChat: Bool,
+        isSingleChat: Bool = true,
         client: any CoreClient,
         isStickerCatalog: (String?, String?) -> Bool = { _, _ in false }
     ) async -> WebxdcOpenDestination {
@@ -442,7 +443,7 @@ enum WebxdcOpenDestination: Sendable, Equatable {
             }
         } else if !isOneToOneBotChat,
             await WebxdcNativeStore.isLiveStatusAnchor(
-                target, accountId: accountId, isSingle: true, isPeerBot: false)
+                target, accountId: accountId, isSingle: isSingleChat, isPeerBot: false)
         {
             return .ignore
         }

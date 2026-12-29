@@ -88,9 +88,23 @@ import Observation
         return now().timeIntervalSince(last) >= Self.anchorRecreateCooldown
     }
 
+    func anchorSentDate(accountId: Int, chatId: Int) -> Date? {
+        lastAnchorSentAt[PresenceStore.ChatKey(accountId: accountId, chatId: chatId)]
+    }
+
     func recordAnchorSent(accountId: Int, chatId: Int) {
         let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
         lastAnchorSentAt[key] = now()
+        persistLastAnchorSent()
+    }
+
+    func restoreAnchorSent(_ date: Date?, accountId: Int, chatId: Int) {
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        if let date {
+            lastAnchorSentAt[key] = date
+        } else {
+            lastAnchorSentAt.removeValue(forKey: key)
+        }
         persistLastAnchorSent()
     }
 

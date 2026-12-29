@@ -39,10 +39,11 @@ final class ChatStore {
     private(set) var draftReply: ChatMessage?
     private(set) var draftFragment: String?
     private var fragmentFile: URL { draftDirectory.appending(path: "\(accountId).\(chatId).quote.json") }
-    /// Message ids already queued for automatic download in this open chat (deduplicates across scrolls and avoids retrying failures).
+    /// Message ids already requested for automatic download in this open chat (deduplicates across scrolls and avoids retrying failures).
     @ObservationIgnored private var prefetchedMediaIds: Set<Int> = []
-    @ObservationIgnored private var prefetchMediaQueue: [Int] = []
+    @ObservationIgnored private var prefetchMediaQueue: [ChatMessage] = []
     @ObservationIgnored private var prefetchMediaTask: Task<Void, Never>?
+    @ObservationIgnored private var prefetchMediaGeneration: UInt64 = 0
     /// Core's draft API only quotes whole messages by id. Store a readable block quote there, so
     /// even a missing local fragment record can never turn a partial quote into the complete original.
     private struct SavedFragment: Codable {
@@ -1021,31 +1022,48 @@ final class ChatStore {
 
     /// Requests full downloads for visible/upcoming `Available` media at most once per message while this chat is open.
     func prefetchMedia(_ messages: [ChatMessage]) {
+        guard let chat, !chat.isContactRequest else { return }
         var added = false
         for message in messages where message.downloadState == "Available" {
-            guard prefetchedMediaIds.insert(message.id).inserted else { continue }
-            prefetchMediaQueue.append(message.id)
+            guard prefetchMediaQueue.count < InChatMediaPrefetch.maxQueueSize else { break }
+            guard !prefetchedMediaIds.contains(message.id),
+                !prefetchMediaQueue.contains(where: { $0.id == message.id })
+            else { continue }
+            prefetchMediaQueue.append(message)
             added = true
         }
         guard added, prefetchMediaTask == nil else { return }
+        prefetchMediaGeneration &+= 1
+        let gen = prefetchMediaGeneration
         prefetchMediaTask = Task { [weak self] in
             var anyRequested = false
-            while let self, !Task.isCancelled, !self.prefetchMediaQueue.isEmpty {
-                let messageId = self.prefetchMediaQueue.removeFirst()
+            while let self, !Task.isCancelled, self.prefetchMediaGeneration == gen, !self.prefetchMediaQueue.isEmpty {
+                let message = self.prefetchMediaQueue.removeFirst()
+                let isAccepted = self.chat.map { !$0.isContactRequest } ?? false
+                guard
+                    InChatMediaPrefetch.shouldPrefetch(
+                        message,
+                        network: InChatNetworkMonitor.shared.current,
+                        isEnabled: InChatMediaPrefetch.isEnabled(),
+                        powerSavingAllows: PowerSaving.shared.allows(.preloadMedia),
+                        isAcceptedChat: isAccepted)
+                else { continue }
+                guard self.prefetchedMediaIds.insert(message.id).inserted else { continue }
                 do {
-                    try await self.client.downloadFullMessage(accountId: self.accountId, messageId: messageId)
+                    try await self.client.downloadFullMessage(accountId: self.accountId, messageId: message.id)
                     anyRequested = true
                 } catch {
                     // Leave the message in its current state; the user can still retry manually with a tap.
                 }
             }
-            guard let self else { return }
+            guard let self, self.prefetchMediaGeneration == gen else { return }
             self.prefetchMediaTask = nil
             if anyRequested, !Task.isCancelled { self.reload() }
         }
     }
 
     func cancelMediaPrefetch() {
+        prefetchMediaGeneration &+= 1
         prefetchMediaTask?.cancel()
         prefetchMediaTask = nil
         prefetchMediaQueue.removeAll()

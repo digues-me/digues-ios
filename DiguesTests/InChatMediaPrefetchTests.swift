@@ -40,10 +40,16 @@ struct InChatMediaPrefetchTests {
 
     @Test(
         arguments: [
-            ("Image", "Available", 25_000_000, InChatNetworkKind.cellular, true),
-            ("Gif", "Available", 4_000_000, InChatNetworkKind.cellular, true),
+            ("Image", "Available", 2_500_000, InChatNetworkKind.cellular, true),
+            ("Image", "Available", 4_000_000, InChatNetworkKind.cellular, false),
+            ("Image", "Available", 9_000_000, InChatNetworkKind.wifi, true),
+            ("Image", "Available", 11_000_000, InChatNetworkKind.wifi, false),
+            ("Gif", "Available", 2_500_000, InChatNetworkKind.cellular, true),
+            ("Gif", "Available", 4_000_000, InChatNetworkKind.cellular, false),
             ("Sticker", "Available", 200_000, InChatNetworkKind.cellular, true),
             ("Voice", "Available", 1_500_000, InChatNetworkKind.cellular, true),
+            ("Audio", "Available", 5_000_000, InChatNetworkKind.cellular, false),
+            ("Audio", "Available", 5_000_000, InChatNetworkKind.wifi, true),
             ("Video", "Available", 9_000_000, InChatNetworkKind.wifi, true),
             ("Video", "Available", 11_000_000, InChatNetworkKind.wifi, false),
             ("Video", "Available", 500_000, InChatNetworkKind.cellular, false),
@@ -55,7 +61,7 @@ struct InChatMediaPrefetchTests {
             ("Image", "Done", 500_000, InChatNetworkKind.wifi, false),
             ("Webxdc", "Available", 100_000, InChatNetworkKind.wifi, false),
         ] as [(String, String, Int, InChatNetworkKind, Bool)])
-    func policyMatchesTelegramRules(
+    func policyRespectsNetworkAndSizeLimits(
         viewType: String, state: String, bytes: Int, networkKind: InChatNetworkKind, expected: Bool
     ) throws {
         let message = try Self.makeMessage(id: 1, viewType: viewType, downloadState: state, fileBytes: bytes)
@@ -65,6 +71,18 @@ struct InChatMediaPrefetchTests {
             isEnabled: true,
             powerSavingAllows: true)
         #expect(allowed == expected)
+    }
+
+    @Test func unacceptedChatAndUnknownSizeBlockPrefetch() throws {
+        let photo = try Self.makeMessage(id: 1, viewType: "Image", fileBytes: 500_000)
+        #expect(
+            !InChatMediaPrefetch.shouldPrefetch(
+                photo, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: false))
+
+        let unknownSize = try Self.makeMessage(id: 2, viewType: "Image", fileBytes: nil)
+        #expect(
+            !InChatMediaPrefetch.shouldPrefetch(
+                unknownSize, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: true))
     }
 
     @Test func constrainedOrDisabledBlocksPrefetch() throws {

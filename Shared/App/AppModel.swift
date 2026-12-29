@@ -667,6 +667,7 @@ final class AppModel {
 
     func scenePhaseChanged(_ scenePhase: ScenePhase) {
         self.scenePhase = scenePhase
+        PresenceStore.shared.setAppForeground(scenePhase != .background)
         // A background launch can fail while iOS protects the account files. Open
         // the stores again when the user returns, after the device is unlocked.
         if scenePhase == .active, session == nil, case .failed = phase {

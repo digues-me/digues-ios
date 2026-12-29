@@ -495,6 +495,103 @@ struct LivePresenceTests {
         #expect(notifiesText)
     }
 
+    @Test @MainActor func backgroundSuspendsHumanPresenceEvenWhenIOStaysUp() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.bg.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9920
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+        await store.drainOperations(accountId: accountId, chatId: 10)
+
+        // Going to background suspends human presence immediately even if core IO stays running,
+        // and suspendAllAndWait() still awaits those queued away/leave ops before stop_io.
+        store.setAppForeground(false)
+        await store.suspendAllAndWait()
+        #expect(core.rpcLog.contains("leave_webxdc_realtime"))
+
+        let adsBefore = core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count
+        let payloadsBefore = core.sentRealtimePayloads.count
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        store.publish(kind: .typing, accountId: accountId, chatId: 10)
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        #expect(core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count == adsBefore)
+        #expect(core.sentRealtimePayloads.count == payloadsBefore)
+
+        // Returning to foreground re-advertises and resumes.
+        store.setAppForeground(true)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement", count: adsBefore + 1)
+    }
+
+    @Test @MainActor func restoreAnchorSentRevertsCooldownAfterFailure() {
+        let suiteName = "digues.test.cooldown.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let lp = LivePresence(defaults: defaults)
+        #expect(lp.canSendAnchor(accountId: 1, chatId: 10))
+        let previous = lp.anchorSentDate(accountId: 1, chatId: 10)
+        lp.recordAnchorSent(accountId: 1, chatId: 10)
+        #expect(!lp.canSendAnchor(accountId: 1, chatId: 10))
+        lp.restoreAnchorSent(previous, accountId: 1, chatId: 10)
+        #expect(lp.canSendAnchor(accountId: 1, chatId: 10))
+    }
+
+    @Test @MainActor func onlineHeartbeatAcceptsBoundedFreshSessions() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.hb-cap.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9921
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+
+        let peerTag = LivePresence.selfTag(address: "partner@example.org")
+        let body = try #require(LivePresence.encodeOnlinePayload(isActive: true, ttlMs: 10_000, from: peerTag))
+        for i in 0..<40 {
+            let sid = String(format: "%032x", i + 1)
+            let frame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 1, body: body))
+            store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: frame))
+        }
+        #expect(store.isOnline(accountId: accountId, chatId: 10))
+    }
+
     private static func realtimeDataEvent(accountId: Int, msgId: Int, data: Data) throws -> CoreEvent {
         let bytes = data.map(String.init).joined(separator: ",")
         let json = """

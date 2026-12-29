@@ -299,7 +299,8 @@ struct ComposerTextView: UIViewRepresentable {
                         DispatchQueue.main.async { item.setDefaultResult() }
                         return
                     }
-                    let cleaned = PastedLinkCleaner.clean(raw, filter: filter)
+                    let cleaned = PastedLinkCleaner.clean(
+                        raw, filter: filter, skipping: PastedLinkCleaner.codeRanges(raw))
                     DispatchQueue.main.async { item.setResult(string: cleaned) }
                 }
             } else {
@@ -360,7 +361,11 @@ struct ComposerTextView: UIViewRepresentable {
                 let source = markup ?? (enabled ? UIPasteboard.general.string ?? UIPasteboard.general.url?.absoluteString : nil),
                 let range = selectedTextRange
             else { return super.paste(sender) }
-            let pasted = enabled ? PastedLinkCleaner.clean(source, filter: TrackingFilterStore.shared.filter) : source
+            let pasted =
+                enabled
+                ? PastedLinkCleaner.clean(
+                    source, filter: TrackingFilterStore.shared.filter, skipping: PastedLinkCleaner.codeRanges(source))
+                : source
             if markup == nil && pasted == source { return super.paste(sender) }
             replace(range, withText: pasted)
             delegate?.textViewDidChange?(self)

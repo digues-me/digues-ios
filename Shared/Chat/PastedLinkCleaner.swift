@@ -212,13 +212,18 @@ enum PastedLinkCleaner {
             if result.contains(text) { continue }
             if let (key, hasQuery) = loneURLKey(for: text) {
                 if let existing = loneURLIndex[key] {
-                    // Keep the version that still carries non-tracking query parameters (e.g. a product variant).
-                    if hasQuery, loneURLKey(for: result[existing])?.hasQuery == false {
-                        result[existing] = text
+                    let existingHasQuery = loneURLKey(for: result[existing])?.hasQuery ?? false
+                    // Only collapse when at least one side has no query (browsers hand the page as both URL and text);
+                    // keep distinct URLs that carry different non-empty queries (e.g. /watch?v=A and /watch?v=B).
+                    if !hasQuery || !existingHasQuery {
+                        if hasQuery, !existingHasQuery {
+                            result[existing] = text
+                        }
+                        continue
                     }
-                    continue
+                } else {
+                    loneURLIndex[key] = result.count
                 }
-                loneURLIndex[key] = result.count
             }
             result.append(text)
         }

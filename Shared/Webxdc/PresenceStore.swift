@@ -48,6 +48,9 @@ import Observation
     @ObservationIgnored private let idleHysteresisMs: Int
     @ObservationIgnored private var reducersByChat: [ChatKey: PresenceFrameReducer] = [:]
     @ObservationIgnored private var onlineLastSeqByChat: [ChatKey: [String: UInt32]] = [:]
+    @ObservationIgnored private var onlineSidOrderByChat: [ChatKey: [String]] = [:]
+    @ObservationIgnored private var isAppForeground = true
+    @ObservationIgnored private var backgroundGeneration: UInt64 = 0
     @ObservationIgnored private var expiryTasks: [ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var onlineExpiryTasks: [ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var heartbeatTasks: [ChatKey: Task<Void, Never>] = [:]
@@ -121,6 +124,7 @@ import Observation
         persistNativeFlags()
         reducersByChat = reducersByChat.filter { $0.key.accountId != accountId }
         onlineLastSeqByChat = onlineLastSeqByChat.filter { $0.key.accountId != accountId }
+        onlineSidOrderByChat = onlineSidOrderByChat.filter { $0.key.accountId != accountId }
         for (key, task) in expiryTasks where key.accountId == accountId { task.cancel() }
         expiryTasks = expiryTasks.filter { $0.key.accountId != accountId }
         for (key, task) in onlineExpiryTasks where key.accountId == accountId { task.cancel() }
@@ -269,33 +273,48 @@ import Observation
             return
         }
         activeChatIds.insert(chatKey)
+        guard isAppForeground else { return }
+        let gen = backgroundGeneration
         let coalescer = syncCoalescers[chatKey] ?? Coalescer()
         syncCoalescers[chatKey] = coalescer
 
         coalescer.run { [weak self] in
-            guard let self, self.activeChatIds.contains(chatKey),
+            guard let self, self.isAppForeground, self.backgroundGeneration == gen,
+                self.activeChatIds.contains(chatKey),
                 self.livePresence.isEnabled(accountId: accountId, chatId: chatId)
             else { return }
             let timer: Int
             if let ephemeralTimer {
                 timer = ephemeralTimer
             } else {
-                timer = (try? await client.request("get_chat_ephemeral_timer", [accountId, chatId], as: Int.self)) ?? 0
+                guard
+                    let readTimer = try? await client.request(
+                        "get_chat_ephemeral_timer", [accountId, chatId], as: Int.self)
+                else {
+                    self.leave(accountId: accountId, chatId: chatId)
+                    return
+                }
+                timer = readTimer
             }
             guard timer == 0 else {
                 self.leave(accountId: accountId, chatId: chatId)
                 return
             }
-            guard self.activeChatIds.contains(chatKey),
+            guard self.isAppForeground, self.backgroundGeneration == gen,
+                self.activeChatIds.contains(chatKey),
                 self.livePresence.isEnabled(accountId: accountId, chatId: chatId)
             else { return }
             guard let selfTag = await self.resolveSelfTag(accountId: accountId),
+                self.isAppForeground, self.backgroundGeneration == gen,
                 self.activeChatIds.contains(chatKey)
             else { return }
 
-            let candidates = await self.discoverHumanAnchors(
-                accountId: accountId, chatId: chatId, selfTag: selfTag, client: client)
-            guard self.activeChatIds.contains(chatKey),
+            guard
+                let candidates = await self.discoverHumanAnchors(
+                    accountId: accountId, chatId: chatId, selfTag: selfTag, client: client)
+            else { return }
+            guard self.isAppForeground, self.backgroundGeneration == gen,
+                self.activeChatIds.contains(chatKey),
                 self.livePresence.isEnabled(accountId: accountId, chatId: chatId)
             else { return }
 
@@ -305,24 +324,25 @@ import Observation
                     return
                 }
                 let needsForce = !self.joinedHumanChats.contains(chatKey)
-                await self.bindHumanAnchor(chatKey: chatKey, messageId: winner.messageId, force: needsForce)
+                await self.bindHumanAnchor(chatKey: chatKey, messageId: winner.messageId, force: needsForce, generation: gen)
                 return
             }
 
             // No anchor in the chat: send one at most once per 24h while no disappearing timer is set.
             guard self.livePresence.canSendAnchor(accountId: accountId, chatId: chatId) else { return }
             if let sentId = await self.sendLiveStatusAnchor(accountId: accountId, chatId: chatId, client: client) {
-                guard self.activeChatIds.contains(chatKey),
+                guard self.isAppForeground, self.backgroundGeneration == gen,
+                    self.activeChatIds.contains(chatKey),
                     self.livePresence.isEnabled(accountId: accountId, chatId: chatId)
                 else { return }
-                await self.bindHumanAnchor(chatKey: chatKey, messageId: sentId, force: true)
+                await self.bindHumanAnchor(chatKey: chatKey, messageId: sentId, force: true, generation: gen)
             }
         }
     }
 
     /// Toggles Live Status for a 1:1 human chat from Contact Info; sends an anchor immediately if none exists.
     func setLiveStatusEnabled(
-        _ enabled: Bool, accountId: Int, chatId: Int, ephemeralTimer: Int, isAccepted: Bool = true
+        _ enabled: Bool, accountId: Int, chatId: Int, ephemeralTimer: Int?, isAccepted: Bool = true
     ) async {
         livePresence.setEnabled(enabled, accountId: accountId, chatId: chatId)
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
@@ -330,18 +350,31 @@ import Observation
             leave(accountId: accountId, chatId: chatId)
             return
         }
-        guard isAccepted, ephemeralTimer == 0, let client else { return }
+        guard isAccepted, let client else { return }
+        let resolvedTimer: Int
+        if let ephemeralTimer {
+            resolvedTimer = ephemeralTimer
+        } else {
+            guard
+                let readTimer = try? await client.request(
+                    "get_chat_ephemeral_timer", [accountId, chatId], as: Int.self)
+            else { return }
+            resolvedTimer = readTimer
+        }
+        guard resolvedTimer == 0 else { return }
         guard let selfTag = await resolveSelfTag(accountId: accountId) else { return }
-        let candidates = await discoverHumanAnchors(
-            accountId: accountId, chatId: chatId, selfTag: selfTag, client: client)
+        guard
+            let candidates = await discoverHumanAnchors(
+                accountId: accountId, chatId: chatId, selfTag: selfTag, client: client)
+        else { return }
         guard livePresence.isEnabled(accountId: accountId, chatId: chatId) else { return }
         if candidates.isEmpty, livePresence.canSendAnchor(accountId: accountId, chatId: chatId) {
             _ = await sendLiveStatusAnchor(accountId: accountId, chatId: chatId, client: client)
         }
-        if activeChatIds.contains(chatKey) {
+        if activeChatIds.contains(chatKey), isAppForeground {
             syncHumanChat(
                 accountId: accountId, chatId: chatId, isBot: false, isGroup: false,
-                isAccepted: isAccepted, ephemeralTimer: ephemeralTimer)
+                isAccepted: isAccepted, ephemeralTimer: resolvedTimer)
         }
     }
 
@@ -430,8 +463,36 @@ import Observation
         }
     }
 
+    /// Updates whether the app is in the foreground. Going to background immediately suspends human Live Status
+    /// even when core IO remains active (e.g. during a call or location sharing).
+    func setAppForeground(_ isForeground: Bool) {
+        guard isAppForeground != isForeground else { return }
+        isAppForeground = isForeground
+        if !isForeground {
+            backgroundGeneration &+= 1
+            suspendAll()
+        } else {
+            let humanChats = activeChatIds.filter { chatKey in
+                if let anchorId = anchorMsgIdByChat[chatKey],
+                    let binding = bindingsByMessage[WebxdcStore.Key(accountId: chatKey.accountId, messageId: anchorId)],
+                    binding.isBot
+                {
+                    return false
+                }
+                return livePresence.isEnabled(accountId: chatKey.accountId, chatId: chatKey.chatId)
+                    && !joinedHumanChats.contains(chatKey)
+            }
+            for chatKey in humanChats {
+                syncHumanChat(
+                    accountId: chatKey.accountId, chatId: chatKey.chatId, isBot: false, isGroup: false,
+                    isAccepted: true)
+            }
+        }
+    }
+
     /// Sends `idle` / `away` and leaves every joined human channel when IO is stopping for background.
     func suspendAll() {
+        backgroundGeneration &+= 1
         let humanKeys = Array(joinedHumanChats)
         for chatKey in humanKeys {
             joinedHumanChats.remove(chatKey)
@@ -456,11 +517,12 @@ import Observation
 
     /// Suspends every joined human channel and waits for queued `away` + `leave` ops to finish before `stop_io`.
     func suspendAllAndWait() async {
-        let humanKeys = Array(joinedHumanChats)
-        guard !humanKeys.isEmpty else { return }
-        suspendAll()
-        for chatKey in humanKeys {
-            await opsByChat[chatKey]?.value
+        if !joinedHumanChats.isEmpty {
+            suspendAll()
+        }
+        let pendingOps = Array(opsByChat.values)
+        for op in pendingOps {
+            await op.value
         }
     }
 
@@ -526,6 +588,7 @@ import Observation
         activeByChat.removeValue(forKey: chatKey)
         onlineByChat.removeValue(forKey: chatKey)
         onlineLastSeqByChat.removeValue(forKey: chatKey)
+        onlineSidOrderByChat.removeValue(forKey: chatKey)
         let hadLocal = localActivityByChat.removeValue(forKey: chatKey) != nil
         lastPublishedByChat.removeValue(forKey: chatKey)
 
@@ -614,6 +677,7 @@ import Observation
             return (chatKey, anchorId, binding)
         }
         guard !visibleBindings.isEmpty else { return }
+        let gen = backgroundGeneration
         Task { [weak self] in
             // Brief yield so `startIOForAllAccounts()` finishes spinning up core IO before advertising.
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -623,24 +687,27 @@ import Observation
                 if binding.isBot {
                     await self.bindAndAdvertise(
                         chatKey: chatKey, messageId: msgId, isBot: true, isGroup: binding.isGroup, force: true)
-                } else if self.livePresence.isEnabled(accountId: chatKey.accountId, chatId: chatKey.chatId) {
-                    await self.bindHumanAnchor(chatKey: chatKey, messageId: msgId, force: true)
+                } else if self.isAppForeground, self.backgroundGeneration == gen,
+                    self.livePresence.isEnabled(accountId: chatKey.accountId, chatId: chatKey.chatId)
+                {
+                    await self.bindHumanAnchor(chatKey: chatKey, messageId: msgId, force: true, generation: gen)
                 }
             }
         }
     }
 
+    /// Returns `nil` when RPC discovery fails so callers do not send duplicate anchors on transient errors.
     private func discoverHumanAnchors(
         accountId: Int, chatId: Int, selfTag: String, client: any CoreClient
-    ) async -> [LivePresence.AnchorCandidate] {
+    ) async -> [LivePresence.AnchorCandidate]? {
         guard
             let mediaIds = try? await client.request(
-                "get_chat_media", [accountId, chatId, "Webxdc", nil as String?, nil as String?], as: [Int].self),
-            !mediaIds.isEmpty
-        else { return [] }
+                "get_chat_media", [accountId, chatId, "Webxdc", nil as String?, nil as String?], as: [Int].self)
+        else { return nil }
+        guard !mediaIds.isEmpty else { return [] }
         let orderedIds = Array(mediaIds.reversed().prefix(64))
         guard let byId = try? await client.getMessages(accountId: accountId, messageIds: orderedIds) else {
-            return []
+            return nil
         }
         var candidates: [LivePresence.AnchorCandidate] = []
         for id in orderedIds {
@@ -658,10 +725,12 @@ import Observation
 
     private func sendLiveStatusAnchor(accountId: Int, chatId: Int, client: any CoreClient) async -> Int? {
         guard let url = LivePresence.anchorBundleURL else { return nil }
-        // Record before awaiting so overlapping toggles/syncs cannot send a duplicate anchor.
+        // Record before awaiting so overlapping toggles/syncs cannot send a duplicate anchor; roll back on failure.
+        let previousSent = livePresence.anchorSentDate(accountId: accountId, chatId: chatId)
         livePresence.recordAnchorSent(accountId: accountId, chatId: chatId)
         let data = MessageData(viewtype: "Webxdc", file: url.path, filename: "live-status.presence.xdc")
         guard let msgId = try? await client.request("send_msg", [accountId, chatId, data], as: Int.self) else {
+            livePresence.restoreAnchorSent(previousSent, accountId: accountId, chatId: chatId)
             return nil
         }
         return msgId
@@ -688,20 +757,24 @@ import Observation
         return tag
     }
 
-    private func bindHumanAnchor(chatKey: ChatKey, messageId: Int, force: Bool) async {
+    private func bindHumanAnchor(chatKey: ChatKey, messageId: Int, force: Bool, generation: UInt64) async {
+        guard isAppForeground, backgroundGeneration == generation else { return }
         joinedHumanChats.insert(chatKey)
         await bindAndAdvertise(chatKey: chatKey, messageId: messageId, isBot: false, isGroup: false, force: force)
-        guard joinedHumanChats.contains(chatKey), anchorMsgIdByChat[chatKey] == messageId else { return }
+        guard isAppForeground, backgroundGeneration == generation,
+            joinedHumanChats.contains(chatKey), anchorMsgIdByChat[chatKey] == messageId
+        else { return }
         startOnlineHeartbeat(chatKey: chatKey, anchorId: messageId)
     }
 
     private func startOnlineHeartbeat(chatKey: ChatKey, anchorId: Int) {
+        guard isAppForeground else { return }
         enqueueOnline(chatKey: chatKey, anchorId: anchorId, isActive: true)
         heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
         heartbeatTasks[chatKey] = Task { [weak self] in
             // Quick follow-up 2s after join so the peer sees "online" as soon as Iroh finishes handshaking.
             do { try await Task.sleep(for: .seconds(2)) } catch { return }
-            guard let self, !Task.isCancelled,
+            guard let self, !Task.isCancelled, self.isAppForeground,
                 self.joinedHumanChats.contains(chatKey),
                 self.anchorMsgIdByChat[chatKey] == anchorId
             else { return }
@@ -710,7 +783,7 @@ import Observation
                 do {
                     try await Task.sleep(for: .seconds(LivePresence.onlineHeartbeatIntervalSeconds))
                 } catch { return }
-                guard !Task.isCancelled,
+                guard !Task.isCancelled, self.isAppForeground,
                     self.joinedHumanChats.contains(chatKey),
                     self.anchorMsgIdByChat[chatKey] == anchorId
                 else { return }
@@ -804,11 +877,14 @@ import Observation
     private func enqueueSend(chatKey: ChatKey, anchorId: Int, kind: PresenceKind, ttlMs: Int?) {
         enqueue(chatKey: chatKey) { [weak self] in
             guard let self, let client = self.client else { return }
-            guard self.joinedHumanChats.contains(chatKey),
+            guard kind == .idle || self.isAppForeground,
+                self.joinedHumanChats.contains(chatKey),
                 self.anchorMsgIdByChat[chatKey] == anchorId,
                 let selfTag = await self.resolveSelfTag(accountId: chatKey.accountId)
             else { return }
-            guard self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == anchorId else { return }
+            guard kind == .idle || self.isAppForeground,
+                self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == anchorId
+            else { return }
             await self.sendFrameNow(
                 client: client, chatKey: chatKey, anchorId: anchorId, kind: kind, ttlMs: ttlMs, selfTag: selfTag)
         }
@@ -817,11 +893,14 @@ import Observation
     private func enqueueOnline(chatKey: ChatKey, anchorId: Int, isActive: Bool) {
         enqueue(chatKey: chatKey) { [weak self] in
             guard let self, let client = self.client else { return }
-            guard self.joinedHumanChats.contains(chatKey),
+            guard !isActive || self.isAppForeground,
+                self.joinedHumanChats.contains(chatKey),
                 self.anchorMsgIdByChat[chatKey] == anchorId,
                 let selfTag = await self.resolveSelfTag(accountId: chatKey.accountId)
             else { return }
-            guard self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == anchorId else { return }
+            guard !isActive || self.isAppForeground,
+                self.joinedHumanChats.contains(chatKey), self.anchorMsgIdByChat[chatKey] == anchorId
+            else { return }
             await self.sendOnlineNow(
                 client: client, chatKey: chatKey, anchorId: anchorId, isActive: isActive, selfTag: selfTag)
         }
@@ -940,11 +1019,20 @@ import Observation
         if !binding.isBot, let frame = WebxdcRealtimeFrame.decodeControl(data),
             let heartbeat = LivePresence.OnlineHeartbeat.parse(frame.body)
         {
+            guard let selfTag = selfTagByAccount[binding.chatKey.accountId], heartbeat.from != selfTag else { return }
             var seqMap = onlineLastSeqByChat[binding.chatKey] ?? [:]
             if let prev = seqMap[frame.sid], frame.seq <= prev { return }
+            if seqMap[frame.sid] == nil {
+                var order = onlineSidOrderByChat[binding.chatKey] ?? []
+                order.append(frame.sid)
+                if order.count > PresenceFrameReducer.maxTrackedSids {
+                    let evicted = order.removeFirst()
+                    seqMap.removeValue(forKey: evicted)
+                }
+                onlineSidOrderByChat[binding.chatKey] = order
+            }
             seqMap[frame.sid] = frame.seq
             onlineLastSeqByChat[binding.chatKey] = seqMap
-            guard let selfTag = selfTagByAccount[binding.chatKey.accountId], heartbeat.from != selfTag else { return }
             lastFrameAtByChat[binding.chatKey] = now()
             applyOnline(
                 isActive: heartbeat.isActive, ttlMs: heartbeat.ttlMs,

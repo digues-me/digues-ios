@@ -19,8 +19,9 @@ struct InChatNetworkState: Sendable, Equatable {
 /// Tracks whether the device is on Wi-Fi, cellular, or Low Data Mode for in-chat media prefetch.
 final class InChatNetworkMonitor: Sendable {
     static let shared = InChatNetworkMonitor()
+    nonisolated static let didUpdateNotification = Notification.Name("DiguesInChatNetworkMonitorDidUpdate")
 
-    private let state = OSAllocatedUnfairLock(initialState: InChatNetworkState.wifi)
+    private let state = OSAllocatedUnfairLock(initialState: InChatNetworkState(kind: .unavailable, isConstrained: false))
     private let monitor = NWPathMonitor()
     private let queue = DispatchQueue(label: "dev.ondori.Digues.in-chat-network-monitor", qos: .utility)
 
@@ -34,7 +35,17 @@ final class InChatNetworkMonitor: Sendable {
             } else {
                 kind = .cellular
             }
-            self?.state.withLock { $0 = InChatNetworkState(kind: kind, isConstrained: path.isConstrained) }
+            let next = InChatNetworkState(kind: kind, isConstrained: path.isConstrained)
+            let changed = self?.state.withLock { current -> Bool in
+                guard current != next else { return false }
+                current = next
+                return true
+            }
+            if changed == true {
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: Self.didUpdateNotification, object: nil)
+                }
+            }
         }
         monitor.start(queue: queue)
     }
@@ -45,9 +56,12 @@ final class InChatNetworkMonitor: Sendable {
 /// Decides which undownloaded messages in an open chat should be fetched automatically (visible rows + next 3 media items).
 enum InChatMediaPrefetch {
     nonisolated static let isEnabledKey = "autoDownloadInOpenChats"
+    nonisolated static let wifiMediaLimitBytes = 10 * 1024 * 1024
+    nonisolated static let cellularMediaLimitBytes = 3 * 1024 * 1024
     nonisolated static let wifiVideoLimitBytes = 10 * 1024 * 1024
     nonisolated static let wifiFileLimitBytes = 3 * 1024 * 1024
     nonisolated static let defaultAheadLimit = 3
+    nonisolated static let maxQueueSize = 12
 
     nonisolated static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {
         defaults.object(forKey: isEnabledKey) as? Bool ?? true
@@ -64,20 +78,29 @@ enum InChatMediaPrefetch {
         }
     }
 
-    /// Photos, GIFs, stickers and voice/audio always qualify; videos (<= 10 MB) and files (<= 3 MB) qualify on Wi-Fi only.
-    /// Never auto-retries `Failure` (manual tap only).
+    /// Photos, GIFs, stickers and voice/audio qualify up to 10 MB on Wi-Fi and 3 MB on cellular;
+    /// videos (<= 10 MB) and files (<= 3 MB) qualify on Wi-Fi only. Never prefetches unaccepted chats,
+    /// unknown file sizes, or `Failure` items (manual tap only).
     nonisolated static func shouldPrefetch(
-        _ message: ChatMessage, network: InChatNetworkState, isEnabled: Bool, powerSavingAllows: Bool
+        _ message: ChatMessage,
+        network: InChatNetworkState,
+        isEnabled: Bool,
+        powerSavingAllows: Bool,
+        isAcceptedChat: Bool = true
     ) -> Bool {
-        guard isEnabled, powerSavingAllows, !network.isConstrained, network.kind != .unavailable else { return false }
+        guard isAcceptedChat, isEnabled, powerSavingAllows, !network.isConstrained, network.kind != .unavailable else {
+            return false
+        }
         guard message.downloadState == "Available" else { return false }
+        guard let bytes = message.fileBytes, bytes > 0 else { return false }
         switch message.viewType {
         case "Image", "Gif", "Sticker", "Voice", "Audio":
-            return true
+            let limit = network.kind == .wifi ? wifiMediaLimitBytes : cellularMediaLimitBytes
+            return bytes <= limit
         case "Video":
-            return network.kind == .wifi && (message.fileBytes ?? 0) <= wifiVideoLimitBytes
+            return network.kind == .wifi && bytes <= wifiVideoLimitBytes
         case "File":
-            return network.kind == .wifi && (message.fileBytes ?? 0) <= wifiFileLimitBytes
+            return network.kind == .wifi && bytes <= wifiFileLimitBytes
         default:
             return false
         }
@@ -92,9 +115,12 @@ enum InChatMediaPrefetch {
         network: InChatNetworkState,
         isEnabled: Bool,
         powerSavingAllows: Bool,
+        isAcceptedChat: Bool = true,
         limitAhead: Int = defaultAheadLimit
     ) -> [ChatMessage] {
-        guard isEnabled, powerSavingAllows, !network.isConstrained, network.kind != .unavailable, !items.isEmpty else {
+        guard isAcceptedChat, isEnabled, powerSavingAllows, !network.isConstrained, network.kind != .unavailable,
+            !items.isEmpty
+        else {
             return []
         }
         let validVisible = visibleIndices.filter(items.indices.contains).sorted()
@@ -104,7 +130,10 @@ enum InChatMediaPrefetch {
         var seen: Set<Int> = []
         for index in activeVisible {
             for message in messages(in: items[index]) where seen.insert(message.id).inserted {
-                if shouldPrefetch(message, network: network, isEnabled: isEnabled, powerSavingAllows: powerSavingAllows) {
+                if shouldPrefetch(
+                    message, network: network, isEnabled: isEnabled, powerSavingAllows: powerSavingAllows,
+                    isAcceptedChat: isAcceptedChat)
+                {
                     result.append(message)
                 }
             }
@@ -123,7 +152,9 @@ enum InChatMediaPrefetch {
                 guard isMediaViewType(message.viewType) else { continue }
                 mediaCount += 1
                 if seen.insert(message.id).inserted,
-                    shouldPrefetch(message, network: network, isEnabled: isEnabled, powerSavingAllows: powerSavingAllows)
+                    shouldPrefetch(
+                        message, network: network, isEnabled: isEnabled, powerSavingAllows: powerSavingAllows,
+                        isAcceptedChat: isAcceptedChat)
                 {
                     result.append(message)
                 }

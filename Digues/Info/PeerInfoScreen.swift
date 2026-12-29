@@ -1069,7 +1069,7 @@ struct PeerInfoScreen: View {
             SettingsRowText(title: Text("Live Status"), detail: Text(liveStatusDetail))
         }
         .tint(theme.list.switchOn)
-        .disabled(togglingLiveStatus || ephemeralActive)
+        .disabled(togglingLiveStatus || (ephemeralActive && !liveStatusEnabled))
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .frame(minHeight: 52)
@@ -1092,7 +1092,7 @@ struct PeerInfoScreen: View {
         togglingLiveStatus = true
         let accountId = chatStore.accountId
         let chatId = chatStore.chatId
-        let timer = store.ephemeralTimer ?? 0
+        let timer = store.ephemeralTimer
         let accepted = chat?.isContactRequest != true && chat?.canSend != false
         Task {
             defer { togglingLiveStatus = false }

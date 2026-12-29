@@ -310,6 +310,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     private var lastPrefetchOffsetY: CGFloat = 0
     private var lastPrefetchScrollingToOlder = true
     private var lastPrefetchedVisibleRange: ClosedRange<Int>?
+    private var networkPrefetchObserver: NSObjectProtocol?
     private var navigationInset: CGFloat = 0
     private var horizontalInsets = UIEdgeInsets.zero
     private var deceleratingAfterDrag = false
@@ -2062,6 +2063,23 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         pressedBubbleSnapshot = (messageId, rect, image)
     }
 
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if networkPrefetchObserver == nil {
+            networkPrefetchObserver = NotificationCenter.default.addObserver(
+                forName: InChatNetworkMonitor.didUpdateNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.lastPrefetchedVisibleRange = nil
+                    self.scheduleInChatMediaPrefetch(scrollingToOlder: self.lastPrefetchScrollingToOlder)
+                }
+            }
+        }
+        lastPrefetchedVisibleRange = nil
+        scheduleInChatMediaPrefetch(scrollingToOlder: lastPrefetchScrollingToOlder)
+    }
+
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         // A sent bubble still flying must not stay over the next screen.
@@ -2074,11 +2092,16 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         prefetchWorker?.cancel()
         prefetchWorker = nil
         prefetchQueue.removeAll()
+        lastPrefetchedVisibleRange = nil
         actions.cancelMediaPrefetch()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
+        if let networkPrefetchObserver {
+            NotificationCenter.default.removeObserver(networkPrefetchObserver)
+            self.networkPrefetchObserver = nil
+        }
         cancelPrefetch()
         if scrollingToNewest { scrollToNewest() }
         // A sheet opened from the menu may temporarily cover the conversation.

@@ -87,6 +87,12 @@ struct MessageLinksTests {
         #expect(
             PastedLinkCleaner.prepareShared([titled, invite], clean: true)
                 == ["Check this out\nhttps://example.org/item?id=4", invite])
+
+        // Two distinct URLs that differ only by non-empty query are both preserved.
+        let videoA = "https://example.org/watch?v=AAA"
+        let videoB = "https://example.org/watch?v=BBB"
+        #expect(PastedLinkCleaner.prepareShared([videoA, videoB], clean: false) == [videoA, videoB])
+        #expect(PastedLinkCleaner.prepareShared([videoA, videoB], clean: true) == [videoA, videoB])
     }
 
     @Test func sharedTrackingFilterRoundTripsThroughAppGroupFile() async throws {

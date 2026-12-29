@@ -1286,8 +1286,7 @@ private struct BotConfigDocumentView: View {
             let looksLikeFailure = BotConfigFormatting.noticeIndicatesError(notice)
             let contentMatches = normalizedReturned == attempt.submittedContent
             let revAdvancedAsSaved =
-                doc.rev != attempt.baseRev
-                && (notice.lowercased().hasPrefix("saved ") || (!looksLikeFailure && notice.isEmpty))
+                doc.rev != attempt.baseRev && notice.lowercased().hasPrefix("saved ") && !looksLikeFailure
 
             if contentMatches || revAdvancedAsSaved {
                 DiguesHaptics.tap()
@@ -2140,7 +2139,7 @@ private struct BotConfigRoutineEditorSheet: View {
                     DiguesHaptics.tap()
                     dismiss()
                 } else {
-                    if let currentRev { baseRev = currentRev }
+                    // Keep the original baseRev so retrying cannot silently overwrite a concurrent edit.
                     saveError = notice.isEmpty ? String(localized: "Could not save routine.") : notice
                 }
             }
