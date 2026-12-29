@@ -269,6 +269,7 @@ struct WebxdcPresenceAndAvatarTests {
         try Data([0x00]).write(to: folder.appendingPathComponent("idle.mov"))
 
         let store = BotAvatarStore(cacheRoot: tempRoot)
+        store.hydrateFromDisk(accountId: 7)
         let cached = try #require(store.chatListAvatar(accountId: 7, chatId: 42))
         #expect(cached.rev == 2)
         #expect(cached.presentation == .floating)

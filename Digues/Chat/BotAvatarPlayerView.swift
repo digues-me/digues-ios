@@ -254,7 +254,8 @@ import UIKit
             return
         }
         let activePlayer = player(forIsA: activeIsA)
-        if activePlayer.currentItem != nil {
+        let activeAssetURL = (activePlayer.currentItem?.asset as? AVURLAsset)?.url
+        if activePlayer.currentItem != nil, activeAssetURL == currentURL {
             let activeDeck = deck(forIsA: activeIsA)
             if activeDeck.opacity < 0.99 {
                 CATransaction.begin()
