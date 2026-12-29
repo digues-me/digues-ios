@@ -18,6 +18,10 @@ import SwiftUI
     var canReact: (ChatMessage, String?) -> Bool = { _, _ in true }
     /// nil removes the own reaction.
     var react: (ChatMessage, String?) -> Void = { _, _ in }
+    /// Whether the chat can currently edit `message` (composer available and draft loaded).
+    var canEdit: (ChatMessage) -> Bool = { _ in true }
+    /// True while the composer holds an edit that differs from the original message.
+    var hasUnsavedEdit = false
     var edit: (ChatMessage) -> Void = { _ in }
     var forward: (ChatMessage) -> Void = { _ in }
     var copy: (ChatMessage) -> Void = { _ in }

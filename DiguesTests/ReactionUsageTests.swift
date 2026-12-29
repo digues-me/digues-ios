@@ -6,12 +6,14 @@ import UIKit
 @testable import Digues
 
 struct ReactionUsageTests {
-    private func makeMessage(id: Int = 1, viewType: String = "Text", reactionsJSON: String? = nil) throws -> ChatMessage {
+    private func makeMessage(
+        id: Int = 1, fromId: Int = 12, viewType: String = "Text", text: String = "Hello there", reactionsJSON: String? = nil
+    ) throws -> ChatMessage {
         let reactionsField = reactionsJSON.map { ",\"reactions\":\($0)" } ?? ""
         let data = Data(
             #"""
-            {"id":\#(id),"chatId":10,"fromId":12,"text":"Hello there","state":10,"timestamp":1,"sortTimestamp":1,
-             "receivedTimestamp":1,"sender":{"id":12,"displayName":"Peer","address":"peer@example.org","color":"#876492"},
+            {"id":\#(id),"chatId":10,"fromId":\#(fromId),"text":"\#(text)","state":10,"timestamp":1,"sortTimestamp":1,
+             "receivedTimestamp":1,"sender":{"id":\#(fromId),"displayName":"Peer","address":"peer@example.org","color":"#876492"},
              "viewType":"\#(viewType)","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"\#(reactionsField)}
             """#.utf8)
         return try JSONDecoder().decode(ChatMessage.self, from: data)
@@ -216,6 +218,104 @@ struct ReactionUsageTests {
             CGPoint(x: callBubble.midX, y: callBubble.midY), from: callCell.contentView)
         controller.handleDoubleTap(at: callPoint, quick: "👍")
         #expect(recorded.count == 2)
+    }
+
+    @MainActor
+    @Test func doubleTappingOwnTextMessageShowsOnboardingOnceThenEditsDirectly() async throws {
+        let suite = "DoubleTapToEditTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let controller = ChatHistoryViewController()
+        let actions = ChatActions()
+        var editedIds: [Int] = []
+        var reactedIds: [Int] = []
+        actions.edit = { editedIds.append($0.id) }
+        actions.react = { message, _ in reactedIds.append(message.id) }
+        controller.actions = actions
+        controller.quickReactionProvider = { nil }
+        controller.doubleTapToEditDefaults = defaults
+        window.rootViewController = controller
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        controller.loadViewIfNeeded()
+        controller.view.frame = window.bounds
+        controller.setInsets(top: 80, bottom: 60)
+        controller.view.layoutIfNeeded()
+        let collectionView = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+
+        // Own outgoing text message (`fromId == 1`, DC_CONTACT_ID_SELF).
+        let own = try makeMessage(id: 77, fromId: 1, text: "ggg")
+        controller.apply(HistoryItem.build([own], isGroup: false), jumpTarget: .constant(nil))
+        collectionView.layoutIfNeeded()
+        let cell = try #require(
+            collectionView.visibleCells.compactMap { $0 as? HistoryMessageCell }.first { $0.message?.id == 77 })
+        cell.layoutIfNeeded()
+        cell.contentView.layoutIfNeeded()
+        let bubble = try #require(cell.bubbleFrame)
+        let point = collectionView.convert(CGPoint(x: bubble.midX, y: bubble.midY), from: cell.contentView)
+
+        // Accepted even when Quick Reaction is disabled.
+        #expect(controller.shouldReceiveDoubleTap(at: point))
+
+        // First double-tap presents the onboarding sheet and waits for dismissal before editing.
+        controller.handleDoubleTap(at: point)
+        let sheet = try #require(controller.presentedViewController as? DoubleTapToEditSheetController)
+        #expect(editedIds.isEmpty)
+        #expect(reactedIds.isEmpty)
+
+        // Tapping "Got it" marks onboarding seen and enters edit mode.
+        sheet.loadViewIfNeeded()
+        await withCheckedContinuation { continuation in
+            actions.edit = {
+                editedIds.append($0.id)
+                continuation.resume()
+            }
+            sheet.acknowledgeButton.sendActions(for: .touchUpInside)
+        }
+        actions.edit = { editedIds.append($0.id) }
+        #expect(DoubleTapToEditSheetController.hasSeen(in: defaults))
+        #expect(editedIds == [77])
+        #expect(reactedIds.isEmpty)
+
+        // Second double-tap edits directly without presenting the sheet again.
+        controller.handleDoubleTap(at: point)
+        #expect(controller.presentedViewController == nil)
+        #expect(editedIds == [77, 77])
+
+        // An unsaved dirty edit blocks accidental double-tap from discarding it.
+        actions.hasUnsavedEdit = true
+        #expect(!controller.shouldReceiveDoubleTap(at: point))
+        controller.handleDoubleTap(at: point)
+        #expect(editedIds == [77, 77])
+        actions.hasUnsavedEdit = false
+
+        // When the chat cannot edit (e.g. read-only), double-tap falls through to Quick Reaction.
+        actions.canEdit = { _ in false }
+        controller.quickReactionProvider = { "👍" }
+        #expect(controller.shouldReceiveDoubleTap(at: point))
+        controller.handleDoubleTap(at: point)
+        #expect(editedIds == [77, 77])
+        #expect(reactedIds == [77])
+        actions.canEdit = { _ in true }
+
+        // Non-editable outgoing messages (e.g. Call or pending id <= 0) do not enter edit mode.
+        let pending = try makeMessage(id: -1, fromId: 1, text: "sending")
+        #expect(!ChatHistoryViewController.canDoubleTapEdit(pending))
+        let ownCall = try makeMessage(id: 78, fromId: 1, viewType: "Call")
+        #expect(!ChatHistoryViewController.canDoubleTapEdit(ownCall))
+    }
+
+    @Test func editUnchangedMatchesTrimmedOriginalText() throws {
+        let message = try makeMessage(id: 99, fromId: 1, text: "ggg")
+        #expect(ComposerBar.isEditUnchanged("ggg", mode: .edit(message)))
+        #expect(!ComposerBar.isEditUnchanged("gggg", mode: .edit(message)))
+        #expect(!ComposerBar.isEditUnchanged("ggg", mode: .reply(message)))
+        #expect(!ComposerBar.isEditUnchanged("ggg", mode: nil))
     }
 
     @Test(arguments: [("heart", "❤️"), ("thumbs up", "👍"), ("fir", "🔥"), ("love", "😘")])

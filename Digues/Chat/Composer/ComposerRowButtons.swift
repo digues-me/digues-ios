@@ -472,13 +472,13 @@ struct ComposerSendButton: UIViewRepresentable {
             control.glass.effect = effect
         }
         let enabled = enabled && context.environment.isEnabled
+        control.disabledAlpha = editing ? 1 : 0.5
         control.isEnabled = enabled
         control.accessibilityLabel = label
         control.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
         guard control.editing != editing else { return }
-        let symbolName = editing ? "checkmark" : "arrow.up"
         let configuration = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-        guard let image = UIImage(systemName: symbolName, withConfiguration: configuration) else { return }
+        guard let image = UIImage(systemName: "arrow.up", withConfiguration: configuration) else { return }
         control.icon.image = image
         control.editing = editing
         control.setNeedsLayout()

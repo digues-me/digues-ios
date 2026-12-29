@@ -284,10 +284,12 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     private let swipe = ReplySwipeRecognizer()
     /// A tap anywhere in the history closes the keyboard; it never takes the touch from buttons, links or bubbles.
     private let dismissTap = UITapGestureRecognizer()
-    /// Double-tapping a message bubble toggles the quick like reaction.
+    /// Double-tapping a message bubble edits own text messages or toggles the quick reaction on others.
     private let doubleTap = UITapGestureRecognizer()
     /// Supplies the configured quick reaction (nil when disabled); overridable in tests to stay isolated from UserDefaults.
     var quickReactionProvider: () -> String? = { ReactionUsage.quickReaction() }
+    /// Backing store for the one-time double-tap-to-edit onboarding sheet; overridable in tests.
+    var doubleTapToEditDefaults: UserDefaults = .standard
     /// In selection mode, tapping anywhere on a message row toggles its selection.
     private let selectionTap = UITapGestureRecognizer()
     /// In selection mode, dragging vertically along the leading circle column selects or deselects rows in one sweep.
@@ -1991,15 +1993,22 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         }
     }
 
+    static func canDoubleTapEdit(_ message: ChatMessage) -> Bool {
+        message.isOutgoing && message.viewType == "Text" && !message.isInfo && !message.isViewOnce && message.id > 0
+    }
+
     func shouldReceiveDoubleTap(at location: CGPoint) -> Bool {
-        guard quickReactionProvider() != nil,
-            selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
+        guard selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
             let cell = bubble(at: location),
-            let rowMessage = cell.message,
-            !Self.blocksDoubleTapReaction(rowMessage)
+            let rowMessage = cell.message
         else { return false }
         let inCell = cell.contentView.convert(location, from: collectionView)
-        return cell.link(at: inCell) == nil
+        guard cell.link(at: inCell) == nil else { return false }
+        let message = cell.albumMessage(at: inCell) ?? rowMessage
+        if Self.canDoubleTapEdit(message), actions.canEdit(message) {
+            return !actions.hasUnsavedEdit
+        }
+        return quickReactionProvider() != nil && !Self.blocksDoubleTapReaction(rowMessage)
     }
 
     @objc private func doubleTapBubble() {
@@ -2007,17 +2016,24 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     }
 
     func handleDoubleTap(at location: CGPoint, quick: String? = nil) {
-        let resolvedQuick = quick ?? quickReactionProvider()
         let now = CACurrentMediaTime()
-        guard let resolvedQuick, !resolvedQuick.isEmpty,
-            selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
+        guard selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
             now - lastLinkTapAt >= 0.4, now - actions.lastBubbleActionAt >= 0.4,
-            let cell = bubble(at: location), let rowMessage = cell.message,
-            !Self.blocksDoubleTapReaction(rowMessage)
+            let cell = bubble(at: location), let rowMessage = cell.message
         else { return }
         let inCell = cell.contentView.convert(location, from: collectionView)
         guard cell.link(at: inCell) == nil else { return }
         let message = cell.albumMessage(at: inCell) ?? rowMessage
+        if Self.canDoubleTapEdit(message), actions.canEdit(message) {
+            guard !actions.hasUnsavedEdit else { return }
+            DiguesHaptics.tap()
+            beginDoubleTapEdit(message)
+            return
+        }
+        let resolvedQuick = quick ?? quickReactionProvider()
+        guard let resolvedQuick, !resolvedQuick.isEmpty,
+            !Self.blocksDoubleTapReaction(rowMessage)
+        else { return }
         let next = ReactionUsage.quickReactionToggle(for: message, quick: resolvedQuick)
         guard actions.canReact(message, next) else { return }
         if next == nil {
@@ -2026,6 +2042,22 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             DiguesHaptics.tap()
         }
         actions.react(message, next)
+    }
+
+    private func beginDoubleTapEdit(_ message: ChatMessage) {
+        if DoubleTapToEditSheetController.hasSeen(in: doubleTapToEditDefaults) {
+            actions.edit(message)
+            return
+        }
+        guard view.window != nil else { return }
+        var presenter: UIViewController = self
+        while let next = presenter.presentedViewController { presenter = next }
+        guard presenter === self else { return }
+        UIApplication.shared.dismissKeyboard()
+        let sheet = DoubleTapToEditSheetController(defaults: doubleTapToEditDefaults) { [weak self] in
+            self?.actions.edit(message)
+        }
+        present(sheet, animated: true)
     }
 
     @objc private func tapHistory() {

@@ -42,6 +42,7 @@ struct ComposerBar: View {
     let rankSuggestions: ([ComposerSuggestion]) -> [ComposerSuggestion]
     let onCamera: ((String) -> Void)?
     let onActivity: (PresenceKind) -> Void
+    let onEditDirtyChanged: (Bool) -> Void
 
     @Environment(\.diguesTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
@@ -102,6 +103,7 @@ struct ComposerBar: View {
         dictation: VoiceDictation = VoiceDictation(),
         onCamera: ((String) -> Void)? = nil,
         onActivity: @escaping (PresenceKind) -> Void = { _ in },
+        onEditDirtyChanged: @escaping (Bool) -> Void = { _ in },
         onLeave: @escaping (String, ComposerMode?) -> Void = { _, _ in }
     ) {
         self.aboveMinimizedApp = aboveMinimizedApp
@@ -134,11 +136,18 @@ struct ComposerBar: View {
         self.rankSuggestions = rankSuggestions
         self.onCamera = onCamera
         self.onActivity = onActivity
+        self.onEditDirtyChanged = onEditDirtyChanged
     }
 
     private var isKeyboardPresented: Bool { keyboardHold?.isPresented ?? keyboardPresented }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isEditing: Bool { if case .edit = mode { true } else { false } }
+    private var isEditUnchanged: Bool { Self.isEditUnchanged(trimmed, mode: mode) }
+
+    nonisolated static func isEditUnchanged(_ trimmed: String, mode: ComposerMode?) -> Bool {
+        guard case .edit(let message) = mode else { return false }
+        return trimmed == message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
     private var recordingVisible: Bool { recording.phase != .idle && recording.phase != .arming }
     private var dictationActive: Bool { dictation.phase != .idle }
     private var panelActive: Bool { recordingVisible || dictationActive }
@@ -361,6 +370,10 @@ struct ComposerBar: View {
         .modifier(draftObserversModifier)
         .modifier(lifecycleModifier)
         .modifier(interruptionAndAlertsModifier)
+        .onChange(of: isEditing && !isEditUnchanged, initial: true) { _, dirty in
+            onEditDirtyChanged(dirty)
+        }
+        .onDisappear { onEditDirtyChanged(false) }
     }
 
     private var geometryModifier: ComposerGeometryModifier {
@@ -935,13 +948,15 @@ struct ComposerBar: View {
     }
 
     private var sendButton: some View {
-        ComposerSendButton(
-            editing: isEditing, enabled: !(sendingText || recording.phase == .sending || (isEditing && trimmed.isEmpty)),
+        let editBlocked = isEditing && (trimmed.isEmpty || isEditUnchanged)
+        let enabled = !(sendingText || recording.phase == .sending || editBlocked)
+        return ComposerSendButton(
+            editing: isEditing, enabled: enabled,
             label: voicePreview
                 ? String(localized: "Send voice message")
                 : isEditing ? String(localized: "Save edit") : String(localized: "Send"),
-            color: theme.composer.sendButtonIcon,
-            background: theme.accentFill
+            color: editBlocked ? theme.composer.placeholderText : theme.composer.sendButtonIcon,
+            background: editBlocked ? Color(uiColor: .systemGray3) : theme.accentFill
         ) {
             if voicePreview { sendVoice() } else { sendText() }
         }
@@ -988,7 +1003,7 @@ struct ComposerBar: View {
 
     private func sendText() {
         // Sent text waiting for its bubble must not send twice.
-        guard !sendingText, clearOnArrival == nil, !trimmed.isEmpty else { return }
+        guard !sendingText, clearOnArrival == nil, !trimmed.isEmpty, !isEditUnchanged else { return }
         DiguesHaptics.impact(.light)
         let (draft, message, context) = (text, trimmed, mode)
         let hidesLinkPreview = typedURL != nil && typedURL == dismissedLinkURL

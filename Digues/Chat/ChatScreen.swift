@@ -1402,6 +1402,9 @@ private struct ChatScreenContent: View {
             if let emoji, store?.canReact(message, emoji) == true { ReactionUsage.noteUsed(emoji) }
             Task { await store?.react(message, emoji) }
         }
+        actions.canEdit = { [weak store] _ in
+            store?.chat?.canSend == true && store?.chat?.isContactRequest != true && store?.hasReadDraft == true
+        }
         actions.edit = { [weak store] in if store?.hasReadDraft == true { mode.wrappedValue = .edit($0) } }
         actions.forward = {
             UIApplication.shared.dismissKeyboard()
@@ -2474,6 +2477,7 @@ private struct ChatComposerContainerView: View {
                 onActivity: { [store] kind in
                     PresenceStore.shared.publish(kind: kind, accountId: store.accountId, chatId: store.chatId)
                 },
+                onEditDirtyChanged: { [actions] in actions.hasUnsavedEdit = $0 },
                 onLeave: { [store] text, mode in
                     let reply: ChatMessage? = if case .reply(let message) = mode { message } else { nil }
                     Task { await store.saveDraft(text, replyingTo: reply) }

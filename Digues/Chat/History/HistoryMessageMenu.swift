@@ -172,7 +172,7 @@ final class HistoryMessageMenu: UIViewController {
                 MessageSpeech.shared.speak(message, accountId: actions.accountId)
             }
         }
-        if message.isOutgoing, message.viewType == "Text" {
+        if message.isOutgoing, message.viewType == "Text", actions.canEdit(message) {
             addRow(String(localized: "Edit"), icon: "square.and.pencil") { [actions, message] in actions.edit(message) }
         }
         let pinned = actions.isPinned(message)
