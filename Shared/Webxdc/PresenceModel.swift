@@ -209,26 +209,61 @@ struct PresenceEvent: Sendable, Equatable {
     }
 }
 
-/// Pure reducer tracking monotonic `n` per `sid` across `webxdc_realtime` presence frames.
+/// Pure reducer tracking monotonic `n` per `sid` across `webxdc_realtime` presence and online frames.
 struct PresenceFrameReducer: Sendable, Equatable {
+    struct AppliedFrame: Sendable, Equatable {
+        let sid: String
+        let event: PresenceEvent
+    }
+
+    struct AppliedOnlineFrame: Sendable, Equatable {
+        let sid: String
+        let heartbeat: LivePresence.OnlineHeartbeat
+    }
+
     nonisolated static let maxTrackedSids = 32
     private(set) var lastSeqBySid: [String: UInt32] = [:]
     private var sidOrder: [String] = []
     private(set) var current: PresenceEvent?
 
     mutating func apply(_ frameData: Data, isBot: Bool, isGroup: Bool) -> PresenceEvent? {
+        applyFrame(frameData, isBot: isBot, isGroup: isGroup)?.event
+    }
+
+    mutating func applyFrame(
+        _ frameData: Data, isBot: Bool, isGroup: Bool, ignoreFrom: String? = nil
+    ) -> AppliedFrame? {
         guard let frame = WebxdcRealtimeFrame.decodeControl(frameData) else { return nil }
-        if let prev = lastSeqBySid[frame.sid], frame.seq <= prev { return nil }
         guard let event = PresenceEvent.parse(frame.body, isBot: isBot, isGroup: isGroup) else { return nil }
-        if lastSeqBySid[frame.sid] == nil {
-            sidOrder.append(frame.sid)
+        if !isBot {
+            if let ignoreFrom {
+                guard let from = event.from, from != ignoreFrom else { return nil }
+            }
+        }
+        guard record(sid: frame.sid, seq: frame.seq) else { return nil }
+        current = event
+        return AppliedFrame(sid: frame.sid, event: event)
+    }
+
+    mutating func applyOnlineFrame(_ frameData: Data, ignoreFrom: String) -> AppliedOnlineFrame? {
+        guard let frame = WebxdcRealtimeFrame.decodeControl(frameData) else { return nil }
+        guard let heartbeat = LivePresence.OnlineHeartbeat.parse(frame.body),
+            heartbeat.from != ignoreFrom
+        else { return nil }
+        guard record(sid: frame.sid, seq: frame.seq) else { return nil }
+        return AppliedOnlineFrame(sid: frame.sid, heartbeat: heartbeat)
+    }
+
+    private mutating func record(sid: String, seq: UInt32) -> Bool {
+        if let prev = lastSeqBySid[sid], seq <= prev { return false }
+        if lastSeqBySid[sid] == nil {
+            sidOrder.append(sid)
             if sidOrder.count > Self.maxTrackedSids {
                 let evicted = sidOrder.removeFirst()
                 lastSeqBySid.removeValue(forKey: evicted)
             }
         }
-        lastSeqBySid[frame.sid] = frame.seq
-        current = event
-        return event
+        lastSeqBySid[sid] = seq
+        return true
     }
 }

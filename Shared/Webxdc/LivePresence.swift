@@ -7,6 +7,7 @@ import Observation
     static let shared = LivePresence()
 
     private static let enabledChatsDefaultsKey = "digues.livePresence.enabledChats.v1"
+    private static let disabledChatsDefaultsKey = "digues.livePresence.disabledChats.v1"
     private static let lastAnchorSentDefaultsKey = "digues.livePresence.lastAnchorSent.v1"
     nonisolated static let anchorRecreateCooldown: TimeInterval = 24 * 60 * 60
     nonisolated static let idleHysteresisMs = 400
@@ -44,9 +45,27 @@ import Observation
     struct AnchorCandidate: Sendable, Equatable {
         let messageId: Int
         let senderTag: String
+        let timestamp: Int64
+        let rfc724Mid: String
+        let isOutgoing: Bool
+
+        init(
+            messageId: Int,
+            senderTag: String,
+            timestamp: Int64 = 0,
+            rfc724Mid: String = "",
+            isOutgoing: Bool = false
+        ) {
+            self.messageId = messageId
+            self.senderTag = senderTag
+            self.timestamp = timestamp
+            self.rfc724Mid = rfc724Mid
+            self.isOutgoing = isOutgoing
+        }
     }
 
     private var enabledChats: Set<PresenceStore.ChatKey> = []
+    private var disabledChats: Set<PresenceStore.ChatKey> = []
     @ObservationIgnored private var lastAnchorSentAt: [PresenceStore.ChatKey: Date] = [:]
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let now: @Sendable () -> Date
@@ -57,6 +76,11 @@ import Observation
         if let saved = defaults.stringArray(forKey: Self.enabledChatsDefaultsKey) {
             for raw in saved {
                 if let key = Self.parseKey(raw) { enabledChats.insert(key) }
+            }
+        }
+        if let savedDisabled = defaults.stringArray(forKey: Self.disabledChatsDefaultsKey) {
+            for raw in savedDisabled {
+                if let key = Self.parseKey(raw), !enabledChats.contains(key) { disabledChats.insert(key) }
             }
         }
         if let savedDates = defaults.dictionary(forKey: Self.lastAnchorSentDefaultsKey) as? [String: Double] {
@@ -72,14 +96,33 @@ import Observation
         enabledChats.contains(PresenceStore.ChatKey(accountId: accountId, chatId: chatId))
     }
 
+    func isExplicitlyDisabled(accountId: Int, chatId: Int) -> Bool {
+        disabledChats.contains(PresenceStore.ChatKey(accountId: accountId, chatId: chatId))
+    }
+
     func setEnabled(_ enabled: Bool, accountId: Int, chatId: Int) {
         let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
         if enabled {
-            guard enabledChats.insert(key).inserted else { return }
+            let insertedEnabled = enabledChats.insert(key).inserted
+            let removedDisabled = disabledChats.remove(key) != nil
+            if insertedEnabled { persistEnabledChats() }
+            if removedDisabled { persistDisabledChats() }
         } else {
-            guard enabledChats.remove(key) != nil else { return }
+            let removedEnabled = enabledChats.remove(key) != nil
+            let insertedDisabled = disabledChats.insert(key).inserted
+            if removedEnabled { persistEnabledChats() }
+            if insertedDisabled { persistDisabledChats() }
         }
+    }
+
+    /// Adopts Live Status on a secondary device when the chat is unset and an outgoing anchor already exists.
+    @discardableResult
+    func adoptIfUnset(accountId: Int, chatId: Int) -> Bool {
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        guard !enabledChats.contains(key), !disabledChats.contains(key) else { return false }
+        enabledChats.insert(key)
         persistEnabledChats()
+        return true
     }
 
     func canSendAnchor(accountId: Int, chatId: Int) -> Bool {
@@ -114,6 +157,11 @@ import Observation
             enabledChats = enabledChats.filter { $0.accountId != accountId }
             persistEnabledChats()
         }
+        let hadDisabled = disabledChats.contains { $0.accountId == accountId }
+        if hadDisabled {
+            disabledChats = disabledChats.filter { $0.accountId != accountId }
+            persistDisabledChats()
+        }
         let hadSent = lastAnchorSentAt.keys.contains { $0.accountId == accountId }
         if hadSent {
             lastAnchorSentAt = lastAnchorSentAt.filter { $0.key.accountId != accountId }
@@ -128,12 +176,12 @@ import Observation
         return digest.prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Picks the newest anchor per sender tag, then the lowest sender tag so both peers converge deterministically.
+    /// Picks the newest anchor per sender by shared `(timestamp, rfc724Mid)`, then the lowest sender tag so all devices converge.
     nonisolated static func chooseAnchor(candidates: [AnchorCandidate]) -> AnchorCandidate? {
         var newestBySender: [String: AnchorCandidate] = [:]
         for candidate in candidates {
             if let existing = newestBySender[candidate.senderTag] {
-                if candidate.messageId > existing.messageId {
+                if isNewer(candidate, than: existing) {
                     newestBySender[candidate.senderTag] = candidate
                 }
             } else {
@@ -142,8 +190,14 @@ import Observation
         }
         return newestBySender.values.min { lhs, rhs in
             if lhs.senderTag != rhs.senderTag { return lhs.senderTag < rhs.senderTag }
-            return lhs.messageId < rhs.messageId
+            return isNewer(rhs, than: lhs)
         }
+    }
+
+    private nonisolated static func isNewer(_ lhs: AnchorCandidate, than rhs: AnchorCandidate) -> Bool {
+        if lhs.timestamp != rhs.timestamp { return lhs.timestamp > rhs.timestamp }
+        if lhs.rfc724Mid != rhs.rfc724Mid { return lhs.rfc724Mid > rhs.rfc724Mid }
+        return lhs.messageId > rhs.messageId
     }
 
     /// Encodes a human `presence` v1 JSON payload with a device-independent `from` tag.
@@ -203,6 +257,11 @@ import Observation
     private func persistEnabledChats() {
         let keys = enabledChats.map(\.storageKey).sorted()
         defaults.set(keys, forKey: Self.enabledChatsDefaultsKey)
+    }
+
+    private func persistDisabledChats() {
+        let keys = disabledChats.map(\.storageKey).sorted()
+        defaults.set(keys, forKey: Self.disabledChatsDefaultsKey)
     }
 
     private func persistLastAnchorSent() {

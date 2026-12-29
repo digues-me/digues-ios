@@ -693,6 +693,166 @@ struct LivePresenceTests {
         #expect(store.isOnline(accountId: accountId, chatId: 10))
     }
 
+    @Test func chooseAnchorConvergesAcrossDevicesWithOppositeLocalMessageIds() {
+        let sender = LivePresence.selfTag(address: "me@example.org")
+        // Same-second tie resolved identically by rfc724Mid even when local SQLite messageIds are inverted.
+        let iphoneView = [
+            LivePresence.AnchorCandidate(
+                messageId: 100, senderTag: sender, timestamp: 2_000, rfc724Mid: "a@relay", isOutgoing: true),
+            LivePresence.AnchorCandidate(
+                messageId: 105, senderTag: sender, timestamp: 2_000, rfc724Mid: "b@relay", isOutgoing: true),
+        ]
+        let macView = [
+            LivePresence.AnchorCandidate(
+                messageId: 205, senderTag: sender, timestamp: 2_000, rfc724Mid: "a@relay", isOutgoing: true),
+            LivePresence.AnchorCandidate(
+                messageId: 200, senderTag: sender, timestamp: 2_000, rfc724Mid: "b@relay", isOutgoing: true),
+        ]
+        #expect(LivePresence.chooseAnchor(candidates: iphoneView)?.rfc724Mid == "b@relay")
+        #expect(LivePresence.chooseAnchor(candidates: macView)?.rfc724Mid == "b@relay")
+
+        // Newer timestamp always wins over a higher local messageId.
+        let newerWins = [
+            LivePresence.AnchorCandidate(
+                messageId: 500, senderTag: sender, timestamp: 1_900, rfc724Mid: "z@relay", isOutgoing: true),
+            LivePresence.AnchorCandidate(
+                messageId: 10, senderTag: sender, timestamp: 2_100, rfc724Mid: "a@relay", isOutgoing: true),
+        ]
+        #expect(LivePresence.chooseAnchor(candidates: newerWins)?.timestamp == 2_100)
+    }
+
+    @Test func ownDeviceFramesDoNotConsumeTrackedSidSlots() throws {
+        let myTag = LivePresence.selfTag(address: "me@example.org")
+        let peerTag = LivePresence.selfTag(address: "partner@example.org")
+        var reducer = PresenceFrameReducer()
+
+        let ownTyping = try #require(LivePresence.encodePayload(kind: .typing, ttlMs: 6000, from: myTag))
+        let ownOnline = try #require(LivePresence.encodeOnlinePayload(isActive: true, ttlMs: 10_000, from: myTag))
+        for i in 0..<40 {
+            let sid = String(format: "%032x", i + 1)
+            let f1 = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 1, body: ownTyping))
+            let f2 = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 2, body: ownOnline))
+            #expect(reducer.applyFrame(f1, isBot: false, isGroup: false, ignoreFrom: myTag) == nil)
+            #expect(reducer.applyOnlineFrame(f2, ignoreFrom: myTag) == nil)
+        }
+        #expect(reducer.lastSeqBySid.isEmpty)
+
+        let peerSid = String(repeating: "ab", count: 16)
+        let peerTyping = try #require(LivePresence.encodePayload(kind: .typing, ttlMs: 6000, from: peerTag))
+        let peerFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: peerSid, seq: 1, body: peerTyping))
+        let applied = reducer.applyFrame(peerFrame, isBot: false, isGroup: false, ignoreFrom: myTag)
+        #expect(applied?.sid == peerSid)
+        #expect(applied?.event.kind == .typing)
+        #expect(reducer.lastSeqBySid.count == 1)
+    }
+
+    @Test @MainActor func peerClosingOneDeviceDoesNotClearSecondDeviceOnlineOrActivity() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.multidevice-sid.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9922
+        let lp = LivePresence(defaults: defaults)
+        lp.setEnabled(true, accountId: accountId, chatId: 10)
+
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+
+        let peerTag = LivePresence.selfTag(address: "partner@example.org")
+        let sidPhone = String(repeating: "11", count: 16)
+        let sidMac = String(repeating: "22", count: 16)
+
+        let onlineActive = try #require(LivePresence.encodeOnlinePayload(isActive: true, ttlMs: 15_000, from: peerTag))
+        let onlineAway = try #require(LivePresence.encodeOnlinePayload(isActive: false, from: peerTag))
+        let typing = try #require(LivePresence.encodePayload(kind: .typing, ttlMs: 6_000, from: peerTag))
+        let recording = try #require(LivePresence.encodePayload(kind: .recordingVoice, ttlMs: 6_000, from: peerTag))
+
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPhone, seq: 1, body: onlineActive))))
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPhone, seq: 2, body: typing))))
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidMac, seq: 1, body: onlineActive))))
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidMac, seq: 2, body: recording))))
+
+        #expect(store.isOnline(accountId: accountId, chatId: 10))
+        #expect(store.active(accountId: accountId, chatId: 10)?.kind == .recordingVoice)
+
+        // Closing Mac clears only Mac's session; phone's online + typing state survives.
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidMac, seq: 3, body: onlineAway))))
+        #expect(store.isOnline(accountId: accountId, chatId: 10))
+        #expect(store.active(accountId: accountId, chatId: 10)?.kind == .typing)
+
+        // Closing phone as well clears both online and activity.
+        store.handle(
+            try Self.realtimeDataEvent(
+                accountId: accountId, msgId: 2,
+                data: try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sidPhone, seq: 3, body: onlineAway))))
+        #expect(!store.isOnline(accountId: accountId, chatId: 10))
+        #expect(store.active(accountId: accountId, chatId: 10) == nil)
+    }
+
+    @Test @MainActor func threeStateOptInAdoptsOutgoingAnchorWhenUnsetAndRespectsExplicitOff() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.optin-adopt.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9923
+        let lp = LivePresence(defaults: defaults)
+        let coreOutgoing = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0, anchorIsOutgoing: true)
+        let events = EventDispatcher(client: coreOutgoing)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: coreOutgoing, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        // Unset device adopts when an outgoing anchor already exists.
+        #expect(!lp.isEnabled(accountId: accountId, chatId: 10))
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        try await coreOutgoing.waitForMethod("send_webxdc_realtime_advertisement")
+        #expect(lp.isEnabled(accountId: accountId, chatId: 10))
+
+        // Explicit off stays off even when syncing again with an outgoing anchor present.
+        lp.setEnabled(false, accountId: accountId, chatId: 10)
+        #expect(lp.isExplicitlyDisabled(accountId: accountId, chatId: 10))
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        #expect(!lp.isEnabled(accountId: accountId, chatId: 10))
+    }
+
     private static func realtimeDataEvent(accountId: Int, msgId: Int, data: Data) throws -> CoreEvent {
         let bytes = data.map(String.init).joined(separator: ",")
         let json = """
@@ -705,6 +865,7 @@ struct LivePresenceTests {
 private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
     let anchorPath: String
     let ephemeralTimer: Int
+    let anchorIsOutgoing: Bool
     private let lock = NSLock()
     private var _rpcLog: [String] = []
     private var _sentRealtimePayloads: [Data] = []
@@ -713,9 +874,10 @@ private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
     var rpcLog: [String] { lock.withLock { _rpcLog } }
     var sentRealtimePayloads: [Data] { lock.withLock { _sentRealtimePayloads } }
 
-    init(anchorPath: String, ephemeralTimer: Int) {
+    init(anchorPath: String, ephemeralTimer: Int, anchorIsOutgoing: Bool = false) {
         self.anchorPath = anchorPath
         self.ephemeralTimer = ephemeralTimer
+        self.anchorIsOutgoing = anchorIsOutgoing
     }
 
     func waitForMethod(_ method: String, count targetCount: Int = 1) async throws {
@@ -802,11 +964,13 @@ private final class LivePresenceTestCore: CoreClient, @unchecked Sendable {
 
     private func messageJSON(id: Int) -> String {
         if id == 2 {
+            let fromId = anchorIsOutgoing ? 1 : 5
+            let addr = anchorIsOutgoing ? "me@example.org" : "partner@example.org"
             return """
-                {"kind":"message","id":2,"chatId":10,"fromId":5,"text":"","state":10,
+                {"kind":"message","id":2,"chatId":10,"fromId":\(fromId),"text":"","state":10,
                  "timestamp":2,"sortTimestamp":2,"receivedTimestamp":2,"downloadState":"Done",
                  "file":"\(anchorPath)","fileName":"live-status.presence.xdc",
-                 "sender":{"id":5,"displayName":"Partner","address":"partner@example.org","color":"#5A8DEE"},
+                 "sender":{"id":\(fromId),"displayName":"Partner","address":"\(addr)","color":"#5A8DEE"},
                  "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
                 """
         }

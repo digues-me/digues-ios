@@ -56,6 +56,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
     case presenceV1
     case botAvatarV1
     case botConfigV1
+    case assistantTaskV1
 
     enum TrustRule: Sendable, Equatable {
         /// Incoming message in a 1:1 chat with a bot (`isBot == true`).
@@ -66,7 +67,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
 
     nonisolated var trustRule: TrustRule {
         switch self {
-        case .askV1, .botAvatarV1, .botConfigV1: .singleAuthorityBot
+        case .askV1, .botAvatarV1, .botConfigV1, .assistantTaskV1: .singleAuthorityBot
         case .presenceV1: .presenceChannel
         }
     }
@@ -75,7 +76,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
     nonisolated var isSilent: Bool {
         switch self {
         case .presenceV1, .botAvatarV1, .botConfigV1: true
-        case .askV1: false
+        case .askV1, .assistantTaskV1: false
         }
     }
 
@@ -86,6 +87,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         case ("presence", 1): return .presenceV1
         case ("bot-avatar", 1): return .botAvatarV1
         case ("bot-config", 1): return .botConfigV1
+        case ("assistant-task", 1): return .assistantTaskV1
         default: return nil
         }
     }
@@ -323,9 +325,13 @@ enum WebxdcNativeTrust {
                 continue
             }
             let tag = message.isOutgoing ? selfTag : LivePresence.selfTag(address: message.sender.address)
-            candidates.append(LivePresence.AnchorCandidate(messageId: message.id, senderTag: tag))
+            candidates.append(
+                LivePresence.AnchorCandidate(
+                    messageId: message.id, senderTag: tag, timestamp: message.timestamp, isOutgoing: message.isOutgoing))
         }
-        guard let winner = LivePresence.chooseAnchor(candidates: candidates) else {
+        let resolvedCandidates = await PresenceStore.resolveAnchorTieBreakers(
+            candidates: candidates, accountId: accountId, client: client)
+        guard let winner = LivePresence.chooseAnchor(candidates: resolvedCandidates) else {
             return ClearHistoryPlan(deleteIds: ids, retainedSilentAnchors: false)
         }
         let clearable = ids.filter { $0 != winner.messageId }
