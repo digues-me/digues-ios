@@ -951,20 +951,31 @@ struct ChatListAvatar: View {
             AvatarView(style: .savedMessages, size: size)
         } else if let accountId,
             let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
-            cached.presentation == .floating,
+            cached.presentation == .floating || (animateIdle && cached.idleVideoURL != nil),
             let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)
         {
+            let isFloating = cached.presentation == .floating
             Group {
                 if animateIdle, let idleURL = cached.idleVideoURL {
-                    BotAvatarListIdleView(posterImage: posterImage, videoURL: idleURL, floating: true)
-                } else {
+                    BotAvatarListIdleView(posterImage: posterImage, videoURL: idleURL, floating: isFloating)
+                } else if isFloating {
                     Image(uiImage: posterImage)
                         .resizable()
                         .scaledToFit()
+                } else {
+                    Image(uiImage: posterImage)
+                        .resizable()
+                        .scaledToFill()
                 }
             }
             .frame(width: size, height: size)
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.08 : 0.14), radius: 3, x: 0, y: 1.5)
+            .clipShape(isFloating ? AnyShape(Rectangle()) : AnyShape(Circle()))
+            .shadow(
+                color: isFloating ? .black.opacity(colorScheme == .dark ? 0.08 : 0.14) : .clear,
+                radius: isFloating ? 3 : 0,
+                x: 0,
+                y: isFloating ? 1.5 : 0
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(item.name)
         } else {

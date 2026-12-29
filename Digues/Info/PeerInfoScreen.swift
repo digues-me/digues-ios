@@ -509,9 +509,7 @@ struct PeerInfoScreen: View {
                 AvatarView(style: .deviceMessages, size: 100)
             } else if chat.isSelfTalk {
                 AvatarView(style: .savedMessages, size: 100)
-            } else if let botAvatar = BotAvatarStore.shared.avatar(accountId: chatStore.accountId, chatId: chat.id),
-                botAvatar.presentation == .floating
-            {
+            } else if let botAvatar = BotAvatarStore.shared.avatar(accountId: chatStore.accountId, chatId: chat.id) {
                 BotHeaderAvatarView(
                     chat: chat,
                     seed: nil,
