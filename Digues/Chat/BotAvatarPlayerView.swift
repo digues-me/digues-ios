@@ -41,30 +41,47 @@ import UIKit
     }
 }
 
-/// Pure UIKit 2-deck A/B `AVPlayerLayer` view for transparent HEVC+Alpha bot avatars in chat headers and profiles.
+/// Pure UIKit 2-deck A/B `AVPlayerLayer` view for bot-avatar video playback in chat headers and profiles.
+/// Uses `AVQueuePlayer` + `AVPlayerLooper` for gapless loops, gates reveal on `isReadyForDisplay`,
+/// holds non-terminal clips for at least 1s to avoid rapid mid-motion cuts, and keeps outgoing opaque
+/// behind incoming during circular crossfades (zero dark dip).
 @MainActor final class BotAvatarHeaderVideoUIView: UIView {
+    private struct PendingRequest {
+        let url: URL
+        let loop: Bool
+        let cacheKey: String
+    }
+
     private let posterImageView = UIImageView()
     private let deckA = AVPlayerLayer()
     private let deckB = AVPlayerLayer()
-    private let playerA = AVPlayer()
-    private let playerB = AVPlayer()
+    private let playerA = AVQueuePlayer()
+    private let playerB = AVQueuePlayer()
+    private var looperA: AVPlayerLooper?
+    private var looperB: AVPlayerLooper?
 
     private var activeIsA = true
     private var currentURL: URL?
     private var currentLoop = true
     private var currentCacheKey = ""
+    private var isFloating = false
     private var transitionGeneration = 0
+    private var lastClipStartedAt: ContinuousClock.Instant?
+    private var pendingRequest: PendingRequest?
+    private var dwellTask: Task<Void, Never>?
     private var endObserver: NSObjectProtocol?
     private var readyObservation: NSKeyValueObservation?
     private var policyObservers: [NSObjectProtocol] = []
     private var onFinishedNonLooping: (() -> Void)?
+
+    private static let minimumDwellDuration: Duration = .milliseconds(950)
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
 
-        posterImageView.contentMode = .scaleAspectFit
+        posterImageView.contentMode = .scaleAspectFill
         posterImageView.backgroundColor = .clear
         posterImageView.isOpaque = false
         addSubview(posterImageView)
@@ -74,7 +91,7 @@ import UIKit
 
         for (deck, player) in [(deckA, playerA), (deckB, playerB)] {
             deck.player = player
-            deck.videoGravity = .resizeAspect
+            deck.videoGravity = .resizeAspectFill
             deck.backgroundColor = UIColor.clear.cgColor
             deck.isOpaque = false
             deck.opacity = 0
@@ -90,7 +107,10 @@ import UIKit
     }
 
     isolated deinit {
+        dwellTask?.cancel()
         readyObservation?.invalidate()
+        looperA?.disableLooping()
+        looperB?.disableLooping()
         if let endObserver { NotificationCenter.default.removeObserver(endObserver) }
         for obs in policyObservers { NotificationCenter.default.removeObserver(obs) }
     }
@@ -119,6 +139,7 @@ import UIKit
         onFinishedNonLooping: @escaping () -> Void
     ) {
         self.onFinishedNonLooping = onFinishedNonLooping
+        self.isFloating = floating
         posterImageView.image = UIImage(cgImage: posterImage)
         posterImageView.contentMode = floating ? .scaleAspectFit : .scaleAspectFill
         let gravity: AVLayerVideoGravity = floating ? .resizeAspect : .resizeAspectFill
@@ -131,14 +152,61 @@ import UIKit
             return
         }
 
+        // Terminal clips (`done`/`error`, loop == false) play immediately; rapid looping bursts wait for min dwell.
+        if loop, let started = lastClipStartedAt, currentURL != nil {
+            let elapsed = ContinuousClock.now - started
+            if elapsed < Self.minimumDwellDuration {
+                pendingRequest = PendingRequest(url: videoURL, loop: loop, cacheKey: cacheKey)
+                scheduleDwellFlush(remaining: Self.minimumDwellDuration - elapsed)
+                return
+            }
+        }
+
+        dwellTask?.cancel()
+        dwellTask = nil
+        pendingRequest = nil
         currentURL = videoURL
         currentLoop = loop
         currentCacheKey = cacheKey
         startClip(url: videoURL, loop: loop)
     }
 
-    private func player(forIsA isA: Bool) -> AVPlayer { isA ? playerA : playerB }
+    private func scheduleDwellFlush(remaining: Duration) {
+        guard dwellTask == nil else { return }
+        dwellTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: remaining)
+            } catch {
+                return
+            }
+            guard let self else { return }
+            self.dwellTask = nil
+            guard let next = self.pendingRequest else { return }
+            self.pendingRequest = nil
+            guard next.cacheKey != self.currentCacheKey || next.url != self.currentURL else { return }
+            self.currentURL = next.url
+            self.currentLoop = next.loop
+            self.currentCacheKey = next.cacheKey
+            self.startClip(url: next.url, loop: next.loop)
+        }
+    }
+
+    private func player(forIsA isA: Bool) -> AVQueuePlayer { isA ? playerA : playerB }
     private func deck(forIsA isA: Bool) -> AVPlayerLayer { isA ? deckA : deckB }
+
+    private func clearDeck(isA: Bool) {
+        if isA {
+            looperA?.disableLooping()
+            looperA = nil
+            playerA.pause()
+            playerA.removeAllItems()
+        } else {
+            looperB?.disableLooping()
+            looperB = nil
+            playerB.pause()
+            playerB.removeAllItems()
+        }
+    }
 
     private func startClip(url: URL, loop: Bool) {
         transitionGeneration += 1
@@ -158,12 +226,29 @@ import UIKit
 
         let incomingIsA = !activeIsA
         let outgoingIsA = activeIsA
+        clearDeck(isA: incomingIsA)
+
         let incomingPlayer = player(forIsA: incomingIsA)
         let incomingDeck = deck(forIsA: incomingIsA)
         let outgoingDeck = deck(forIsA: outgoingIsA)
 
         let item = AVPlayerItem(url: url)
-        incomingPlayer.replaceCurrentItem(with: item)
+        if loop {
+            let looper = AVPlayerLooper(player: incomingPlayer, templateItem: item)
+            if incomingIsA { looperA = looper } else { looperB = looper }
+        } else {
+            incomingPlayer.insert(item, after: nil)
+            endObserver = NotificationCenter.default.addObserver(
+                forName: .AVPlayerItemDidPlayToEndTime,
+                object: item,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    guard let self, self.transitionGeneration == gen else { return }
+                    self.onFinishedNonLooping?()
+                }
+            }
+        }
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -172,31 +257,18 @@ import UIKit
         outgoingDeck.zPosition = 1
         CATransaction.commit()
 
-        endObserver = NotificationCenter.default.addObserver(
-            forName: .AVPlayerItemDidPlayToEndTime,
-            object: item,
-            queue: .main
-        ) { [weak self] _ in
-            Task { @MainActor [weak self] in
-                guard let self, self.transitionGeneration == gen else { return }
-                if self.currentLoop {
-                    let targetPlayer = self.player(forIsA: incomingIsA)
-                    await targetPlayer.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero)
-                    guard self.transitionGeneration == gen, self.window != nil,
-                        BotAvatarPlaybackPolicy.allowsVideoPlayback
-                    else { return }
-                    targetPlayer.play()
-                } else {
-                    self.onFinishedNonLooping?()
-                }
-            }
-        }
+        // Start playback immediately so AVPlayerLayer decodes and renders frame 0 before `isReadyForDisplay` fires.
+        incomingPlayer.play()
 
-        readyObservation = item.observe(\.status, options: [.initial, .new]) { [weak self] observed, _ in
-            guard observed.status == .readyToPlay else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.transitionGeneration == gen else { return }
-                self.revealDeck(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA, gen: gen)
+        if incomingDeck.isReadyForDisplay {
+            revealDeck(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA, gen: gen)
+        } else {
+            readyObservation = incomingDeck.observe(\.isReadyForDisplay, options: [.new]) { [weak self] observed, _ in
+                guard observed.isReadyForDisplay else { return }
+                Task { @MainActor [weak self] in
+                    guard let self, self.transitionGeneration == gen else { return }
+                    self.revealDeck(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA, gen: gen)
+                }
             }
         }
     }
@@ -209,37 +281,39 @@ import UIKit
             return
         }
 
-        let incomingPlayer = player(forIsA: incomingIsA)
+        // Flip `activeIsA` immediately on reveal start so a rapid mid-fade transition never targets the visible deck.
+        activeIsA = incomingIsA
+        lastClipStartedAt = ContinuousClock.now
+
         let incomingDeck = deck(forIsA: incomingIsA)
         let outgoingDeck = deck(forIsA: outgoingIsA)
-        incomingPlayer.play()
+        let simultaneousFade = isFloating
+        let duration: CFTimeInterval = simultaneousFade ? 0.14 : 0.25
 
         CATransaction.begin()
-        CATransaction.setAnimationDuration(0.12)
+        CATransaction.setAnimationDuration(duration)
         CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
         CATransaction.setCompletionBlock { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.transitionGeneration == gen else { return }
-                self.finishTransition(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA)
+                self.finishTransition(outgoingIsA: outgoingIsA)
             }
         }
         incomingDeck.opacity = 1
-        outgoingDeck.opacity = 0
+        if simultaneousFade {
+            outgoingDeck.opacity = 0
+        }
         CATransaction.commit()
-        // Hide static poster immediately once the first video frame is revealing so transparent pixels never show a ghost wolf underneath.
         posterImageView.isHidden = true
     }
 
-    private func finishTransition(incomingIsA: Bool, outgoingIsA: Bool) {
+    private func finishTransition(outgoingIsA: Bool) {
         let outgoingDeck = deck(forIsA: outgoingIsA)
-        let outgoingPlayer = player(forIsA: outgoingIsA)
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         outgoingDeck.opacity = 0
         CATransaction.commit()
-        outgoingPlayer.pause()
-        outgoingPlayer.replaceCurrentItem(with: nil)
-        activeIsA = incomingIsA
+        clearDeck(isA: outgoingIsA)
     }
 
     private func pauseAndShowPoster() {
@@ -267,6 +341,7 @@ import UIKit
                 CATransaction.setDisableActions(true)
                 activeDeck.opacity = 1
                 CATransaction.commit()
+                posterImageView.isHidden = true
             }
             activePlayer.play()
         } else if let url = currentURL {
@@ -335,12 +410,12 @@ struct BotAvatarVideoView: UIViewRepresentable {
         backgroundColor = .clear
         isOpaque = false
 
-        posterImageView.contentMode = .scaleAspectFit
+        posterImageView.contentMode = .scaleAspectFill
         posterImageView.backgroundColor = .clear
         posterImageView.isOpaque = false
         addSubview(posterImageView)
 
-        playerLayer.videoGravity = .resizeAspect
+        playerLayer.videoGravity = .resizeAspectFill
         playerLayer.backgroundColor = UIColor.clear.cgColor
         playerLayer.isOpaque = false
         playerLayer.opacity = 0
@@ -356,6 +431,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
 
     isolated deinit {
         readyObservation?.invalidate()
+        looper?.disableLooping()
         for obs in policyObservers { NotificationCenter.default.removeObserver(obs) }
     }
 
@@ -410,21 +486,29 @@ struct BotAvatarVideoView: UIViewRepresentable {
         self.queuePlayer = player
         self.looper = looper
         playerLayer.player = player
+        player.play()
 
-        readyObservation = player.observe(\.currentItem?.status, options: [.initial, .new]) { [weak self] observed, _ in
-            guard observed.currentItem?.status == .readyToPlay else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.queuePlayer != nil else { return }
-                self.readyObservation?.invalidate()
-                self.readyObservation = nil
-                CATransaction.begin()
-                CATransaction.setAnimationDuration(0.18)
-                self.playerLayer.opacity = 1
-                CATransaction.commit()
-                self.posterImageView.isHidden = true
+        if playerLayer.isReadyForDisplay {
+            revealIdleLayer()
+        } else {
+            readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.new]) { [weak self] observed, _ in
+                guard observed.isReadyForDisplay else { return }
+                Task { @MainActor [weak self] in
+                    guard let self, self.queuePlayer != nil else { return }
+                    self.revealIdleLayer()
+                }
             }
         }
-        player.play()
+    }
+
+    private func revealIdleLayer() {
+        readyObservation?.invalidate()
+        readyObservation = nil
+        CATransaction.begin()
+        CATransaction.setAnimationDuration(0.20)
+        playerLayer.opacity = 1
+        CATransaction.commit()
+        posterImageView.isHidden = true
     }
 
     private func tearDownPlayer() {

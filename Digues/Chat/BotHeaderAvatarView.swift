@@ -55,7 +55,11 @@ struct BotHeaderAvatarView: View {
                 }
                 .frame(width: size, height: size)
                 .clipShape(Circle())
-                .overlay { statusRing }
+                .overlay {
+                    if avatar == nil {
+                        statusRing
+                    }
+                }
                 .shadow(color: .black.opacity(elevated ? 0.24 : 0), radius: 10, x: 0, y: 4)
             }
         }
