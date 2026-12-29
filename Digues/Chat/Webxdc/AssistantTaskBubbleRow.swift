@@ -163,6 +163,7 @@ final class AssistantTaskCardUIView: UIView {
     private let phraseClipView = UIView()
     private let statusLabel = UILabel()
 
+    private var phraseHeightConstraint: NSLayoutConstraint?
     private var scheduler = TaskPhraseScheduler()
     private var rotationTimer: Timer?
     private var isActive = false
@@ -172,12 +173,12 @@ final class AssistantTaskCardUIView: UIView {
 
     static func preferredContentHeight(for traitCollection: UITraitCollection) -> CGFloat {
         let titleFont = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
-            for: .systemFont(ofSize: 14, weight: .semibold), compatibleWith: traitCollection)
+            for: .systemFont(ofSize: 14.5, weight: .semibold), compatibleWith: traitCollection)
         let phraseFont = UIFontMetrics(forTextStyle: .footnote).scaledFont(
             for: .systemFont(ofSize: 13, weight: .regular), compatibleWith: traitCollection)
-        let rowA = max(22, ceil(titleFont.lineHeight))
-        let rowB = max(18, ceil(phraseFont.lineHeight))
-        return rowA + 4 + rowB
+        let rowA = ceil(titleFont.lineHeight)
+        let rowB = ceil(phraseFont.lineHeight * 2)
+        return max(36, rowA + 3 + rowB)
     }
 
     override init(frame: CGRect) {
@@ -185,8 +186,10 @@ final class AssistantTaskCardUIView: UIView {
         backgroundColor = .clear
         isOpaque = false
         setupViews()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: AssistantTaskCardUIView, _) in
+        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self]) {
+            (view: AssistantTaskCardUIView, _) in
             view.refreshColors()
+            view.updatePhraseSlotHeight()
         }
     }
 
@@ -213,11 +216,13 @@ final class AssistantTaskCardUIView: UIView {
     }
 
     private func setupViews() {
+        glyphContainer.layer.cornerRadius = 16
+        glyphContainer.layer.cornerCurve = .continuous
         glyphContainer.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glyphContainer)
 
         activityIndicator.hidesWhenStopped = true
-        activityIndicator.transform = CGAffineTransform(scaleX: 0.76, y: 0.76)
+        activityIndicator.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
         activityIndicator.translatesAutoresizingMaskIntoConstraints = false
         glyphContainer.addSubview(activityIndicator)
 
@@ -226,7 +231,7 @@ final class AssistantTaskCardUIView: UIView {
         glyphContainer.addSubview(stateGlyphView)
 
         titleLabel.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
-            for: .systemFont(ofSize: 14, weight: .semibold))
+            for: .systemFont(ofSize: 14.5, weight: .semibold))
         titleLabel.adjustsFontForContentSizeCategory = true
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
@@ -245,45 +250,52 @@ final class AssistantTaskCardUIView: UIView {
         statusLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
             for: .systemFont(ofSize: 13, weight: .regular))
         statusLabel.adjustsFontForContentSizeCategory = true
-        statusLabel.numberOfLines = 1
+        statusLabel.numberOfLines = 2
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
         phraseClipView.addSubview(statusLabel)
 
+        let phraseHeight = phraseClipView.heightAnchor.constraint(
+            equalToConstant: ceil(statusLabel.font.lineHeight * 2))
+        phraseHeightConstraint = phraseHeight
+
         NSLayoutConstraint.activate([
             glyphContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glyphContainer.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
-            glyphContainer.widthAnchor.constraint(equalToConstant: 18),
-            glyphContainer.heightAnchor.constraint(equalToConstant: 18),
+            glyphContainer.centerYAnchor.constraint(equalTo: centerYAnchor),
+            glyphContainer.widthAnchor.constraint(equalToConstant: 32),
+            glyphContainer.heightAnchor.constraint(equalToConstant: 32),
 
             activityIndicator.centerXAnchor.constraint(equalTo: glyphContainer.centerXAnchor),
             activityIndicator.centerYAnchor.constraint(equalTo: glyphContainer.centerYAnchor),
 
-            stateGlyphView.leadingAnchor.constraint(equalTo: glyphContainer.leadingAnchor),
-            stateGlyphView.trailingAnchor.constraint(equalTo: glyphContainer.trailingAnchor),
-            stateGlyphView.topAnchor.constraint(equalTo: glyphContainer.topAnchor),
-            stateGlyphView.bottomAnchor.constraint(equalTo: glyphContainer.bottomAnchor),
+            stateGlyphView.centerXAnchor.constraint(equalTo: glyphContainer.centerXAnchor),
+            stateGlyphView.centerYAnchor.constraint(equalTo: glyphContainer.centerYAnchor),
+            stateGlyphView.widthAnchor.constraint(equalToConstant: 18),
+            stateGlyphView.heightAnchor.constraint(equalToConstant: 18),
 
-            titleLabel.leadingAnchor.constraint(equalTo: glyphContainer.trailingAnchor, constant: 8),
+            titleLabel.leadingAnchor.constraint(equalTo: glyphContainer.trailingAnchor, constant: 10),
             titleLabel.topAnchor.constraint(equalTo: topAnchor),
             titleLabel.trailingAnchor.constraint(equalTo: stopButton.leadingAnchor, constant: -8),
 
             stopButton.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stopButton.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+            stopButton.topAnchor.constraint(equalTo: topAnchor),
             stopButton.widthAnchor.constraint(equalToConstant: 26),
             stopButton.heightAnchor.constraint(equalToConstant: 26),
 
             phraseClipView.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            phraseClipView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
-            // Reserve trailing space on row B so the inline timestamp overlay never collides with the phrase.
-            phraseClipView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -46),
-            phraseClipView.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            phraseClipView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 3),
+            // Reserve trailing space for the bottom-right timestamp so wrapped lines never collide with it.
+            phraseClipView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -42),
+            phraseHeight,
 
             statusLabel.leadingAnchor.constraint(equalTo: phraseClipView.leadingAnchor),
             statusLabel.trailingAnchor.constraint(equalTo: phraseClipView.trailingAnchor),
             statusLabel.topAnchor.constraint(equalTo: phraseClipView.topAnchor),
-            statusLabel.bottomAnchor.constraint(equalTo: phraseClipView.bottomAnchor),
         ])
+    }
+
+    private func updatePhraseSlotHeight() {
+        phraseHeightConstraint?.constant = ceil(statusLabel.font.lineHeight * 2)
     }
 
     func configure(
@@ -366,7 +378,9 @@ final class AssistantTaskCardUIView: UIView {
         statusLabel.textColor = palette.secondaryColor
         activityIndicator.color = palette.accentColor
         if let state = currentState {
-            stateGlyphView.tintColor = glyphTint(for: state, palette: palette)
+            let tint = glyphTint(for: state, palette: palette)
+            stateGlyphView.tintColor = tint
+            glyphContainer.backgroundColor = tint.withAlphaComponent(0.14).resolvedColor(with: traitCollection)
         }
     }
 
@@ -381,6 +395,8 @@ final class AssistantTaskCardUIView: UIView {
     }
 
     private func updateLeadingGlyph(for state: AssistantTaskState, palette: Palette, animated: Bool) {
+        let tint = glyphTint(for: state, palette: palette)
+        glyphContainer.backgroundColor = tint.withAlphaComponent(0.14).resolvedColor(with: traitCollection)
         if state == .running {
             stateGlyphView.isHidden = true
             activityIndicator.color = palette.accentColor
@@ -394,14 +410,14 @@ final class AssistantTaskCardUIView: UIView {
         let symbolName: String
         switch state {
         case .running: return
-        case .waiting: symbolName = "pause.circle.fill"
-        case .done: symbolName = "checkmark.circle.fill"
-        case .stopped: symbolName = "stop.circle"
-        case .failed: symbolName = "exclamationmark.circle.fill"
+        case .waiting: symbolName = "pause.fill"
+        case .done: symbolName = "checkmark"
+        case .stopped: symbolName = "stop.fill"
+        case .failed: symbolName = "exclamationmark"
         }
-        let cfg = UIImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        let cfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .bold)
         guard let image = UIImage(systemName: symbolName, withConfiguration: cfg) else { return }
-        stateGlyphView.tintColor = glyphTint(for: state, palette: palette)
+        stateGlyphView.tintColor = tint
         if animated && !UIAccessibility.isReduceMotionEnabled {
             stateGlyphView.setSymbolImage(image, contentTransition: .replace)
         } else {

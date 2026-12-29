@@ -154,6 +154,7 @@ private struct ChatScreenContent: View {
         // Needed on frame 0 so `sizeForItemAt` reserves webxdc icon slots and native cards before `bindActions()` runs.
         AskStore.shared.attach(client: session.client, events: session.events)
         BotConfigStore.shared.attach(client: session.client, events: session.events)
+        AssistantTaskStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
