@@ -496,6 +496,7 @@ struct BotConfigReducerTests {
                   "seq": 1,
                   "state": "open",
                   "title": "El Llop™ settings",
+                  "notice": "Model set to gpt",
                   "settings": [
                     {
                       "id": "model",

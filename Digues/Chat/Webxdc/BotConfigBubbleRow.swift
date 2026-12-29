@@ -390,16 +390,6 @@ struct BotConfigSheet: View {
                 profileHeader(snapshot: snapshot)
                 iconTabBar
 
-                if let notice = snapshot.notice {
-                    Text(notice)
-                        .font(.footnote)
-                        .foregroundStyle(theme.list.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 10)
-                        .background(theme.list.blockCardBackground, in: RoundedRectangle(cornerRadius: 12))
-                }
-
                 VStack(alignment: .leading, spacing: 14) {
                     Text(selectedTab.title)
                         .font(.title2.weight(.bold))
