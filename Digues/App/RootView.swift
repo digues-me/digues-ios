@@ -351,6 +351,7 @@ private struct MainTabView: View {
             chats.refreshConnectivity()
         }
         .onChange(of: model.ioStarts) { chats.reload() }
+        .onChange(of: DisappearedMarkerStore.shared.revision) { chats.reload() }
         // The share extension writes to the same profiles from its own process, without events reaching this one.
         .onChange(of: model.scenePhase) { _, phase in
             if phase == .active {

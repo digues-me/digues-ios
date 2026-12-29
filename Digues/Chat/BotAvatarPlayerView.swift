@@ -287,7 +287,21 @@ import UIKit
 
         let incomingDeck = deck(forIsA: incomingIsA)
         let outgoingDeck = deck(forIsA: outgoingIsA)
+        let wasShowingPoster = !posterImageView.isHidden
         let simultaneousFade = isFloating
+
+        if wasShowingPoster, isFloating {
+            // Avoid a transparent frame-0 blink when swapping from the static alpha poster to the first video deck.
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            incomingDeck.opacity = 1
+            outgoingDeck.opacity = 0
+            CATransaction.commit()
+            posterImageView.isHidden = true
+            finishTransition(outgoingIsA: outgoingIsA)
+            return
+        }
+
         let duration: CFTimeInterval = simultaneousFade ? 0.14 : 0.25
 
         CATransaction.begin()
@@ -296,6 +310,7 @@ import UIKit
         CATransaction.setCompletionBlock { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.transitionGeneration == gen else { return }
+                self.posterImageView.isHidden = true
                 self.finishTransition(outgoingIsA: outgoingIsA)
             }
         }
@@ -304,7 +319,9 @@ import UIKit
             outgoingDeck.opacity = 0
         }
         CATransaction.commit()
-        posterImageView.isHidden = true
+        if !wasShowingPoster {
+            posterImageView.isHidden = true
+        }
     }
 
     private func finishTransition(outgoingIsA: Bool) {
@@ -401,6 +418,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
     private var queuePlayer: AVQueuePlayer?
     private var looper: AVPlayerLooper?
     private var currentVideoURL: URL?
+    private var isFloating = true
     private var readyObservation: NSKeyValueObservation?
     private var policyObservers: [NSObjectProtocol] = []
     private var poolId: ObjectIdentifier { ObjectIdentifier(self) }
@@ -454,6 +472,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
     }
 
     func configure(posterImage: UIImage?, videoURL: URL?, floating: Bool) {
+        isFloating = floating
         posterImageView.image = posterImage
         posterImageView.contentMode = floating ? .scaleAspectFit : .scaleAspectFill
         playerLayer.videoGravity = floating ? .resizeAspect : .resizeAspectFill
@@ -504,11 +523,24 @@ struct BotAvatarVideoView: UIViewRepresentable {
     private func revealIdleLayer() {
         readyObservation?.invalidate()
         readyObservation = nil
+        if isFloating {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            playerLayer.opacity = 1
+            CATransaction.commit()
+            posterImageView.isHidden = true
+            return
+        }
         CATransaction.begin()
         CATransaction.setAnimationDuration(0.20)
+        CATransaction.setCompletionBlock { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self, self.queuePlayer != nil else { return }
+                self.posterImageView.isHidden = true
+            }
+        }
         playerLayer.opacity = 1
         CATransaction.commit()
-        posterImageView.isHidden = true
     }
 
     private func tearDownPlayer() {

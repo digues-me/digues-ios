@@ -18,6 +18,7 @@ import Observation
     private static let maxTotalDecodedBytes = 32 * 1024 * 1024
 
     private let cacheRoot: URL
+    private(set) var revision = 0
     private var avatars: [PresenceStore.ChatKey: BotAvatar] = [:]
     private var persistedByChat: [PresenceStore.ChatKey: CachedChatListAvatar] = [:]
     @ObservationIgnored private var hydratedAccounts: Set<Int> = []
@@ -25,6 +26,7 @@ import Observation
     @ObservationIgnored private var accessOrder: [PresenceStore.ChatKey] = []
     @ObservationIgnored private var inspectedMessages: Set<WebxdcStore.Key> = []
     @ObservationIgnored private var inFlight: [WebxdcStore.Key: Task<BotAvatar?, Never>] = [:]
+    @ObservationIgnored private var chatIngestTail: [PresenceStore.ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var scannedChats: Set<PresenceStore.ChatKey> = []
 
@@ -71,6 +73,7 @@ import Observation
                 at: accountDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         else { return }
 
+        var hydratedAny = false
         for folder in folders {
             // Folder format: <chatId>-<messageId>-rev<rev>
             let parts = folder.lastPathComponent.split(separator: "-")
@@ -100,6 +103,10 @@ import Observation
                 posterURL: posterURL,
                 idleVideoURL: idleURL
             )
+            hydratedAny = true
+        }
+        if hydratedAny {
+            revision &+= 1
         }
     }
 
@@ -114,6 +121,9 @@ import Observation
         inspectedMessages = inspectedMessages.filter { $0.accountId != accountId }
         for (key, task) in inFlight where key.accountId == accountId { task.cancel() }
         inFlight = inFlight.filter { $0.key.accountId != accountId }
+        for (key, task) in chatIngestTail where key.accountId == accountId { task.cancel() }
+        chatIngestTail = chatIngestTail.filter { $0.key.accountId != accountId }
+        revision &+= 1
         let accountDir = cacheRoot.appendingPathComponent("\(accountId)", isDirectory: true)
         try? FileManager.default.removeItem(at: accountDir)
     }
@@ -139,14 +149,22 @@ import Observation
             .appendingPathComponent("\(chatId)-\(messageId)-rev\(rev)", isDirectory: true)
     }
 
-    private func pruneOlderCachedFolders(accountId: Int, chatId: Int, keepingFolderName: String) {
+    private func pruneOlderCachedFolders(accountId: Int, chatId: Int, keepingFolderName: String, installedRev: Int) {
         let accountDir = cacheRoot.appendingPathComponent("\(accountId)", isDirectory: true)
         let prefix = "\(chatId)-"
         guard
             let folders = try? FileManager.default.contentsOfDirectory(
                 at: accountDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
         else { return }
-        for folder in folders where folder.lastPathComponent.hasPrefix(prefix) && folder.lastPathComponent != keepingFolderName {
+        for folder in folders {
+            let name = folder.lastPathComponent
+            guard name.hasPrefix(prefix), name != keepingFolderName, !name.hasSuffix("-rev0") else { continue }
+            if let revRange = name.range(of: "-rev", options: .backwards),
+                let folderRev = Int(name[revRange.upperBound...]),
+                folderRev > installedRev
+            {
+                continue
+            }
             try? FileManager.default.removeItem(at: folder)
         }
     }
@@ -165,6 +183,30 @@ import Observation
             isOutgoing: isOutgoing, isOneToOneChat: isOneToOne, isPeerBot: isPeerBot)
         guard WebxdcNativeTrust.allows(.botAvatarV1, in: trust), let file else { return }
 
+        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        let previous = chatIngestTail[chatKey]
+        let serialized = Task { @MainActor in
+            await previous?.value
+            await self.ingestSerialized(
+                accountId: accountId,
+                chatId: chatId,
+                messageId: messageId,
+                file: file
+            )
+        }
+        chatIngestTail[chatKey] = serialized
+        await serialized.value
+        if chatIngestTail[chatKey] == serialized {
+            chatIngestTail.removeValue(forKey: chatKey)
+        }
+    }
+
+    private func ingestSerialized(
+        accountId: Int,
+        chatId: Int,
+        messageId: Int,
+        file: String
+    ) async {
         let msgKey = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard !inspectedMessages.contains(msgKey) else { return }
 
@@ -189,7 +231,12 @@ import Observation
         if inFlight[msgKey] == task {
             inFlight.removeValue(forKey: msgKey)
         }
-        guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedAccountGen else { return }
+        guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedAccountGen else {
+            if let orphanedDir = loaded?.posterURL?.deletingLastPathComponent() {
+                try? FileManager.default.removeItem(at: orphanedDir)
+            }
+            return
+        }
         guard let loaded else {
             if FileManager.default.fileExists(atPath: file) {
                 inspectedMessages.insert(msgKey)
@@ -242,11 +289,14 @@ import Observation
                         states: remappedStates,
                         estimatedDecodedBytes: loaded.estimatedDecodedBytes
                     )
+                } else if !fm.fileExists(atPath: oldPosterURL.path) {
+                    return
                 }
             }
-            if let keptPoster = finalAvatar.posterURL {
+            if let keptPoster = finalAvatar.posterURL, fm.fileExists(atPath: keptPoster.path) {
                 let keptDirName = keptPoster.deletingLastPathComponent().lastPathComponent
-                pruneOlderCachedFolders(accountId: accountId, chatId: chatId, keepingFolderName: keptDirName)
+                pruneOlderCachedFolders(
+                    accountId: accountId, chatId: chatId, keepingFolderName: keptDirName, installedRev: finalAvatar.rev)
                 persistedByChat[chatKey] = CachedChatListAvatar(
                     rev: finalAvatar.rev,
                     presentation: finalAvatar.presentation,
@@ -261,6 +311,7 @@ import Observation
         accessOrder.removeAll { $0 == chatKey }
         accessOrder.append(chatKey)
         evictIfNeeded(keeping: chatKey)
+        revision &+= 1
         PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: chatId)
     }
 
@@ -283,7 +334,7 @@ import Observation
             scannedChats.insert(key)
 
             guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
-                chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat,
+                chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
                 let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self),
                 let peerId = contactIds.first(where: { $0 != 1 }),
                 let peer = try? await client.peerContact(accountId: accountId, contactId: peerId),

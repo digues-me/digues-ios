@@ -53,7 +53,9 @@ struct PendingAttachmentTests {
         ("", "Available", 253_000, "mascot.avatar.xdc" as String?, false, true),
         ("Play this [Mini App – 247 KiB]", "Available", 253_000, "Game" as String?, false, false),
         (" [Image – 247 KiB]", "Available", 253_000, "photo.jpg" as String?, false, false),
-        (" [Mini App – 2 MiB]", "Available", 2_000_000, "Bot Avatar" as String?, false, false),
+        (" [Mini App – 2 MiB]", "Available", 2_000_000, "Bot Avatar" as String?, false, true),
+        (" [Mini App – 9 MiB]", "Available", 9_000_000, "Bot Avatar" as String?, false, false),
+        (" [Mini App – 2 MiB]", "Available", 2_000_000, "Game" as String?, false, false),
         (" [Mini App – 247 KiB]", "Available", 253_000, "Bot Avatar" as String?, true, false),
         (" [Mini App – 247 KiB]", "Done", 253_000, "Bot Avatar" as String?, false, false),
     ])

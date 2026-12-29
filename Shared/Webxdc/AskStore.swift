@@ -13,6 +13,7 @@ import Observation
     private var errors: [WebxdcStore.Key: String] = [:]
     private var expandedDetails: Set<String> = []
     private var expandedResolvedCards: Set<WebxdcStore.Key> = []
+    private var loadedKeys: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var accessOrder: [WebxdcStore.Key] = []
@@ -34,6 +35,7 @@ import Observation
         errors.removeAll()
         expandedDetails.removeAll()
         expandedResolvedCards.removeAll()
+        loadedKeys.removeAll()
         revision &+= 1
         lastSerials.removeAll()
         accessOrder.removeAll()
@@ -53,6 +55,7 @@ import Observation
         let prefix = "\(accountId):"
         expandedDetails = expandedDetails.filter { !$0.hasPrefix(prefix) }
         expandedResolvedCards = expandedResolvedCards.filter { $0.accountId != accountId }
+        loadedKeys = loadedKeys.filter { $0.accountId != accountId }
         revision &+= 1
         lastSerials = lastSerials.filter { $0.key.accountId != accountId }
         accessOrder.removeAll { $0.accountId == accountId }
@@ -73,6 +76,7 @@ import Observation
             states.removeValue(forKey: evicted)
             errors.removeValue(forKey: evicted)
             expandedResolvedCards.remove(evicted)
+            loadedKeys.remove(evicted)
             let evictedPrefix = "\(evicted.accountId):\(evicted.messageId):"
             expandedDetails = expandedDetails.filter { !$0.hasPrefix(evictedPrefix) }
             lastSerials.removeValue(forKey: evicted)
@@ -83,6 +87,10 @@ import Observation
 
     func state(accountId: Int, messageId: Int) -> AskReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
+        loadedKeys.contains(WebxdcStore.Key(accountId: accountId, messageId: messageId))
     }
 
     func errorMessage(accountId: Int, messageId: Int) -> String? {
@@ -151,8 +159,11 @@ import Observation
             let result = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             lastSerials[key] = result.lastSerial
+            let insertedLoad = loadedKeys.insert(key).inserted
             if states[key] != result.state {
                 states[key] = result.state
+                revision &+= 1
+            } else if insertedLoad {
                 revision &+= 1
             }
             if let nextSeq = result.state.snapshot?.seq, let existing = drafts[key], existing.seq != nextSeq {

@@ -121,6 +121,9 @@ final class ModernSearchOverlayView: UIView, UICollectionViewDelegate, UITextFie
                             avatarPath: chat.avatarPath,
                             avatarColor: chat.avatarContactColor,
                             avatarSeedId: chat.id,
+                            botAvatar: (!chat.isContactRequest && !chat.isSelfTalk && !chat.isDeviceTalk)
+                                ? store.flatMap { BotAvatarStore.shared.chatListAvatar(accountId: $0.accountId, chatId: chat.id) }
+                                : nil,
                             mediaPreview: nil,
                             folderTagColors: []
                         ),

@@ -607,6 +607,7 @@ final class ModernHomeViewController: UIViewController {
                     _ = SyncPause.shared.isOn
                     _ = HomeButtonsStore.shared.top
                     _ = HomeButtonsStore.shared.bottom
+                    _ = BotAvatarStore.shared.revision
                 } onChange: {
                     Task { @MainActor in box.resume(true) }
                 }

@@ -296,9 +296,16 @@ final class DisappearedMarkerStore {
     @ObservationIgnored private var appDeleted: [String: Date] = [:]
     /// Cached chat ephemeral timers (`accountId:chatId -> seconds`); refreshed on `chatModified` / `observeMessages`.
     @ObservationIgnored private var chatTimers: [String: Int] = [:]
+    @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
+    @ObservationIgnored private var chatGenerations: [String: Int] = [:]
+    @ObservationIgnored private var writeVersions: [Int: Int] = [:]
     @ObservationIgnored private var sweepTask: Task<Void, Never>?
     @ObservationIgnored private var writeTasks: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var inFlightObserve: Set<String> = []
+    @ObservationIgnored private var pendingEventMessages: [(accountId: Int, chatId: Int, msgId: Int)] = []
+    @ObservationIgnored private var pendingEventMessageKeys: Set<String> = []
+    @ObservationIgnored private var pendingNoticedChats: Set<String> = []
+    @ObservationIgnored private var eventDrainTask: Task<Void, Never>?
     /// Clock slack when deciding if an ephemeral message has reached its expiry timestamp.
     private static let expirySlackSeconds: Int64 = 2
     /// Upper bound on concurrent `get_message_info_object` calls.
@@ -374,7 +381,17 @@ final class DisappearedMarkerStore {
     /// Purges all markers and snapshots for a chat (when clearing history or deleting the chat).
     func clearChat(accountId: Int, chatId: Int) {
         ensureLoaded(accountId: accountId)
-        chatTimers.removeValue(forKey: chatKey(accountId: accountId, chatId: chatId))
+        let key = chatKey(accountId: accountId, chatId: chatId)
+        chatGenerations[key, default: 0] += 1
+        chatTimers.removeValue(forKey: key)
+        pendingNoticedChats.remove(key)
+        pendingEventMessages.removeAll { item in
+            if item.accountId == accountId && item.chatId == chatId {
+                pendingEventMessageKeys.remove(messageKey(accountId: item.accountId, messageId: item.msgId))
+                return true
+            }
+            return false
+        }
         guard var data = accounts[accountId] else { return }
         let beforeMarkers = data.markers.count
         let beforeSnapshots = data.snapshots.count
@@ -388,16 +405,30 @@ final class DisappearedMarkerStore {
 
     /// Purges all markers and snapshots for a removed profile.
     func clearAccount(accountId: Int) {
+        accountGenerations[accountId, default: 0] += 1
+        writeVersions[accountId, default: 0] += 1
         accounts.removeValue(forKey: accountId)
         loadedAccounts.remove(accountId)
-        writeTasks[accountId]?.cancel()
-        writeTasks.removeValue(forKey: accountId)
         let prefix = "\(accountId):"
         chatTimers = chatTimers.filter { !$0.key.hasPrefix(prefix) }
+        chatGenerations = chatGenerations.filter { !$0.key.hasPrefix(prefix) }
         appDeleted = appDeleted.filter { !$0.key.hasPrefix(prefix) }
+        pendingNoticedChats = pendingNoticedChats.filter { !$0.hasPrefix(prefix) }
+        pendingEventMessages.removeAll { item in
+            if item.accountId == accountId {
+                pendingEventMessageKeys.remove(messageKey(accountId: item.accountId, messageId: item.msgId))
+                return true
+            }
+            return false
+        }
         revision += 1
         let file = accountFile(accountId: accountId)
-        Task { await Self.removeFile(file) }
+        let previous = writeTasks[accountId]
+        let removal = Task { @MainActor in
+            await previous?.value
+            await Self.removeFile(file)
+        }
+        writeTasks[accountId] = removal
     }
 
     // MARK: - App-initiated deletion tracking
@@ -433,11 +464,21 @@ final class DisappearedMarkerStore {
     ) async {
         ensureLoaded(accountId: accountId)
         let key = chatKey(accountId: accountId, chatId: chatId)
+        let startedAccountGen = accountGenerations[accountId] ?? 0
+        let startedChatGen = chatGenerations[key] ?? 0
         let timer: Int
         if let fetched = try? await client.request("get_chat_ephemeral_timer", [accountId, chatId], as: Int.self) {
+            guard !Task.isCancelled,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen,
+                (chatGenerations[key] ?? 0) == startedChatGen
+            else { return }
             chatTimers[key] = fetched
             timer = fetched
         } else {
+            guard !Task.isCancelled,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen,
+                (chatGenerations[key] ?? 0) == startedChatGen
+            else { return }
             timer = chatTimers[key] ?? 0
         }
         let existingSnapshots = accounts[accountId]?.snapshots ?? [:]
@@ -509,7 +550,11 @@ final class DisappearedMarkerStore {
                 }
             }
         }
-        guard !fetchedInfos.isEmpty else { return }
+        guard !fetchedInfos.isEmpty,
+            !Task.isCancelled,
+            (accountGenerations[accountId] ?? 0) == startedAccountGen,
+            (chatGenerations[key] ?? 0) == startedChatGen
+        else { return }
 
         var latest = accounts[accountId] ?? AccountData()
         var changed = false
@@ -551,7 +596,7 @@ final class DisappearedMarkerStore {
     }
 
     func handle(_ event: CoreEvent) {
-        guard let client else { return }
+        guard client != nil else { return }
         switch event.kind {
         case .overflow:
             scheduleSweep(accountId: event.contextId == 0 ? nil : event.contextId)
@@ -565,21 +610,67 @@ final class DisappearedMarkerStore {
             guard let chatId = event.chatId, chatId > 0 else { return }
             let accountId = event.contextId
             let msgId = event.msgId ?? 0
-            Task { [weak self] in
-                guard let self else { return }
-                if msgId > 0, let message = try? await client.getMessage(accountId: accountId, messageId: msgId) {
-                    await self.observeMessages([message], chatId: chatId, accountId: accountId, client: client)
-                } else {
-                    await self.sweepAll(accountId: accountId, client: client)
-                }
+            if msgId == 0 {
+                scheduleSweep(accountId: accountId)
+                return
+            }
+            let key = chatKey(accountId: accountId, chatId: chatId)
+            let hasChatSnapshots = accounts[accountId]?.snapshots.values.contains { $0.chatId == chatId } ?? false
+            if chatTimers[key] == 0, !hasChatSnapshots {
+                return
+            }
+            let msgKey = messageKey(accountId: accountId, messageId: msgId)
+            if pendingEventMessageKeys.insert(msgKey).inserted {
+                pendingEventMessages.append((accountId: accountId, chatId: chatId, msgId: msgId))
+                scheduleEventDrain()
             }
         case .msgsNoticed:
             guard let chatId = event.chatId, chatId > 0 else { return }
             let accountId = event.contextId
-            Task { [weak self] in
-                await self?.refreshUnstartedSnapshots(accountId: accountId, chatId: chatId, client: client)
+            let hasUnstarted =
+                accounts[accountId]?.snapshots.values.contains { $0.chatId == chatId && $0.ephemeralTimestamp == 0 }
+                ?? false
+            guard hasUnstarted else { return }
+            if pendingNoticedChats.insert(chatKey(accountId: accountId, chatId: chatId)).inserted {
+                scheduleEventDrain()
             }
         default:
+            break
+        }
+    }
+
+    private func scheduleEventDrain() {
+        guard eventDrainTask == nil else { return }
+        eventDrainTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.eventDrainTask = nil }
+            await self.drainPendingEvents()
+        }
+    }
+
+    private func drainPendingEvents() async {
+        while !Task.isCancelled {
+            guard let client else { return }
+            if !pendingEventMessages.isEmpty {
+                let item = pendingEventMessages.removeFirst()
+                pendingEventMessageKeys.remove(messageKey(accountId: item.accountId, messageId: item.msgId))
+                let startedGen = accountGenerations[item.accountId] ?? 0
+                if let message = try? await client.getMessage(accountId: item.accountId, messageId: item.msgId),
+                    !Task.isCancelled,
+                    (accountGenerations[item.accountId] ?? 0) == startedGen
+                {
+                    await observeMessages([message], chatId: item.chatId, accountId: item.accountId, client: client)
+                }
+                continue
+            }
+            if let key = pendingNoticedChats.first {
+                pendingNoticedChats.remove(key)
+                let parts = key.split(separator: ":")
+                if parts.count == 2, let accountId = Int(parts[0]), let chatId = Int(parts[1]) {
+                    await refreshUnstartedSnapshots(accountId: accountId, chatId: chatId, client: client)
+                }
+                continue
+            }
             break
         }
     }
@@ -607,16 +698,19 @@ final class DisappearedMarkerStore {
         for accId in targetAccounts {
             guard !Task.isCancelled else { return }
             ensureLoaded(accountId: accId)
+            let startedAccountGen = accountGenerations[accId] ?? 0
             let snapshotIds = Array((accounts[accId]?.snapshots ?? [:]).keys)
             guard !snapshotIds.isEmpty else { continue }
             guard
                 let existingList = try? await client.request(
                     "get_existing_msg_ids", [accId, snapshotIds], as: [Int].self)
             else { continue }
+            guard !Task.isCancelled, (accountGenerations[accId] ?? 0) == startedAccountGen,
+                var data = accounts[accId]
+            else { continue }
             let existing = Set(existingList)
             let missing = snapshotIds.filter { !existing.contains($0) }
             guard !missing.isEmpty else { continue }
-            var data = accounts[accId] ?? AccountData()
             var markersChanged = false
             var snapshotsChanged = false
             for msgId in missing {
@@ -674,6 +768,9 @@ final class DisappearedMarkerStore {
 
     private func refreshUnstartedSnapshots(accountId: Int, chatId: Int, client: any CoreClient) async {
         ensureLoaded(accountId: accountId)
+        let key = chatKey(accountId: accountId, chatId: chatId)
+        let startedAccountGen = accountGenerations[accountId] ?? 0
+        let startedChatGen = chatGenerations[key] ?? 0
         let unstarted = (accounts[accountId]?.snapshots.values ?? [Int: EphemeralSnapshot]().values)
             .filter { $0.chatId == chatId && $0.ephemeralTimestamp == 0 }
         guard !unstarted.isEmpty else { return }
@@ -704,7 +801,12 @@ final class DisappearedMarkerStore {
                 }
             }
         }
-        guard !updates.isEmpty, var data = accounts[accountId] else { return }
+        guard !updates.isEmpty,
+            !Task.isCancelled,
+            (accountGenerations[accountId] ?? 0) == startedAccountGen,
+            (chatGenerations[key] ?? 0) == startedChatGen,
+            var data = accounts[accountId]
+        else { return }
         var changed = false
         for (msgId, ts) in updates {
             if var snap = data.snapshots[msgId], snap.ephemeralTimestamp != ts {
@@ -759,9 +861,16 @@ final class DisappearedMarkerStore {
     private func schedulePersist(accountId: Int) {
         guard let snapshot = accounts[accountId] else { return }
         let file = accountFile(accountId: accountId)
-        writeTasks[accountId]?.cancel()
-        writeTasks[accountId] = Task {
-            guard !Task.isCancelled else { return }
+        let gen = accountGenerations[accountId] ?? 0
+        let version = (writeVersions[accountId] ?? 0) + 1
+        writeVersions[accountId] = version
+        let previous = writeTasks[accountId]
+        writeTasks[accountId] = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self,
+                (self.accountGenerations[accountId] ?? 0) == gen,
+                self.writeVersions[accountId] == version
+            else { return }
             try? await Self.writeAccountData(snapshot, to: file)
         }
     }

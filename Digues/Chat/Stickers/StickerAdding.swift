@@ -766,7 +766,8 @@ private struct RemoteStickerPackSheet: View {
         let client = session.client
         Task {
             // Best-effort cleanup of Digues's own `/pack` message; leave it if the core rejects deletion.
-            try? await client.deleteMessagesForAll(accountId: sent.accountId, messageIds: [sent.messageId])
+            try? await DisappearedMarkerStore.shared.deleteMessages(
+                client: client, accountId: sent.accountId, messageIds: [sent.messageId], forAll: true)
         }
     }
 

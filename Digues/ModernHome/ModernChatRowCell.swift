@@ -46,6 +46,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let avatarPath: String?
         let avatarColor: String?
         let avatarSeedId: Int
+        var botAvatar: BotAvatarStore.CachedChatListAvatar? = nil
         let mediaPreview: ChatListMediaPreview?
         let folderTagColors: [UIColor]
     }
@@ -53,6 +54,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let avatarContainer = GradientAvatarView()
     private let avatarImageView = UIImageView()
     private let avatarInitials = UILabel()
+    private let botAvatarView = BotAvatarListIdleUIView()
     private let titleLabel = UILabel()
     private let folderDotsStack = UIStackView()
     private let verifiedIcon = UIImageView()
@@ -71,6 +73,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let textStack = UIStackView()
 
     private var loadedAvatarPath: String?
+    private var loadedBotAvatar: BotAvatarStore.CachedChatListAvatar?
     private var loadedMediaPath: String?
     private var mediaTask: Task<Void, Never>?
     private var lastModel: Model?
@@ -126,6 +129,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
         super.prepareForReuse()
         mediaTask?.cancel()
         mediaTask = nil
+        if loadedBotAvatar != nil {
+            loadedBotAvatar = nil
+            botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+        }
+        botAvatarView.isHidden = true
+        avatarContainer.isHidden = false
     }
 
     private func setupViews() {
@@ -147,6 +156,9 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         avatarContainer.addSubview(avatarInitials)
         avatarContainer.addSubview(avatarImageView)
+
+        botAvatarView.translatesAutoresizingMaskIntoConstraints = false
+        botAvatarView.isHidden = true
 
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.numberOfLines = 1
@@ -270,6 +282,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         textStack.spacing = 6
 
         contentView.addSubview(avatarContainer)
+        contentView.addSubview(botAvatarView)
         contentView.addSubview(textStack)
 
         let mediaThumbWidth = mediaThumbView.widthAnchor.constraint(equalToConstant: 18)
@@ -297,6 +310,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
             avatarContainer.centerYAnchor.constraint(equalTo: contentView.centerYAnchor),
             avatarContainer.widthAnchor.constraint(equalToConstant: 60),
             avatarContainer.heightAnchor.constraint(equalToConstant: 60),
+
+            botAvatarView.topAnchor.constraint(equalTo: avatarContainer.topAnchor),
+            botAvatarView.bottomAnchor.constraint(equalTo: avatarContainer.bottomAnchor),
+            botAvatarView.leadingAnchor.constraint(equalTo: avatarContainer.leadingAnchor),
+            botAvatarView.trailingAnchor.constraint(equalTo: avatarContainer.trailingAnchor),
 
             avatarImageView.topAnchor.constraint(equalTo: avatarContainer.topAnchor),
             avatarImageView.bottomAnchor.constraint(equalTo: avatarContainer.bottomAnchor),
@@ -337,6 +355,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
             applyPreviewText(model, theme: theme)
             configureFolderDots(model.folderTagColors)
             configureAvatarGradient(model, theme: theme)
+            updateBotAvatarShadow(model, theme: theme)
             applyColors(model, theme: theme)
         }
     }
@@ -487,7 +506,54 @@ final class ModernChatRowCell: UICollectionViewListCell {
         avatarContainer.gradientLayer.endPoint = CGPoint(x: 0.5, y: 1)
     }
 
+    private func updateBotAvatarShadow(_ model: Model, theme: DiguesTheme) {
+        guard let botAvatar = model.botAvatar, !botAvatarView.isHidden else { return }
+        let isFloating = botAvatar.presentation == .floating
+        botAvatarView.clipsToBounds = !isFloating
+        botAvatarView.layer.cornerRadius = isFloating ? 0 : 30
+        botAvatarView.layer.cornerCurve = .circular
+        if isFloating {
+            botAvatarView.layer.shadowColor = UIColor.black.cgColor
+            botAvatarView.layer.shadowOpacity = theme.isDark ? 0.08 : 0.14
+            botAvatarView.layer.shadowRadius = 3
+            botAvatarView.layer.shadowOffset = CGSize(width: 0, height: 1.5)
+        } else {
+            botAvatarView.layer.shadowOpacity = 0
+        }
+    }
+
     private func configureAvatar(_ model: Model, theme: DiguesTheme) {
+        if !model.isArchivedRow, !model.isSelfTalk, !model.isDeviceTalk, !model.isContactRequest,
+            let botAvatar = model.botAvatar,
+            botAvatar.presentation == .floating || botAvatar.idleVideoURL != nil
+        {
+            if loadedBotAvatar != botAvatar {
+                if let posterImage = UIImage.downsampled(contentsOfFile: botAvatar.posterURL.path, maxPixelSize: 300) {
+                    loadedBotAvatar = botAvatar
+                    botAvatarView.configure(
+                        posterImage: posterImage,
+                        videoURL: botAvatar.idleVideoURL,
+                        floating: botAvatar.presentation == .floating)
+                } else {
+                    loadedBotAvatar = nil
+                    botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+                }
+            }
+            if loadedBotAvatar != nil {
+                avatarContainer.isHidden = true
+                botAvatarView.isHidden = false
+                updateBotAvatarShadow(model, theme: theme)
+                return
+            }
+        }
+
+        if loadedBotAvatar != nil {
+            loadedBotAvatar = nil
+            botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+        }
+        botAvatarView.isHidden = true
+        avatarContainer.isHidden = false
+
         configureAvatarGradient(model, theme: theme)
 
         if model.isArchivedRow {
@@ -655,6 +721,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 avatarPath: nil,
                 avatarColor: nil,
                 avatarSeedId: 0,
+                botAvatar: nil,
                 mediaPreview: nil,
                 folderTagColors: []
             )
@@ -689,6 +756,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
                     false
                 }
             let timestamp = item.lastUpdatedDate.map { ChatListDate.format($0) } ?? ""
+            let botAvatar: BotAvatarStore.CachedChatListAvatar? =
+                if let accountId, !item.isContactRequest, !item.isSelfTalk, !item.isDeviceTalk {
+                    BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id)
+                } else {
+                    nil
+                }
             return Model(
                 id: row.id,
                 chatId: item.id,
@@ -710,6 +783,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 avatarPath: item.avatarPath,
                 avatarColor: item.avatarContactColor,
                 avatarSeedId: item.id,
+                botAvatar: botAvatar,
                 mediaPreview: isLocked ? nil : mediaPreview,
                 folderTagColors: folderTagColors
             )

@@ -257,4 +257,65 @@ struct DisappearedMarkersTests {
         #expect(regular <= 60)
         #expect(accessible >= regular)
     }
+
+    @Test func clearAccountDropsInFlightObserveWriteBack() async throws {
+        let dir = try makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = DisappearedMarkerStore(directory: dir)
+        let client = GatedEphemeralCore()
+        let msg = try makeMessage(id: 50, fromId: 2, timestamp: 1_700_000_000, text: "Secret")
+
+        let observeTask = Task {
+            await store.observeMessages([msg], chatId: 10, accountId: 1, client: client)
+        }
+        await client.waitUntilInfoSuspended()
+        store.clearAccount(accountId: 1)
+        client.resumeInfo()
+        await observeTask.value
+
+        #expect(!store.hasSnapshot(accountId: 1, messageId: 50))
+        #expect(store.markers(accountId: 1, chatId: 10).isEmpty)
+    }
+}
+
+@MainActor
+private final class GatedEphemeralCore: CoreClient, @unchecked Sendable {
+    private var infoContinuation: CheckedContinuation<Void, Never>?
+    private var waitContinuation: CheckedContinuation<Void, Never>?
+    private var infoSuspended = false
+
+    func waitUntilInfoSuspended() async {
+        if infoSuspended { return }
+        await withCheckedContinuation { continuation in
+            waitContinuation = continuation
+        }
+    }
+
+    func resumeInfo() {
+        infoContinuation?.resume()
+        infoContinuation = nil
+    }
+
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_chat_ephemeral_timer":
+            json = "60"
+        case "get_message_info_object":
+            await withCheckedContinuation { continuation in
+                infoContinuation = continuation
+                infoSuspended = true
+                waitContinuation?.resume()
+                waitContinuation = nil
+            }
+            json = """
+                {"ephemeralTimer":{"kind":"enabled","duration":60},"ephemeralTimestamp":1700000060}
+                """
+        default:
+            json = "null"
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+    }
 }

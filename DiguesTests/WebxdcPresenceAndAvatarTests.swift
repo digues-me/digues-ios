@@ -269,27 +269,46 @@ struct WebxdcPresenceAndAvatarTests {
         try Data([0x00]).write(to: folder.appendingPathComponent("idle.mov"))
 
         let store = BotAvatarStore(cacheRoot: tempRoot)
+        let beforeRev = store.revision
         store.hydrateFromDisk(accountId: 7)
+        #expect(store.revision > beforeRev)
         let cached = try #require(store.chatListAvatar(accountId: 7, chatId: 42))
         #expect(cached.rev == 2)
         #expect(cached.presentation == .floating)
         #expect(cached.idleVideoURL?.lastPathComponent == "idle.mov")
 
+        let afterHydrateRev = store.revision
         store.forget(accountId: 7)
+        #expect(store.revision > afterHydrateRev)
         #expect(store.chatListAvatar(accountId: 7, chatId: 42) == nil)
         #expect(!FileManager.default.fileExists(atPath: tempRoot.appendingPathComponent("7").path))
+    }
+
+    @Test @MainActor func botAvatarScanSkipsContactRequests() async {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-avatar-request-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let core = BotClearHistoryCore(isBot: true, isContactRequest: true)
+        let store = BotAvatarStore(cacheRoot: tempRoot)
+        await store.scanDownloadedBotAvatars(accountId: 7, chatIds: [10], client: core)
+        #expect(!core.requestedChatMedia)
+        #expect(store.chatListAvatar(accountId: 7, chatId: 10) == nil)
     }
 }
 
 private final class BotClearHistoryCore: CoreClient, @unchecked Sendable {
     let isBot: Bool
+    let isContactRequest: Bool
     let omitMessageId: Int?
     let chatContacts: [Int]
     private(set) var deletedIds: [Int] = []
     private(set) var noticedChats: [Int] = []
+    private(set) var requestedChatMedia = false
 
-    init(isBot: Bool, omitMessageId: Int? = nil, chatContacts: [Int] = [1, 5]) {
+    init(isBot: Bool, isContactRequest: Bool = false, omitMessageId: Int? = nil, chatContacts: [Int] = [1, 5]) {
         self.isBot = isBot
+        self.isContactRequest = isContactRequest
         self.omitMessageId = omitMessageId
         self.chatContacts = chatContacts
     }
@@ -302,7 +321,7 @@ private final class BotClearHistoryCore: CoreClient, @unchecked Sendable {
         case "get_basic_chat_info":
             json = """
                 {"id":10,"name":"Minai","color":"#5A8DEE","chatType":"Single","isEncrypted":true,
-                 "isContactRequest":false,"isDeviceChat":false,"isSelfTalk":false,"isMuted":false,
+                 "isContactRequest":\(isContactRequest),"isDeviceChat":false,"isSelfTalk":false,"isMuted":false,
                  "archived":false,"pinned":false,"canSend":true}
                 """
         case "get_chat_contacts":
@@ -316,6 +335,7 @@ private final class BotClearHistoryCore: CoreClient, @unchecked Sendable {
         case "get_message_ids":
             json = "[1,2,3,4,5,6,7]"
         case "get_chat_media":
+            requestedChatMedia = true
             let viewType = params[2] as? String
             json = viewType == "Webxdc" ? "[2,3,4,6,7]" : "[]"
         case "get_messages":

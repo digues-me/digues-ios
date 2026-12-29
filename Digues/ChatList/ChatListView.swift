@@ -286,7 +286,7 @@ struct ChatListContent: View {
             tagsProvider: { _ in [] },
             mediaPreviewProvider: { store.mediaPreview(for: $0.id) },
             swipeResetToken: 0,
-            silentRevision: "\(silentChats)|\(lockedChats)".hashValue,
+            silentRevision: "\(silentChats)|\(lockedChats)|\(BotAvatarStore.shared.revision)".hashValue,
             selection: $selection,
             actions: rowActions()
         )
@@ -950,7 +950,7 @@ struct ChatListAvatar: View {
             AvatarView(style: .deviceMessages, size: size)
         } else if item.isSelfTalk {
             AvatarView(style: .savedMessages, size: size)
-        } else if let accountId,
+        } else if let accountId, !item.isContactRequest,
             let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
             cached.presentation == .floating || (animateIdle && cached.idleVideoURL != nil),
             let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)

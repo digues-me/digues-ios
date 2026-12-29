@@ -221,10 +221,13 @@ final class ChatStore {
     private static func isPendingNativeAsk(
         _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
     ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc" else { return false }
+        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
+            message.downloadState != "Failure"
+        else { return false }
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(.askV1) = resolution {
                 return AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
+                    && !AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
             }
             return false
         }
