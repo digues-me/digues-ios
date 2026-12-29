@@ -5,23 +5,35 @@ import SwiftUI
 import UIKit
 
 /// Reactions outside a bubble: overlapping 5pt onto the bottom inner corner with 4pt bottom breathing room.
+/// Bubbleless rows (stickers and large emoji) sit 4pt below and align to the outer edge.
 /// Subviews: the bubble, then the chips.
 struct OutsideReactionsLayout: Layout {
     var isOutgoing = false
+    var isBubbleless = false
+    var outerInset: CGFloat = 0
     static let modernTopOverlap: CGFloat = -5
+    static let bubblelessTopGap: CGFloat = 4
     static let modernBottomGap: CGFloat = 4
     static let modernEdgeInset: CGFloat = 8
     static let modernChipSpacing: CGFloat = 0
+
+    private var topOffset: CGFloat { isBubbleless ? Self.bubblelessTopGap : Self.modernTopOverlap }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let bubble = subviews[0].sizeThatFits(proposal)
         guard subviews.count > 1 else { return bubble }
         let sizes = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
-        let packWidth = max(44, bubble.width - Self.modernEdgeInset * 2)
-        let rows = Self.pack(sizes, width: packWidth).height
+        let packWidth =
+            isBubbleless
+            ? max(bubble.width - outerInset, (proposal.width ?? bubble.width) - outerInset)
+            : max(44, bubble.width - Self.modernEdgeInset * 2)
+        let packed = Self.pack(sizes, width: packWidth)
         let widestChip = sizes.map(\.width).max() ?? 0
-        let totalWidth = max(bubble.width, widestChip + 2)
-        let totalHeight = max(bubble.height, bubble.height + Self.modernTopOverlap + rows) + Self.modernBottomGap
+        let totalWidth =
+            isBubbleless
+            ? max(bubble.width, packed.width + outerInset)
+            : max(bubble.width, widestChip + 2)
+        let totalHeight = max(bubble.height, bubble.height + topOffset + packed.height) + Self.modernBottomGap
         return CGSize(width: totalWidth, height: totalHeight)
     }
 
@@ -39,13 +51,21 @@ struct OutsideReactionsLayout: Layout {
         subviews[0].place(at: CGPoint(x: bubbleX, y: bounds.minY), proposal: ProposedViewSize(bubble))
         guard subviews.count > 1 else { return }
         let sizes = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
-        let packWidth = max(44, bubble.width - Self.modernEdgeInset * 2)
-        let top = bounds.minY + bubble.height + Self.modernTopOverlap
+        let packWidth =
+            isBubbleless
+            ? max(bubble.width - outerInset, bounds.width - outerInset)
+            : max(44, bubble.width - Self.modernEdgeInset * 2)
+        let top = bounds.minY + bubble.height + topOffset
         for (index, point) in Self.pack(sizes, width: packWidth).positions.enumerated() {
             let chipWidth = sizes[index].width
-            // Bottom inner corner: leading edge for outgoing, trailing edge for incoming.
             let x: CGFloat =
-                if isOutgoing {
+                if isBubbleless {
+                    // Outer edge: trailing for outgoing, leading for incoming.
+                    isOutgoing
+                        ? bounds.maxX - outerInset - point.x - chipWidth
+                        : bounds.minX + outerInset + point.x
+                } else if isOutgoing {
+                    // Bottom inner corner: leading edge for outgoing, trailing edge for incoming.
                     min(bubbleX + bubble.width - chipWidth - 2, bubbleX + Self.modernEdgeInset + point.x)
                 } else {
                     max(bubbleX + 2, bubbleX + bubble.width - Self.modernEdgeInset - point.x - chipWidth)
@@ -54,11 +74,12 @@ struct OutsideReactionsLayout: Layout {
         }
     }
 
-    /// Row positions from the leading edge of a span `width` wide, 2pt apart, and the rows' total height.
-    static func pack(_ sizes: [CGSize], width: CGFloat) -> (positions: [CGPoint], height: CGFloat) {
-        var positions: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0
+    /// Row positions from the leading edge of a span `width` wide, plus the widest row and total height.
+    static func pack(_ sizes: [CGSize], width: CGFloat) -> (positions: [CGPoint], width: CGFloat, height: CGFloat) {
+        var positions: [CGPoint] = [], x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, maxWidth: CGFloat = 0
         for size in sizes {
             if x > 0, x + size.width > width {
+                maxWidth = max(maxWidth, x)
                 x = 0
                 y += rowHeight + Self.modernChipSpacing
             }
@@ -66,7 +87,8 @@ struct OutsideReactionsLayout: Layout {
             x += size.width + Self.modernChipSpacing
             rowHeight = size.height
         }
-        return (positions, sizes.isEmpty ? 0 : y + rowHeight)
+        maxWidth = max(maxWidth, x)
+        return (positions, maxWidth, sizes.isEmpty ? 0 : y + rowHeight)
     }
 }
 

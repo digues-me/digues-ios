@@ -235,7 +235,12 @@ struct MessageRow: View {
             } else if reservesAvatarColumn {
                 Color.clear.frame(width: DiguesMetrics.Bubble.groupAvatarColumnWidth, height: 1)
             }
-            OutsideReactionsLayout(isOutgoing: message.isOutgoing) {
+            OutsideReactionsLayout(
+                isOutgoing: message.isOutgoing,
+                isBubbleless: kind == .emoji || kind == .sticker,
+                outerInset: kind == .emoji && StickerLibrary.shared.animatedEmojiPath(for: shownText) == nil
+                    ? tailGutter : 0
+            ) {
                 bubble
                     .background(HistoryBubbleMarker())
                     .overlay(alignment: message.isOutgoing ? .leading : .trailing) {

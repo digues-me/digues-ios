@@ -1,3 +1,4 @@
+import Chatmail
 import Foundation
 import Testing
 
@@ -12,6 +13,46 @@ struct LargeEmojiTests {
     @Test(arguments: ["", "a", "1", "#", "😀😂🥲🎉", "ok 👍", "©", "😀."])
     func everythingElseIsNotLarge(text: String) {
         #expect(!BubbleContentKind.isLargeEmoji(text))
+    }
+
+    @Test func largeEmojiKeepsItsKindWhenReacted() throws {
+        let reacted = try makeMessage(text: "🎉", hasReactions: true)
+        #expect(BubbleContentKind(reacted, showsLargeEmoji: true) == .emoji)
+
+        let forwarded = try makeMessage(text: "🎉", isForwarded: true)
+        #expect(BubbleContentKind(forwarded, showsLargeEmoji: true) == .text)
+    }
+
+    private func makeMessage(text: String, hasReactions: Bool = false, isForwarded: Bool = false) throws -> ChatMessage {
+        var dict: [String: Any] = [
+            "id": 1,
+            "chatId": 1,
+            "fromId": 1,
+            "text": text,
+            "timestamp": 1_700_000_000,
+            "sortTimestamp": 1_700_000_000,
+            "receivedTimestamp": 1_700_000_000,
+            "state": 26,
+            "isInfo": false,
+            "isForwarded": isForwarded,
+            "systemMessageType": "Unknown",
+            "viewType": "Text",
+            "dimensionsWidth": 0,
+            "dimensionsHeight": 0,
+            "sender": [
+                "id": 1,
+                "address": "me@example.invalid",
+                "displayName": "Me",
+                "color": "#0088cc",
+            ],
+        ]
+        if hasReactions {
+            dict["reactions"] = [
+                "reactions": [["emoji": "❤️", "count": 1, "isFromSelf": true]]
+            ]
+        }
+        let data = try JSONSerialization.data(withJSONObject: dict)
+        return try JSONDecoder().decode(ChatMessage.self, from: data)
     }
 }
 

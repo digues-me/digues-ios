@@ -24,8 +24,8 @@ enum BubbleContentKind: Equatable {
         case "Call": self = .call
         case "File", "Audio", "Webxdc", "Vcard": self = .file
         default:
-            // A reply, forward or reactions keep the bubble, which draws them.
-            let plain = message.quote == nil && !(message.isForwarded ?? false) && (message.reactions?.reactions ?? []).isEmpty
+            // A reply or forward keeps the bubble, which draws them; reactions sit outside.
+            let plain = message.quote == nil && !(message.isForwarded ?? false)
             self = showsLargeEmoji && plain && message.file == nil && Self.isLargeEmoji(message.text) ? .emoji : .text
         }
     }
