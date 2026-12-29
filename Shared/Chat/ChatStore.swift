@@ -39,6 +39,10 @@ final class ChatStore {
     private(set) var draftReply: ChatMessage?
     private(set) var draftFragment: String?
     private var fragmentFile: URL { draftDirectory.appending(path: "\(accountId).\(chatId).quote.json") }
+    /// Message ids already queued for automatic download in this open chat (deduplicates across scrolls and avoids retrying failures).
+    @ObservationIgnored private var prefetchedMediaIds: Set<Int> = []
+    @ObservationIgnored private var prefetchMediaQueue: [Int] = []
+    @ObservationIgnored private var prefetchMediaTask: Task<Void, Never>?
     /// Core's draft API only quotes whole messages by id. Store a readable block quote there, so
     /// even a missing local fragment record can never turn a partial quote into the complete original.
     private struct SavedFragment: Codable {
@@ -1011,7 +1015,40 @@ final class ChatStore {
     }
 
     func download(_ message: ChatMessage) async {
+        prefetchedMediaIds.insert(message.id)
         _ = await perform { try await client.downloadFullMessage(accountId: accountId, messageId: message.id) }
+    }
+
+    /// Requests full downloads for visible/upcoming `Available` media at most once per message while this chat is open.
+    func prefetchMedia(_ messages: [ChatMessage]) {
+        var added = false
+        for message in messages where message.downloadState == "Available" {
+            guard prefetchedMediaIds.insert(message.id).inserted else { continue }
+            prefetchMediaQueue.append(message.id)
+            added = true
+        }
+        guard added, prefetchMediaTask == nil else { return }
+        prefetchMediaTask = Task { [weak self] in
+            var anyRequested = false
+            while let self, !Task.isCancelled, !self.prefetchMediaQueue.isEmpty {
+                let messageId = self.prefetchMediaQueue.removeFirst()
+                do {
+                    try await self.client.downloadFullMessage(accountId: self.accountId, messageId: messageId)
+                    anyRequested = true
+                } catch {
+                    // Leave the message in its current state; the user can still retry manually with a tap.
+                }
+            }
+            guard let self else { return }
+            self.prefetchMediaTask = nil
+            if anyRequested, !Task.isCancelled { self.reload() }
+        }
+    }
+
+    func cancelMediaPrefetch() {
+        prefetchMediaTask?.cancel()
+        prefetchMediaTask = nil
+        prefetchMediaQueue.removeAll()
     }
 
     /// Accepts a contact request; the chat can send from then on.

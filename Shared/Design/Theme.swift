@@ -301,6 +301,9 @@ public extension DiguesTheme {
         public var unencryptedWarning: Color
         public var mediaOverlayPillBackground: Color
         public var mediaOverlayPillText: Color
+        public var mediaOverlayControlBackground: Color
+        public var incomingMediaPlaceholder: Color
+        public var outgoingMediaPlaceholder: Color
         public var datePillBackground: Color
         public var servicePillBackground: Color
         public var pillText: Color
@@ -351,6 +354,9 @@ public extension DiguesTheme {
             unencryptedWarning: Color,
             mediaOverlayPillBackground: Color,
             mediaOverlayPillText: Color,
+            mediaOverlayControlBackground: Color = Color(hex: 0x000000, alpha: 0.45),
+            incomingMediaPlaceholder: Color? = nil,
+            outgoingMediaPlaceholder: Color? = nil,
             datePillBackground: Color,
             servicePillBackground: Color,
             pillText: Color,
@@ -383,6 +389,9 @@ public extension DiguesTheme {
             self.unencryptedWarning = unencryptedWarning
             self.mediaOverlayPillBackground = mediaOverlayPillBackground
             self.mediaOverlayPillText = mediaOverlayPillText
+            self.mediaOverlayControlBackground = mediaOverlayControlBackground
+            self.incomingMediaPlaceholder = incomingMediaPlaceholder ?? incomingFill
+            self.outgoingMediaPlaceholder = outgoingMediaPlaceholder ?? outgoingFill
             self.datePillBackground = datePillBackground
             self.servicePillBackground = servicePillBackground
             self.pillText = pillText
@@ -603,6 +612,9 @@ public extension DiguesTheme {
             unencryptedWarning: Color(hex: 0xF09A37),
             mediaOverlayPillBackground: Color(hex: 0x000000, alpha: 0.30),
             mediaOverlayPillText: Color(hex: 0xFFFFFF),
+            mediaOverlayControlBackground: Color(hex: 0x000000, alpha: 0.45),
+            incomingMediaPlaceholder: Color(hex: 0xE8ECF0),
+            outgoingMediaPlaceholder: Color(hex: 0xD2F2B6),
             datePillBackground: Color(hex: 0x000000, alpha: 0.20),
             servicePillBackground: Color(hex: 0x000000, alpha: 0.20),
             pillText: Color(hex: 0xFFFFFF),
@@ -698,6 +710,9 @@ public extension DiguesTheme {
             unencryptedWarning: Color(hex: 0xF09A37),
             mediaOverlayPillBackground: Color(hex: 0x000000, alpha: 0.30),
             mediaOverlayPillText: Color(hex: 0xFFFFFF),
+            mediaOverlayControlBackground: Color(hex: 0x000000, alpha: 0.45),
+            incomingMediaPlaceholder: Color(hex: 0xE8ECF0),
+            outgoingMediaPlaceholder: Color(hex: 0x9C2C8E),
             datePillBackground: Color(hex: 0x939FAB, alpha: 0.50),
             servicePillBackground: Color(hex: 0x939FAB, alpha: 0.50),
             pillText: Color(hex: 0xFFFFFF),
@@ -806,6 +821,9 @@ public extension DiguesTheme {
             unencryptedWarning: Color(hex: 0xF09A37),
             mediaOverlayPillBackground: Color(hex: 0x000000, alpha: 0.30),
             mediaOverlayPillText: Color(hex: 0xFFFFFF),
+            mediaOverlayControlBackground: Color(hex: 0x000000, alpha: 0.60),
+            incomingMediaPlaceholder: Color(hex: 0x2A2A2A),
+            outgoingMediaPlaceholder: Color(hex: 0xAE5CA4),
             datePillBackground: Color(hex: 0x000000, alpha: 0.20),
             servicePillBackground: Color(hex: 0x1F1F1F),
             pillText: Color(hex: 0xFFFFFF),
@@ -936,6 +954,9 @@ public extension DiguesTheme {
             unencryptedWarning: Color(hex: 0xF09A37),
             mediaOverlayPillBackground: Color(hex: 0x000000, alpha: 0.30),
             mediaOverlayPillText: Color(hex: 0xFFFFFF),
+            mediaOverlayControlBackground: Color(hex: 0x000000, alpha: 0.60),
+            incomingMediaPlaceholder: Color(hex: 0x362835),
+            outgoingMediaPlaceholder: Color(hex: 0x94608B),
             datePillBackground: Color(hex: 0x221821, alpha: 0.70),
             servicePillBackground: Color(hex: 0x221821, alpha: 0.70),
             pillText: Color(hex: 0xFFFFFF),

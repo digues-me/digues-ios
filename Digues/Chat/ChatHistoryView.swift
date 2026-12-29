@@ -307,6 +307,9 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     /// Bounded sequential prefetch queue for upcoming media rows.
     private var prefetchQueue: [String] = []
     private var prefetchWorker: Task<Void, Never>?
+    private var lastPrefetchOffsetY: CGFloat = 0
+    private var lastPrefetchScrollingToOlder = true
+    private var lastPrefetchedVisibleRange: ClosedRange<Int>?
     private var navigationInset: CGFloat = 0
     private var horizontalInsets = UIEdgeInsets.zero
     private var deceleratingAfterDrag = false
@@ -359,7 +362,10 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         topEdgeBackdrop.accessibilityIdentifier = "history.topEdgeBackdrop"
         view.addSubview(topEdgeBackdrop)
 
-        collectionView.willScrollForAccessibility = { [weak self] in self?.releaseUnreadOpening() }
+        collectionView.willScrollForAccessibility = { [weak self] in
+            self?.releaseUnreadOpening()
+            self?.readingAnchor = nil
+        }
         collectionView.didScrollForAccessibility = { [weak self] in self?.requestPageEdge(userScroll: true) }
         collectionView.didLayout = { [weak self] in
             self?.restoreAnchor()
@@ -935,6 +941,12 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             } else if shift != 0, !scrollingToNewest, !collectionView.isTracking {
                 collectionView.contentOffset.y = clampedOffset(collectionView.contentOffset.y - shift)
             }
+            // The next layout would otherwise restore the pre-inset displacement and snap back.
+            if let anchor = readingAnchor {
+                readingAnchor = dataSource?.indexPath(for: anchor.id)
+                    .flatMap { collectionView.layoutAttributesForItem(at: $0)?.frame }
+                    .map { (anchor.id, $0.minY - collectionView.contentOffset.y) }
+            }
         }
         if horizontalChanged {
             if !relayoutForGeometryChangeIfNeeded() {
@@ -1257,6 +1269,10 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         }
         self.hasNewer = hasNewer
         updateNewestButton()
+        if !ids.isEmpty {
+            lastPrefetchedVisibleRange = nil
+            scheduleInChatMediaPrefetch(scrollingToOlder: lastPrefetchScrollingToOlder)
+        }
         if let target {
             // New rows with the target: scroll before this frame, so their newest end never shows.
             let jumped = existing != ids && jump(to: target, motion: changesPage ? nil : motion)
@@ -1690,6 +1706,11 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        let currentOffsetY = scrollView.contentOffset.y
+        if abs(currentOffsetY - lastPrefetchOffsetY) > 1 {
+            lastPrefetchScrollingToOlder = currentOffsetY > lastPrefetchOffsetY
+            lastPrefetchOffsetY = currentOffsetY
+        }
         if scrollView.isDragging || scrollView.isDecelerating {
             lastScrollAt = CACurrentMediaTime()
         }
@@ -1697,6 +1718,27 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         updateTopEdgeBackdrop()
         updateNewestButton()
         requestPageEdge()
+        scheduleInChatMediaPrefetch(scrollingToOlder: lastPrefetchScrollingToOlder)
+    }
+
+    private func scheduleInChatMediaPrefetch(scrollingToOlder: Bool) {
+        guard !view.isHidden, !orderedIds.isEmpty else { return }
+        let visibleIndices = collectionView.indexPathsForVisibleItems.map(\.item).sorted()
+        let currentRange: ClosedRange<Int>? =
+            if let first = visibleIndices.first, let last = visibleIndices.last { first...last } else { nil }
+        if currentRange != nil, currentRange == lastPrefetchedVisibleRange { return }
+        lastPrefetchedVisibleRange = currentRange
+
+        let orderedItems = orderedIds.compactMap { itemsById[$0] }
+        let candidates = InChatMediaPrefetch.candidates(
+            items: orderedItems,
+            visibleIndices: visibleIndices,
+            scrollingToOlder: scrollingToOlder,
+            network: InChatNetworkMonitor.shared.current,
+            isEnabled: InChatMediaPrefetch.isEnabled(),
+            powerSavingAllows: PowerSaving.shared.allows(.preloadMedia)
+        )
+        if !candidates.isEmpty { actions.prefetchMedia(candidates) }
     }
 
     /// `userScroll`: a VoiceOver page scroll, which neither drags nor decelerates.
@@ -2032,6 +2074,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         prefetchWorker?.cancel()
         prefetchWorker = nil
         prefetchQueue.removeAll()
+        actions.cancelMediaPrefetch()
     }
 
     override func viewDidDisappear(_ animated: Bool) {

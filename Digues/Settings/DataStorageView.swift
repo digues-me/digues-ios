@@ -157,6 +157,7 @@ import UniformTypeIdentifiers
 struct DataStorageView: View {
     @Environment(\.diguesTheme) private var theme
     @State private var settings: DataStorageSettings
+    @AppStorage(InChatMediaPrefetch.isEnabledKey) private var autoDownloadInOpenChats = true
 
     init(client: any CoreClient, accountId: Int) {
         _settings = State(initialValue: DataStorageSettings(client: client, accountId: accountId))
@@ -190,10 +191,13 @@ struct DataStorageView: View {
                             value: settings.downloadLimit.map(DataStorageSettings.downloadLimitTitle) ?? "")
                     }
                     .disabled(settings.downloadLimit == nil)
+                    Toggle("Auto-download in open chats", isOn: $autoDownloadInOpenChats)
                 } header: {
                     Text("Downloads")
                 } footer: {
-                    Text("Messages over the limit show a download button")
+                    Text(
+                        "Messages over the limit show a download button. Open chats still download photos automatically, and videos or files on Wi-Fi"
+                    )
                 }
                 Section {
                     TabNavigationLink {

@@ -141,7 +141,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         let viewed = isViewOnceViewed
         let lockedOutgoing = isViewOnceLockedOutgoing
         return ZStack {
-            theme.bubbles.mediaOverlayPillBackground.opacity(0.4)
+            message.isOutgoing ? theme.bubbles.outgoingMediaPlaceholder : theme.bubbles.incomingMediaPlaceholder
             if !covered, let image = picture?.image {
                 FadingStillImage(image: image, fadeIn: asyncLoadedFile == message.file)
                     .frame(width: drawnWidth, height: size.height)
@@ -175,7 +175,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
             }
         }
         .overlay(alignment: .topLeading) {
-            if isVideo, let badge = videoBadge {
+            if let badge = mediaBadge {
                 Text(badge)
                     .font(DiguesTypography.bubbleTimestamp())
                     .monospacedDigit()
@@ -234,7 +234,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
     /// 50pt translucent media control (download arrow, play glyph, or a spinner while fetching).
     private func overlayButton(_ symbol: String?) -> some View {
         Circle()
-            .fill(Color.black.opacity(0.5))
+            .fill(theme.bubbles.mediaOverlayControlBackground)
             .frame(width: 50, height: 50)
             .overlay {
                 if let symbol {
@@ -248,9 +248,9 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
             }
     }
 
-    /// Duration, and the size while the video still has to be downloaded (the media download badge).
-    private var videoBadge: String? {
-        let seconds = message.duration.flatMap { $0 > 0 ? $0 / 1000 : nil } ?? picture?.durationSeconds
+    /// Duration for videos, and the size while any media still has to be downloaded (the media download badge).
+    private var mediaBadge: String? {
+        let seconds = isVideo ? (message.duration.flatMap { $0 > 0 ? $0 / 1000 : nil } ?? picture?.durationSeconds) : nil
         let parts = [
             seconds.map(BubbleFormat.duration(seconds:)), needsDownload ? BubbleFormat.fileSize(message.fileBytes) : nil,
         ]

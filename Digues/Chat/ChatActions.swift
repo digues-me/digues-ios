@@ -61,6 +61,10 @@ import SwiftUI
     var isQuoteSpoiler: (MessageQuote) -> Bool = { _ in false }
     /// Downloads a partially fetched message (downloadState "Available").
     var download: (ChatMessage) -> Void = { _ in }
+    /// Auto-downloads visible and upcoming `Available` media in the open chat.
+    var prefetchMedia: ([ChatMessage]) -> Void = { _ in }
+    /// Cancels any pending in-chat media prefetch when the history disappears.
+    var cancelMediaPrefetch: () -> Void = {}
     /// Pins (true) or unpins (false) a message.
     var pin: (ChatMessage, Bool) -> Void = { _, _ in }
     var isPinned: (ChatMessage) -> Bool = { _ in false }

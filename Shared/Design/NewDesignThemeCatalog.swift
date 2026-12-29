@@ -129,6 +129,10 @@ enum NewDesignThemeFlavour: CaseIterable, Identifiable, Hashable, Sendable {
 
         let deepHex = pair.deep
         let outgoingHighlightedHex = NewDesignThemeCatalog.mixRGB(deepHex, with: 0xFFFFFF, amount: 0.14)
+        let incomingMediaPlaceholderHex = NewDesignThemeCatalog.mixRGB(
+            incomingBgHex, with: isDark ? 0xFFFFFF : 0x000000, amount: 0.05)
+        let outgoingMediaPlaceholderHex = NewDesignThemeCatalog.mixRGB(
+            deepHex, with: isDark ? 0xFFFFFF : 0x000000, amount: isDark ? 0.20 : 0.05)
         let selectedRowHex = NewDesignThemeCatalog.mixRGB(p.surface, with: accentHex, amount: isDark ? 0.22 : 0.16)
 
         let accentColor = Color(hex: accentHex)
@@ -222,6 +226,9 @@ enum NewDesignThemeFlavour: CaseIterable, Identifiable, Hashable, Sendable {
                 unencryptedWarning: Color(hex: isDark ? 0xE5A037 : 0xB86E00),
                 mediaOverlayPillBackground: Color(hex: 0x000000, alpha: 0.45),
                 mediaOverlayPillText: whiteColor,
+                mediaOverlayControlBackground: Color(hex: 0x000000, alpha: isDark ? 0.60 : 0.45),
+                incomingMediaPlaceholder: Color(hex: incomingMediaPlaceholderHex),
+                outgoingMediaPlaceholder: Color(hex: outgoingMediaPlaceholderHex),
                 datePillBackground: Color(hex: p.surface, alpha: 0.92),
                 servicePillBackground: Color(hex: p.surface, alpha: 0.92),
                 pillText: Color(hex: p.secondaryText),

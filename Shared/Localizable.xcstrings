@@ -284138,6 +284138,302 @@
           }
         }
       }
+    },
+    "Auto-download in open chats": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التنزيل التلقائي في المحادثات المفتوحة"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descàrrega automàtica als xats oberts"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In offenen Chats automatisch laden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga automática en chats abiertos"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deskarga automatikoa irekitako txatetan"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دانلود خودکار در گفتگوهای باز"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Téléchargement auto dans les discussions ouvertes"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga automática en chats abertos"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खुली चैट में ऑटो-डाउनलोड"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unduh otomatis di obrolan terbuka"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download automatico nelle chat aperte"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いているチャットで自動ダウンロード"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열린 채팅에서 자동 다운로드"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch downloaden in open chats"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descarga automatica enes discussions dubèrtes"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatyczne pobieranie w otwartych czatach"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transferência automática em conversas abertas"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Descărcare automată în conversațiile deschise"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автозагрузка в открытых чатах"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Açık sohbetlerde otomatik indir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Автозавантаження у відкритих чатах"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tự động tải về trong cuộc trò chuyện đang mở"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在打开的聊天中自动下载"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在開啟的聊天中自動下載"
+          }
+        }
+      }
+    },
+    "Messages over the limit show a download button. Open chats still download photos automatically, and videos or files on Wi-Fi": {
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرسائل التي تتجاوز الحد تعرض زر تنزيل. تنزّل المحادثات المفتوحة الصور تلقائيًا، وتنزّل الفيديوهات والملفات عبر Wi-Fi"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Si un missatge supera el límit, hi veuràs un botó per descarregar-lo. Els xats oberts continuen descarregant fotos automàticament, i vídeos o fitxers per Wi-Fi"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bei Nachrichten, die das Größenlimit überschreiten, erscheint eine Taste zum Laden. Offene Chats laden Fotos weiterhin automatisch sowie Videos oder Dateien über WLAN"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los mensajes que superan el límite tienen un botón de descarga. Los chats abiertos descargan fotos automáticamente, y vídeos o archivos con Wi-Fi"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Muga gainditzen duten mezuetan deskargatzeko botoia agertzen da. Irekitako txatek argazkiak automatikoki deskargatzen dituzte, eta bideoak edo fitxategiak Wi-Fi bidez"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیام‌های بزرگ‌تر از این حد دکمه دانلود نشان می‌دهند. گفتگوهای باز همچنان عکس‌ها را به‌طور خودکار و ویدیوها یا فایل‌ها را با Wi-Fi دانلود می‌کنند"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Un bouton de téléchargement apparaît sur les messages qui dépassent la limite. Les discussions ouvertes téléchargent automatiquement les photos, ainsi que les vidéos et fichiers en Wi-Fi"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As mensaxes que superan o límite teñen un botón de descarga. Os chats abertos descargan fotos automaticamente, e vídeos ou ficheiros por Wi-Fi"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "सीमा से बड़े संदेशों पर डाउनलोड बटन दिखता है। खुली चैट में फ़ोटो अपने-आप डाउनलोड होते हैं, और Wi-Fi पर वीडियो या फ़ाइलें भी"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesan yang melebihi batas menampilkan tombol unduh. Obrolan terbuka tetap mengunduh foto secara otomatis, serta video atau file melalui Wi-Fi"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nei messaggi che superano il limite compare un pulsante per scaricarli. Le chat aperte scaricano comunque le foto in automatico, e video o file su Wi-Fi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズの上限を超えるメッセージにはダウンロードボタンが表示されます。開いているチャットでは写真が自動ダウンロードされ、Wi-Fi接続時は動画やファイルもダウンロードされます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "크기 제한을 초과하는 메시지에는 다운로드 버튼이 표시됩니다. 열린 채팅에서는 사진이 자동으로 다운로드되며, Wi-Fi에서는 동영상과 파일도 다운로드됩니다"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Berichten boven de limiet tonen een downloadknop. Open chats downloaden foto's nog steeds automatisch, en video's of bestanden via wifi"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es messatges que depassen eth limit mòstren un boton de descarga. Es discussions dubèrtes descarreguen es fòtos automaticament, e es vidèos o fichièrs per Wi-Fi"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiadomości przekraczające limit wyświetlają przycisk pobierania. Otwarte czaty nadal automatycznie pobierają zdjęcia, a przez Wi-Fi także wideo i pliki"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As mensagens que ultrapassam o limite têm um botão de transferência. As conversas abertas transferem fotos automaticamente, e vídeos ou ficheiros por Wi-Fi"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mesajele care depășesc limita au un buton de descărcare. Conversațiile deschise descarcă automat fotografiile, iar pe Wi-Fi și videoclipurile sau fișierele"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Если размер сообщения превышает лимит, появляется кнопка скачивания. В открытых чатах фото загружаются автоматически, а видео и файлы — по Wi-Fi"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sınırı aşan mesajlarda indirme düğmesi görünür. Açık sohbetlerde fotoğraflar otomatik olarak, videolar ve dosyalar ise Wi-Fi üzerinden indirilir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "У повідомленнях, розмір яких перевищує ліміт, з’являється кнопка завантаження. Відкриті чати автоматично завантажують фото, а через Wi-Fi — також відео й файли"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn vượt quá giới hạn sẽ hiện nút tải về. Cuộc trò chuyện đang mở vẫn tự động tải ảnh, và tải video hoặc tệp qua Wi-Fi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过大小限制的消息会显示下载按钮。打开的聊天仍会自动下载照片，并在 Wi-Fi 下自动下载视频或文件"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超過上限的訊息會顯示下載按鈕。開啟的聊天仍會自動下載照片，並在 Wi-Fi 下自動下載影片或檔案"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
