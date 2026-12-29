@@ -10,91 +10,73 @@
 		A10000000000000000000010 /* Chatmail in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* Chatmail */; };
 		A10000000000000000000013 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* WebRTC */; };
 		BD0000000000000000000013 /* PhotoCrop in Frameworks */ = {isa = PBXBuildFile; productRef = BD0000000000000000000014 /* PhotoCrop */; };
-		F10000000000000000000010 /* ThorVGSwift in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000011 /* ThorVGSwift */; };
 		C10000000000000000000010 /* Chatmail in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000011 /* Chatmail */; };
-		C10000000000000000000111 /* ImageMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000021 /* ImageMetadata.swift */; };
-		C10000000000000000000112 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* Localizable.xcstrings */; };
 		C10000000000000000000071 /* DiguesShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C10000000000000000000020 /* DiguesShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		C10000000000000000000113 /* ShareSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000023 /* ShareSuggestions.swift */; };
-		C10000000000000000000114 /* ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000024 /* ShareHandoff.swift */; };
-		D10000000000000000000111 /* ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000024 /* ShareHandoff.swift */; };
-		D1000000000000000000011C /* ShareSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000023 /* ShareSuggestions.swift */; };
-		D10000000000000000000112 /* MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000021 /* MessageNotification.swift */; };
-		D10000000000000000000113 /* CoreIOLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000022 /* CoreIOLock.swift */; };
-		D10000000000000000000114 /* PrivacyPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000023 /* PrivacyPreferences.swift */; };
-		D10000000000000000000115 /* SyncPause.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000024 /* SyncPause.swift */; };
-		D10000000000000000000116 /* MessageMarkup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000025 /* MessageMarkup.swift */; };
-		D10000000000000000000117 /* MessageLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000026 /* MessageLinks.swift */; };
-		D10000000000000000000118 /* MessageTextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000027 /* MessageTextAction.swift */; };
-		D10000000000000000000119 /* PeerContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000028 /* PeerContact.swift */; };
+		C10000000000000000000111 /* Shared/Chat/ImageMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000021 /* Shared/Chat/ImageMetadata.swift */; };
+		C10000000000000000000112 /* Shared/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* Shared/Localizable.xcstrings */; };
+		C10000000000000000000113 /* Shared/App/ShareSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000023 /* Shared/App/ShareSuggestions.swift */; };
+		C10000000000000000000114 /* Shared/App/ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000024 /* Shared/App/ShareHandoff.swift */; };
+		C10000000000000000000115 /* Shared/App/CoreIOLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000022 /* Shared/App/CoreIOLock.swift */; };
+		C10000000000000000000116 /* Shared/App/DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000025 /* Shared/App/DeepLink.swift */; };
+		C10000000000000000000117 /* Shared/ChatList/ChatListItem+Forward.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000026 /* Shared/ChatList/ChatListItem+Forward.swift */; };
+		C10000000000000000000118 /* Shared/Settings/PrivacyPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000023 /* Shared/Settings/PrivacyPreferences.swift */; };
+		C10000000000000000000119 /* Shared/Design/ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000029 /* Shared/Design/ColorHex.swift */; };
+		C1000000000000000000011A /* Shared/Platform/Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002A /* Shared/Platform/Platform.swift */; };
+		C1000000000000000000011B /* Digues/Design/Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000027 /* Digues/Design/Haptics.swift */; };
+		C1000000000000000000011C /* Shared/Chat/PastedLinkCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000028 /* Shared/Chat/PastedLinkCleaner.swift */; };
+		C1000000000000000000011D /* Shared/Chat/TrackingFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000029 /* Shared/Chat/TrackingFilter.swift */; };
+		C1000000000000000000011E /* Shared/Chat/MessageMarkup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000025 /* Shared/Chat/MessageMarkup.swift */; };
+		C1000000000000000000011F /* Shared/Chat/MessageLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000026 /* Shared/Chat/MessageLinks.swift */; };
+		C10000000000000000000120 /* Shared/Chat/MessageTextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000027 /* Shared/Chat/MessageTextAction.swift */; };
+		C10000000000000000000121 /* Shared/Design/AvatarPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002B /* Shared/Design/AvatarPalette.swift */; };
 		D10000000000000000000010 /* Chatmail in Frameworks */ = {isa = PBXBuildFile; productRef = D10000000000000000000011 /* Chatmail */; };
-		D10000000000000000000120 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* Localizable.xcstrings */; };
 		D10000000000000000000071 /* DiguesNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D10000000000000000000020 /* DiguesNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		C10000000000000000000115 /* CoreIOLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000022 /* CoreIOLock.swift */; };
-		C10000000000000000000116 /* DeepLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000025 /* DeepLink.swift */; };
-		C10000000000000000000117 /* ChatListItem+Forward.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000026 /* ChatListItem+Forward.swift */; };
-		C10000000000000000000118 /* PrivacyPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000023 /* PrivacyPreferences.swift */; };
-		C10000000000000000000119 /* ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000029 /* ColorHex.swift */; };
-		C1000000000000000000011A /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002A /* Platform.swift */; };
-		C1000000000000000000011B /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000027 /* Haptics.swift */; };
-		C1000000000000000000011C /* PastedLinkCleaner.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000028 /* PastedLinkCleaner.swift */; };
-		C1000000000000000000011D /* TrackingFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000029 /* TrackingFilter.swift */; };
-		C1000000000000000000011E /* MessageMarkup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000025 /* MessageMarkup.swift */; };
-		C1000000000000000000011F /* MessageLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000026 /* MessageLinks.swift */; };
-		C10000000000000000000120 /* MessageTextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000027 /* MessageTextAction.swift */; };
-		C10000000000000000000121 /* AvatarPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002B /* AvatarPalette.swift */; };
-		D1000000000000000000011A /* ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000029 /* ColorHex.swift */; };
-		D1000000000000000000011B /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002A /* Platform.swift */; };
-		D1000000000000000000011D /* AvatarPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002B /* AvatarPalette.swift */; };
-		D1000000000000000000011E /* NotificationAvatarRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002C /* NotificationAvatarRenderer.swift */; };
-		D1000000000000000000011F /* NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002D /* NotificationNames.swift */; };
-		D10000000000000000000121 /* Mentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002E /* Mentions.swift */; };
-		D10000000000000000000122 /* StockStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002F /* StockStrings.swift */; };
-		D10000000000000000000123 /* StockStrings.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000031 /* StockStrings.xcstrings */; };
-		D10000000000000000000124 /* StickerPackArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000032 /* StickerPackArchive.swift */; };
+		D10000000000000000000111 /* Shared/App/ShareHandoff.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000024 /* Shared/App/ShareHandoff.swift */; };
+		D10000000000000000000112 /* Shared/App/MessageNotification.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000021 /* Shared/App/MessageNotification.swift */; };
+		D10000000000000000000113 /* Shared/App/CoreIOLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000022 /* Shared/App/CoreIOLock.swift */; };
+		D10000000000000000000114 /* Shared/Settings/PrivacyPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000023 /* Shared/Settings/PrivacyPreferences.swift */; };
+		D10000000000000000000115 /* Shared/Settings/SyncPause.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000024 /* Shared/Settings/SyncPause.swift */; };
+		D10000000000000000000116 /* Shared/Chat/MessageMarkup.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000025 /* Shared/Chat/MessageMarkup.swift */; };
+		D10000000000000000000117 /* Shared/Chat/MessageLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000026 /* Shared/Chat/MessageLinks.swift */; };
+		D10000000000000000000118 /* Shared/Chat/MessageTextAction.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000027 /* Shared/Chat/MessageTextAction.swift */; };
+		D10000000000000000000119 /* Shared/Info/PeerContact.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000028 /* Shared/Info/PeerContact.swift */; };
+		D1000000000000000000011A /* Shared/Design/ColorHex.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000029 /* Shared/Design/ColorHex.swift */; };
+		D1000000000000000000011B /* Shared/Platform/Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002A /* Shared/Platform/Platform.swift */; };
+		D1000000000000000000011C /* Shared/App/ShareSuggestions.swift in Sources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000023 /* Shared/App/ShareSuggestions.swift */; };
+		D1000000000000000000011D /* Shared/Design/AvatarPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002B /* Shared/Design/AvatarPalette.swift */; };
+		D1000000000000000000011E /* Shared/App/NotificationAvatarRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002C /* Shared/App/NotificationAvatarRenderer.swift */; };
+		D1000000000000000000011F /* Shared/App/NotificationNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002D /* Shared/App/NotificationNames.swift */; };
+		D10000000000000000000120 /* Shared/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C10000000000000000000022 /* Shared/Localizable.xcstrings */; };
+		D10000000000000000000121 /* Shared/Chat/Mentions.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002E /* Shared/Chat/Mentions.swift */; };
+		D10000000000000000000122 /* Shared/App/StockStrings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000000000000000000002F /* Shared/App/StockStrings.swift */; };
+		D10000000000000000000123 /* Shared/StockStrings.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000031 /* Shared/StockStrings.xcstrings */; };
+		D10000000000000000000124 /* Shared/Chat/StickerPackArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000032 /* Shared/Chat/StickerPackArchive.swift */; };
+		F10000000000000000000010 /* ThorVGSwift in Frameworks */ = {isa = PBXBuildFile; productRef = F10000000000000000000011 /* ThorVGSwift */; };
 /* End PBXBuildFile section */
 
-/* Begin PBXFileReference section */
-		A10000000000000000000020 /* Digues.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Digues.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000120 /* DiguesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DiguesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		A10000000000000000000021 /* Digues.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Digues.xcconfig; sourceTree = "<group>"; };
-		C10000000000000000000020 /* DiguesShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DiguesShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		C10000000000000000000021 /* ImageMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/ImageMetadata.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000022 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Shared/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000023 /* ShareSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/ShareSuggestions.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000024 /* ShareHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/ShareHandoff.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000025 /* DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/DeepLink.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000026 /* ChatListItem+Forward.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/ChatList/ChatListItem+Forward.swift"; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000027 /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Digues/Design/Haptics.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000028 /* PastedLinkCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/PastedLinkCleaner.swift; sourceTree = SOURCE_ROOT; };
-		C10000000000000000000029 /* TrackingFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/TrackingFilter.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000020 /* DiguesNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DiguesNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		D10000000000000000000021 /* MessageNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/MessageNotification.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000022 /* CoreIOLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/CoreIOLock.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000023 /* PrivacyPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Settings/PrivacyPreferences.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000024 /* SyncPause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Settings/SyncPause.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000025 /* MessageMarkup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageMarkup.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000026 /* MessageLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageLinks.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000027 /* MessageTextAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageTextAction.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000028 /* PeerContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Info/PeerContact.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000029 /* ColorHex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Design/ColorHex.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002A /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Platform/Platform.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002B /* AvatarPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Design/AvatarPalette.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002C /* NotificationAvatarRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/NotificationAvatarRenderer.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002D /* NotificationNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/NotificationNames.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002E /* Mentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/Mentions.swift; sourceTree = SOURCE_ROOT; };
-		D1000000000000000000002F /* StockStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/StockStrings.swift; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000031 /* StockStrings.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Shared/StockStrings.xcstrings; sourceTree = SOURCE_ROOT; };
-		D10000000000000000000032 /* StickerPackArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/StickerPackArchive.swift; sourceTree = SOURCE_ROOT; };
-/* End PBXFileReference section */
-
-/* Begin PBXFileSystemSynchronizedRootGroup section */
-		A10000000000000000000030 /* Digues */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Digues; sourceTree = "<group>"; };
-		A10000000000000000000130 /* DiguesTests */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DiguesTests; sourceTree = "<group>"; };
-		A30000000000000000000030 /* Shared */ = {isa = PBXFileSystemSynchronizedRootGroup; path = Shared; sourceTree = "<group>"; };
-		C10000000000000000000030 /* DiguesShare */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DiguesShare; sourceTree = "<group>"; };
-		D10000000000000000000030 /* DiguesNotificationService */ = {isa = PBXFileSystemSynchronizedRootGroup; path = DiguesNotificationService; sourceTree = "<group>"; };
-/* End PBXFileSystemSynchronizedRootGroup section */
+/* Begin PBXContainerItemProxy section */
+		A10000000000000000000172 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000070 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000060;
+			remoteInfo = Digues;
+		};
+		C10000000000000000000172 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000070 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C10000000000000000000060;
+			remoteInfo = DiguesShare;
+		};
+		D10000000000000000000172 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000070 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D10000000000000000000060;
+			remoteInfo = DiguesNotificationService;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
 		C10000000000000000000070 /* Embed Foundation Extensions */ = {
@@ -110,6 +92,68 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		A10000000000000000000020 /* Digues.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Digues.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000021 /* Digues.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Digues.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000120 /* DiguesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DiguesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000020 /* DiguesShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DiguesShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		C10000000000000000000021 /* Shared/Chat/ImageMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/ImageMetadata.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000022 /* Shared/Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Shared/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000023 /* Shared/App/ShareSuggestions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/ShareSuggestions.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000024 /* Shared/App/ShareHandoff.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/ShareHandoff.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000025 /* Shared/App/DeepLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/DeepLink.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000026 /* Shared/ChatList/ChatListItem+Forward.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Shared/ChatList/ChatListItem+Forward.swift"; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000027 /* Digues/Design/Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Digues/Design/Haptics.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000028 /* Shared/Chat/PastedLinkCleaner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/PastedLinkCleaner.swift; sourceTree = SOURCE_ROOT; };
+		C10000000000000000000029 /* Shared/Chat/TrackingFilter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/TrackingFilter.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000020 /* DiguesNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = DiguesNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D10000000000000000000021 /* Shared/App/MessageNotification.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/MessageNotification.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000022 /* Shared/App/CoreIOLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/CoreIOLock.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000023 /* Shared/Settings/PrivacyPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Settings/PrivacyPreferences.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000024 /* Shared/Settings/SyncPause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Settings/SyncPause.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000025 /* Shared/Chat/MessageMarkup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageMarkup.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000026 /* Shared/Chat/MessageLinks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageLinks.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000027 /* Shared/Chat/MessageTextAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/MessageTextAction.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000028 /* Shared/Info/PeerContact.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Info/PeerContact.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000029 /* Shared/Design/ColorHex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Design/ColorHex.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002A /* Shared/Platform/Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Platform/Platform.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002B /* Shared/Design/AvatarPalette.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Design/AvatarPalette.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002C /* Shared/App/NotificationAvatarRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/NotificationAvatarRenderer.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002D /* Shared/App/NotificationNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/NotificationNames.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002E /* Shared/Chat/Mentions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/Mentions.swift; sourceTree = SOURCE_ROOT; };
+		D1000000000000000000002F /* Shared/App/StockStrings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/App/StockStrings.swift; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000031 /* Shared/StockStrings.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Shared/StockStrings.xcstrings; sourceTree = SOURCE_ROOT; };
+		D10000000000000000000032 /* Shared/Chat/StickerPackArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shared/Chat/StickerPackArchive.swift; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A10000000000000000000030 /* Digues */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Digues;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000130 /* DiguesTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DiguesTests;
+			sourceTree = "<group>";
+		};
+		A30000000000000000000030 /* Shared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		C10000000000000000000030 /* DiguesShare */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DiguesShare;
+			sourceTree = "<group>";
+		};
+		D10000000000000000000030 /* DiguesNotificationService */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = DiguesNotificationService;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
 		A10000000000000000000040 /* Frameworks */ = {
@@ -149,6 +193,39 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		49D4E52730E40B6900AAB751 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				C10000000000000000000021 /* Shared/Chat/ImageMetadata.swift */,
+				C10000000000000000000023 /* Shared/App/ShareSuggestions.swift */,
+				C10000000000000000000024 /* Shared/App/ShareHandoff.swift */,
+				D10000000000000000000022 /* Shared/App/CoreIOLock.swift */,
+				C10000000000000000000025 /* Shared/App/DeepLink.swift */,
+				C10000000000000000000026 /* Shared/ChatList/ChatListItem+Forward.swift */,
+				D10000000000000000000023 /* Shared/Settings/PrivacyPreferences.swift */,
+				D10000000000000000000029 /* Shared/Design/ColorHex.swift */,
+				D1000000000000000000002A /* Shared/Platform/Platform.swift */,
+				C10000000000000000000027 /* Digues/Design/Haptics.swift */,
+				C10000000000000000000028 /* Shared/Chat/PastedLinkCleaner.swift */,
+				C10000000000000000000029 /* Shared/Chat/TrackingFilter.swift */,
+				D10000000000000000000025 /* Shared/Chat/MessageMarkup.swift */,
+				D10000000000000000000026 /* Shared/Chat/MessageLinks.swift */,
+				D10000000000000000000027 /* Shared/Chat/MessageTextAction.swift */,
+				D1000000000000000000002B /* Shared/Design/AvatarPalette.swift */,
+				C10000000000000000000022 /* Shared/Localizable.xcstrings */,
+				D10000000000000000000021 /* Shared/App/MessageNotification.swift */,
+				D10000000000000000000024 /* Shared/Settings/SyncPause.swift */,
+				D10000000000000000000028 /* Shared/Info/PeerContact.swift */,
+				D1000000000000000000002C /* Shared/App/NotificationAvatarRenderer.swift */,
+				D1000000000000000000002D /* Shared/App/NotificationNames.swift */,
+				D1000000000000000000002E /* Shared/Chat/Mentions.swift */,
+				D1000000000000000000002F /* Shared/App/StockStrings.swift */,
+				D10000000000000000000032 /* Shared/Chat/StickerPackArchive.swift */,
+				D10000000000000000000031 /* Shared/StockStrings.xcstrings */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		A10000000000000000000050 = {
 			isa = PBXGroup;
 			children = (
@@ -159,6 +236,7 @@
 				C10000000000000000000030 /* DiguesShare */,
 				D10000000000000000000030 /* DiguesNotificationService */,
 				A10000000000000000000051 /* Products */,
+				49D4E52730E40B6900AAB751 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -275,48 +353,6 @@
 		};
 /* End PBXNativeTarget section */
 
-/* Begin PBXContainerItemProxy section */
-		A10000000000000000000172 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A10000000000000000000070 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = A10000000000000000000060;
-			remoteInfo = Digues;
-		};
-		C10000000000000000000172 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A10000000000000000000070 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = C10000000000000000000060;
-			remoteInfo = DiguesShare;
-		};
-		D10000000000000000000172 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = A10000000000000000000070 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = D10000000000000000000060;
-			remoteInfo = DiguesNotificationService;
-		};
-/* End PBXContainerItemProxy section */
-
-/* Begin PBXTargetDependency section */
-		A10000000000000000000171 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = A10000000000000000000060 /* Digues */;
-			targetProxy = A10000000000000000000172 /* PBXContainerItemProxy */;
-		};
-		C10000000000000000000171 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = C10000000000000000000060 /* DiguesShare */;
-			targetProxy = C10000000000000000000172 /* PBXContainerItemProxy */;
-		};
-		D10000000000000000000171 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			target = D10000000000000000000060 /* DiguesNotificationService */;
-			targetProxy = D10000000000000000000172 /* PBXContainerItemProxy */;
-		};
-/* End PBXTargetDependency section */
-
 /* Begin PBXProject section */
 		A10000000000000000000070 /* Project object */ = {
 			isa = PBXProject;
@@ -361,8 +397,8 @@
 			packageReferences = (
 				A10000000000000000000012 /* XCRemoteSwiftPackageReference "chatmail-swift" */,
 				A10000000000000000000015 /* XCRemoteSwiftPackageReference "WebRTC" */,
-				BD0000000000000000000015 /* XCLocalSwiftPackageReference "PhotoCrop" */,
-				F10000000000000000000012 /* XCLocalSwiftPackageReference "ThorVG" */,
+				BD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/PhotoCrop" */,
+				F10000000000000000000012 /* XCLocalSwiftPackageReference "Packages/ThorVG" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000051 /* Products */;
@@ -389,7 +425,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C10000000000000000000112 /* Localizable.xcstrings in Resources */,
+				C10000000000000000000112 /* Shared/Localizable.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -397,8 +433,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D10000000000000000000120 /* Localizable.xcstrings in Resources */,
-				D10000000000000000000123 /* StockStrings.xcstrings in Resources */,
+				D10000000000000000000120 /* Shared/Localizable.xcstrings in Resources */,
+				D10000000000000000000123 /* Shared/StockStrings.xcstrings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -442,22 +478,22 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				C10000000000000000000111 /* ImageMetadata.swift in Sources */,
-				C10000000000000000000113 /* ShareSuggestions.swift in Sources */,
-				C10000000000000000000114 /* ShareHandoff.swift in Sources */,
-				C10000000000000000000115 /* CoreIOLock.swift in Sources */,
-				C10000000000000000000116 /* DeepLink.swift in Sources */,
-				C10000000000000000000117 /* ChatListItem+Forward.swift in Sources */,
-				C10000000000000000000118 /* PrivacyPreferences.swift in Sources */,
-				C10000000000000000000119 /* ColorHex.swift in Sources */,
-				C1000000000000000000011A /* Platform.swift in Sources */,
-				C1000000000000000000011B /* Haptics.swift in Sources */,
-				C1000000000000000000011C /* PastedLinkCleaner.swift in Sources */,
-				C1000000000000000000011D /* TrackingFilter.swift in Sources */,
-				C1000000000000000000011E /* MessageMarkup.swift in Sources */,
-				C1000000000000000000011F /* MessageLinks.swift in Sources */,
-				C10000000000000000000120 /* MessageTextAction.swift in Sources */,
-				C10000000000000000000121 /* AvatarPalette.swift in Sources */,
+				C10000000000000000000111 /* Shared/Chat/ImageMetadata.swift in Sources */,
+				C10000000000000000000113 /* Shared/App/ShareSuggestions.swift in Sources */,
+				C10000000000000000000114 /* Shared/App/ShareHandoff.swift in Sources */,
+				C10000000000000000000115 /* Shared/App/CoreIOLock.swift in Sources */,
+				C10000000000000000000116 /* Shared/App/DeepLink.swift in Sources */,
+				C10000000000000000000117 /* Shared/ChatList/ChatListItem+Forward.swift in Sources */,
+				C10000000000000000000118 /* Shared/Settings/PrivacyPreferences.swift in Sources */,
+				C10000000000000000000119 /* Shared/Design/ColorHex.swift in Sources */,
+				C1000000000000000000011A /* Shared/Platform/Platform.swift in Sources */,
+				C1000000000000000000011B /* Digues/Design/Haptics.swift in Sources */,
+				C1000000000000000000011C /* Shared/Chat/PastedLinkCleaner.swift in Sources */,
+				C1000000000000000000011D /* Shared/Chat/TrackingFilter.swift in Sources */,
+				C1000000000000000000011E /* Shared/Chat/MessageMarkup.swift in Sources */,
+				C1000000000000000000011F /* Shared/Chat/MessageLinks.swift in Sources */,
+				C10000000000000000000120 /* Shared/Chat/MessageTextAction.swift in Sources */,
+				C10000000000000000000121 /* Shared/Design/AvatarPalette.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -465,28 +501,46 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				D10000000000000000000111 /* ShareHandoff.swift in Sources */,
-				D10000000000000000000112 /* MessageNotification.swift in Sources */,
-				D1000000000000000000011C /* ShareSuggestions.swift in Sources */,
-				D10000000000000000000113 /* CoreIOLock.swift in Sources */,
-				D10000000000000000000114 /* PrivacyPreferences.swift in Sources */,
-				D10000000000000000000115 /* SyncPause.swift in Sources */,
-				D10000000000000000000116 /* MessageMarkup.swift in Sources */,
-				D10000000000000000000117 /* MessageLinks.swift in Sources */,
-				D10000000000000000000118 /* MessageTextAction.swift in Sources */,
-				D10000000000000000000119 /* PeerContact.swift in Sources */,
-				D1000000000000000000011B /* Platform.swift in Sources */,
-				D1000000000000000000011A /* ColorHex.swift in Sources */,
-				D1000000000000000000011D /* AvatarPalette.swift in Sources */,
-				D1000000000000000000011E /* NotificationAvatarRenderer.swift in Sources */,
-				D1000000000000000000011F /* NotificationNames.swift in Sources */,
-				D10000000000000000000121 /* Mentions.swift in Sources */,
-				D10000000000000000000122 /* StockStrings.swift in Sources */,
-				D10000000000000000000124 /* StickerPackArchive.swift in Sources */,
+				D10000000000000000000111 /* Shared/App/ShareHandoff.swift in Sources */,
+				D10000000000000000000112 /* Shared/App/MessageNotification.swift in Sources */,
+				D1000000000000000000011C /* Shared/App/ShareSuggestions.swift in Sources */,
+				D10000000000000000000113 /* Shared/App/CoreIOLock.swift in Sources */,
+				D10000000000000000000114 /* Shared/Settings/PrivacyPreferences.swift in Sources */,
+				D10000000000000000000115 /* Shared/Settings/SyncPause.swift in Sources */,
+				D10000000000000000000116 /* Shared/Chat/MessageMarkup.swift in Sources */,
+				D10000000000000000000117 /* Shared/Chat/MessageLinks.swift in Sources */,
+				D10000000000000000000118 /* Shared/Chat/MessageTextAction.swift in Sources */,
+				D10000000000000000000119 /* Shared/Info/PeerContact.swift in Sources */,
+				D1000000000000000000011B /* Shared/Platform/Platform.swift in Sources */,
+				D1000000000000000000011A /* Shared/Design/ColorHex.swift in Sources */,
+				D1000000000000000000011D /* Shared/Design/AvatarPalette.swift in Sources */,
+				D1000000000000000000011E /* Shared/App/NotificationAvatarRenderer.swift in Sources */,
+				D1000000000000000000011F /* Shared/App/NotificationNames.swift in Sources */,
+				D10000000000000000000121 /* Shared/Chat/Mentions.swift in Sources */,
+				D10000000000000000000122 /* Shared/App/StockStrings.swift in Sources */,
+				D10000000000000000000124 /* Shared/Chat/StickerPackArchive.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A10000000000000000000171 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000060 /* Digues */;
+			targetProxy = A10000000000000000000172 /* PBXContainerItemProxy */;
+		};
+		C10000000000000000000171 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C10000000000000000000060 /* DiguesShare */;
+			targetProxy = C10000000000000000000172 /* PBXContainerItemProxy */;
+		};
+		D10000000000000000000171 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D10000000000000000000060 /* DiguesNotificationService */;
+			targetProxy = D10000000000000000000172 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000081 /* Debug */ = {
@@ -500,8 +554,8 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_OPTIMIZATION_LEVEL = 0;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_OPTIMIZATION_LEVEL = 0;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = iphoneos;
@@ -538,21 +592,21 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Digues.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
-				CURRENT_PROJECT_VERSION = 10094;
+				ENABLE_PREVIEWS = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]" = "AppIcon?*.icon";
-				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Digues-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Digues;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -560,7 +614,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -580,20 +634,20 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Digues.entitlements;
 				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
-				CURRENT_PROJECT_VERSION = 10094;
-				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Digues-Info.plist";
 				INFOPLIST_KEY_CFBundleDisplayName = Digues;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
-				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
-				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
-				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
-				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
+				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -601,7 +655,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
@@ -649,7 +703,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DiguesShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10094;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "DiguesShare-Info.plist";
@@ -659,7 +713,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -678,7 +732,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = DiguesShare.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10094;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "DiguesShare-Info.plist";
@@ -688,7 +742,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues.Share;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -706,7 +760,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = DiguesNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10094;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "DiguesNotificationService-Info.plist";
@@ -716,7 +770,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues.NotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -734,7 +788,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = DiguesNotificationService.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10094;
+				CURRENT_PROJECT_VERSION = 10095;
 				DEVELOPMENT_TEAM = 6626TRP9F2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "DiguesNotificationService-Info.plist";
@@ -744,7 +798,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.2;
+				MARKETING_VERSION = 1.2.3;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ondori.Digues.NotificationService;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -806,6 +860,17 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		BD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/PhotoCrop" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/PhotoCrop;
+		};
+		F10000000000000000000012 /* XCLocalSwiftPackageReference "Packages/ThorVG" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/ThorVG;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		A10000000000000000000012 /* XCRemoteSwiftPackageReference "chatmail-swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -823,14 +888,6 @@
 				version = 158.0.0;
 			};
 		};
-		F10000000000000000000012 /* XCLocalSwiftPackageReference "ThorVG" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/ThorVG;
-		};
-		BD0000000000000000000015 /* XCLocalSwiftPackageReference "PhotoCrop" */ = {
-			isa = XCLocalSwiftPackageReference;
-			relativePath = Packages/PhotoCrop;
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -846,7 +903,7 @@
 		};
 		BD0000000000000000000014 /* PhotoCrop */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = BD0000000000000000000015 /* XCLocalSwiftPackageReference "PhotoCrop" */;
+			package = BD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/PhotoCrop" */;
 			productName = PhotoCrop;
 		};
 		C10000000000000000000011 /* Chatmail */ = {
@@ -861,7 +918,7 @@
 		};
 		F10000000000000000000011 /* ThorVGSwift */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = F10000000000000000000012 /* XCLocalSwiftPackageReference "ThorVG" */;
+			package = F10000000000000000000012 /* XCLocalSwiftPackageReference "Packages/ThorVG" */;
 			productName = ThorVGSwift;
 		};
 /* End XCSwiftPackageProductDependency section */
