@@ -177,7 +177,8 @@ struct StorageItem: Identifiable {
         guard !messageIds.isEmpty else { return false }
         revision += 1
         do {
-            try await client.deleteMessages(accountId: accountId, messageIds: messageIds)
+            try await DisappearedMarkerStore.shared.deleteMessages(
+                client: client, accountId: accountId, messageIds: messageIds)
         } catch {
             self.error = error.localizedDescription
             // Core may have deleted some before failing: show what is left to retry.

@@ -631,6 +631,17 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     private func makeRowConfiguration(
         for item: HistoryItem, geometry: RowGeometry, entrance: RowEntrance?, measurement: HistoryRowMeasurement?
     ) -> UIContentConfiguration {
+        if case .disappeared(let group, _) = item {
+            return HistoryDisappearedConfiguration(
+                group: group,
+                theme: theme,
+                appearance: messageAppearance,
+                regularWidth: geometry.regularWidth
+            ) {
+                DisappearedMarkerStore.shared.remove(
+                    accountId: group.accountId, chatId: group.chatId, messageIds: group.messageIds)
+            }
+        }
         let query = item.messageIds.contains(where: matchedIds.contains) ? searchQuery ?? "" : ""
         let rowLinksCommands = Self.linksCommands(for: item, botSenderIds: botSenderIds)
         let id = item.id
@@ -673,6 +684,13 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         // Date rows have a fixed outer frame, regardless of the label or content size category.
         if case .day = item { return DiguesMetrics.Pills.dateRowHeight }
         if case .unread = item { return UnreadSeparator.rowHeight }
+        if case .disappeared(let group, _) = item {
+            let h = HistoryDisappearedView.height(
+                for: group, width: geometry.width, regularWidth: geometry.regularWidth,
+                appearance: messageAppearance, traits: collectionView.traitCollection, scale: geometry.scale)
+            rowHeights[item.id] = h
+            return h
+        }
         if let cachedHeight = cachedSharedHeight(for: item, geometry: geometry) {
             rowHeights[item.id] = cachedHeight
             return cachedHeight
@@ -2408,6 +2426,8 @@ struct HistoryRow: View {
                     .padding(.vertical, 4)
                     .padding(.horizontal, 16)
             }
+        case .disappeared:
+            EmptyView()
         case .recovered(let message):
             VStack(alignment: .leading, spacing: 2) {
                 if let author = message.author, !message.outgoing {

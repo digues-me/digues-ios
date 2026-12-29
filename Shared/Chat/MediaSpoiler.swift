@@ -226,6 +226,7 @@ enum SpoilerCoverCache {
     private let defaults: UserDefaults
     private let maxSenderLifetime: TimeInterval
     private let now: () -> Date
+    private let markerStore: DisappearedMarkerStore
     private var client: (any CoreClient)?
     private var pendingOutgoing: [String: PendingOutgoing]
     private var pendingIncoming: [String: PendingIncoming]
@@ -236,11 +237,13 @@ enum SpoilerCoverCache {
     init(
         defaults: UserDefaults = .standard,
         maxSenderLifetime: TimeInterval = ViewOnceReaper.defaultMaxSenderLifetime,
-        now: @escaping () -> Date = Date.init
+        now: @escaping () -> Date = Date.init,
+        markerStore: DisappearedMarkerStore = .shared
     ) {
         self.defaults = defaults
         self.maxSenderLifetime = maxSenderLifetime
         self.now = now
+        self.markerStore = markerStore
         self.pendingOutgoing = Self.loadMap(from: defaults, key: Self.pendingOutgoingKey)
         self.pendingIncoming = Self.loadMap(from: defaults, key: Self.pendingIncomingKey)
     }
@@ -369,7 +372,8 @@ enum SpoilerCoverCache {
         if message.timestamp > 0, message.state >= 26 {
             let sentAt = Date(timeIntervalSince1970: TimeInterval(message.timestamp))
             if now().timeIntervalSince(sentAt) >= maxSenderLifetime {
-                await deleteLocal(accountId: accountId, message: message, client: client)
+                await deleteLocal(
+                    accountId: accountId, message: message, cause: .viewOnceExpired, client: client)
                 return
             }
         }
@@ -377,7 +381,8 @@ enum SpoilerCoverCache {
         let viewers = MediaSpoiler.otherViewerCount(in: message)
         if chat.chatType == "Single", viewers >= 1 {
             await deleteForAllOrLocal(
-                accountId: accountId, message: message, canSend: chat.canSend != false, client: client)
+                accountId: accountId, message: message, canSend: chat.canSend != false,
+                cause: .viewOnceOpened, client: client)
             return
         }
         if chat.chatType == "Group", viewers >= 1 {
@@ -402,7 +407,8 @@ enum SpoilerCoverCache {
                 }
                 if !requiredRecipients.isEmpty, requiredRecipients.allSatisfy(viewerIds.contains) {
                     await deleteForAllOrLocal(
-                        accountId: accountId, message: message, canSend: chat.canSend != false, client: client)
+                        accountId: accountId, message: message, canSend: chat.canSend != false,
+                        cause: .viewOnceOpenedByAll, client: client)
                 }
             }
         }
@@ -429,8 +435,11 @@ enum SpoilerCoverCache {
                 return
             }
         }
+        // Write the marker before deleting so the row transitions in place without disappearing for a frame.
+        markerStore.record(
+            DisappearedMarker.from(message: message, accountId: accountId, cause: .viewOnceOpened, disappearedAt: now()))
         do {
-            try await client.deleteMessages(accountId: accountId, messageIds: [message.id])
+            try await markerStore.deleteMessages(client: client, accountId: accountId, messageIds: [message.id])
             clearPendingIncoming(for: key)
         } catch {
             // Keep pendingIncoming so the next sweep retries local deletion.
@@ -446,32 +455,39 @@ enum SpoilerCoverCache {
     }
 
     private func deleteForAllOrLocal(
-        accountId: Int, message: ChatMessage, canSend: Bool, client: any CoreClient
+        accountId: Int, message: ChatMessage, canSend: Bool, cause: DisappearedMarker.Cause, client: any CoreClient
     ) async {
         let key = storageKey(accountId: accountId, messageId: message.id)
         guard inFlightDeletes.insert(key).inserted else { return }
         defer { inFlightDeletes.remove(key) }
         purgeCaches(for: message.file)
+        markerStore.record(
+            DisappearedMarker.from(message: message, accountId: accountId, cause: cause, disappearedAt: now()))
         if canSend {
             do {
-                try await client.deleteMessagesForAll(accountId: accountId, messageIds: [message.id])
+                try await markerStore.deleteMessages(
+                    client: client, accountId: accountId, messageIds: [message.id], forAll: true)
                 clearPendingOutgoing(for: key)
                 return
             } catch {
                 // Unencrypted messages cannot be deleted for all; fall back to local deletion below.
             }
         }
-        if (try? await client.deleteMessages(accountId: accountId, messageIds: [message.id])) != nil {
+        if (try? await markerStore.deleteMessages(client: client, accountId: accountId, messageIds: [message.id])) != nil {
             clearPendingOutgoing(for: key)
         }
     }
 
-    private func deleteLocal(accountId: Int, message: ChatMessage, client: any CoreClient) async {
+    private func deleteLocal(
+        accountId: Int, message: ChatMessage, cause: DisappearedMarker.Cause, client: any CoreClient
+    ) async {
         let key = storageKey(accountId: accountId, messageId: message.id)
         guard inFlightDeletes.insert(key).inserted else { return }
         defer { inFlightDeletes.remove(key) }
         purgeCaches(for: message.file)
-        if (try? await client.deleteMessages(accountId: accountId, messageIds: [message.id])) != nil {
+        markerStore.record(
+            DisappearedMarker.from(message: message, accountId: accountId, cause: cause, disappearedAt: now()))
+        if (try? await markerStore.deleteMessages(client: client, accountId: accountId, messageIds: [message.id])) != nil {
             clearPendingOutgoing(for: key)
         }
     }

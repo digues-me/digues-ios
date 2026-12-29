@@ -16,6 +16,8 @@ enum HistoryItem: Identifiable, Equatable {
     case recovered(RecoveredMessage)
     /// "Unread Messages", above the first message the reader hadn't seen when the chat opened.
     case unread
+    /// Local marker left after a View Once item or ephemeral message disappears from core.
+    case disappeared(DisappearedMarkerGroup, key: Int)
     /// `key` is the id the row was first shown with: a sent message keeps its pending row's id, so its cell stays.
     /// `album`: photos and videos sent together, drawn as one mosaic; the row's message is the last one (caption, date).
     /// `burstPosition` / `hidesBurstFooter`: 3-minute grouping and footer hiding for the Modern bubble presentation.
@@ -29,6 +31,7 @@ enum HistoryItem: Identifiable, Equatable {
         case .day(_, let firstMessageId): "day-\(firstMessageId)"
         case .service(let id, _, _): "msg-\(id)"
         case .recovered(let message): "msg-\(message.id)"
+        case .disappeared(_, let key): "msg-\(key)"
         case .message(_, _, _, _, _, let key, _, _, _): "msg-\(key)"
         case .unread: "unread"
         }
@@ -39,6 +42,7 @@ enum HistoryItem: Identifiable, Equatable {
         case .day, .unread: nil
         case .service(let id, _, _): id
         case .recovered(let message): message.id
+        case .disappeared(let group, _): group.messageId
         case .message(let message, _, _, _, _, _, _, _, _): message.id
         }
     }
@@ -46,6 +50,7 @@ enum HistoryItem: Identifiable, Equatable {
     /// Every message the row draws: all of an album, or its one message.
     var messageIds: [Int] {
         if case .message(_, _, _, _, _, _, let album, _, _) = self, !album.isEmpty { return album.map(\.id) }
+        if case .disappeared(let group, _) = self { return group.messageIds }
         return messageId.map { [$0] } ?? []
     }
 
@@ -67,7 +72,127 @@ enum HistoryItem: Identifiable, Equatable {
     static func build(
         _ messages: [ChatMessage], isGroup: Bool, rowKeys: [Int: Int] = [:], unreadBoundary: Int? = nil,
         liveStatusAnchorIds: Set<Int> = [], liveStatusPeerName: String = "",
+        disappearedMarkers: [DisappearedMarker] = [],
         calendar: Calendar = .current
+    ) -> [HistoryItem] {
+        let liveIds = Set(messages.map(\.id))
+        let visibleMarkers = disappearedMarkers.filter { !liveIds.contains($0.messageId) }
+        guard !visibleMarkers.isEmpty else {
+            return buildMessagesOnly(
+                messages, isGroup: isGroup, rowKeys: rowKeys, unreadBoundary: unreadBoundary,
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName,
+                calendar: calendar)
+        }
+        return buildInterleaved(
+            messages: messages, markers: visibleMarkers, isGroup: isGroup, rowKeys: rowKeys,
+            unreadBoundary: unreadBoundary, liveStatusAnchorIds: liveStatusAnchorIds,
+            liveStatusPeerName: liveStatusPeerName, calendar: calendar)
+    }
+
+    private static func buildInterleaved(
+        messages: [ChatMessage], markers: [DisappearedMarker], isGroup: Bool, rowKeys: [Int: Int],
+        unreadBoundary: Int?, liveStatusAnchorIds: Set<Int>, liveStatusPeerName: String,
+        calendar: Calendar
+    ) -> [HistoryItem] {
+        enum Entry {
+            case message(ChatMessage)
+            case marker(DisappearedMarker)
+            var sortTimestamp: Int64 {
+                switch self {
+                case .message(let m): m.sortTimestamp
+                case .marker(let mk): mk.sortTimestamp
+                }
+            }
+            var tieBreakerId: Int {
+                switch self {
+                case .message(let m): m.id
+                case .marker(let mk): mk.messageId
+                }
+            }
+        }
+
+        let sortedMarkers = markers.sorted { ($0.sortTimestamp, $0.messageId) < ($1.sortTimestamp, $1.messageId) }
+        var merged: [Entry] = []
+        merged.reserveCapacity(messages.count + sortedMarkers.count)
+        var mi = 0
+        var ki = 0
+        while mi < messages.count && ki < sortedMarkers.count {
+            let msg = messages[mi]
+            let mk = sortedMarkers[ki]
+            if (msg.sortTimestamp, msg.id) <= (mk.sortTimestamp, mk.messageId) {
+                merged.append(.message(msg))
+                mi += 1
+            } else {
+                merged.append(.marker(mk))
+                ki += 1
+            }
+        }
+        while mi < messages.count {
+            merged.append(.message(messages[mi]))
+            mi += 1
+        }
+        while ki < sortedMarkers.count {
+            merged.append(.marker(sortedMarkers[ki]))
+            ki += 1
+        }
+
+        var items: [HistoryItem] = []
+        var messageRun: [ChatMessage] = []
+        var markerRun: [DisappearedMarker] = []
+        var lastDay: Date?
+
+        func flushMessages() {
+            guard !messageRun.isEmpty else { return }
+            if !items.isEmpty, let boundary = unreadBoundary, messageRun.first?.id == boundary {
+                items.append(.unread)
+            }
+            for item in buildMessagesOnly(
+                messageRun, isGroup: isGroup, rowKeys: rowKeys, unreadBoundary: unreadBoundary,
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName,
+                calendar: calendar)
+            {
+                if case .day(let day, _) = item {
+                    if day == lastDay { continue }
+                    lastDay = day
+                }
+                items.append(item)
+            }
+            messageRun.removeAll(keepingCapacity: true)
+        }
+
+        func flushMarkers() {
+            guard !markerRun.isEmpty else { return }
+            for group in DisappearedMarkerGroup.groupRuns(markerRun, calendar: calendar) {
+                let day = calendar.startOfDay(for: group.sortDate)
+                let key = rowKeys[group.first.messageId] ?? group.first.messageId
+                if day != lastDay {
+                    items.append(.day(day, firstMessageId: key))
+                    lastDay = day
+                }
+                items.append(.disappeared(group, key: key))
+            }
+            markerRun.removeAll(keepingCapacity: true)
+        }
+
+        for entry in merged {
+            switch entry {
+            case .message(let msg):
+                flushMarkers()
+                messageRun.append(msg)
+            case .marker(let mk):
+                flushMessages()
+                markerRun.append(mk)
+            }
+        }
+        flushMessages()
+        flushMarkers()
+        return items
+    }
+
+    private static func buildMessagesOnly(
+        _ messages: [ChatMessage], isGroup: Bool, rowKeys: [Int: Int], unreadBoundary: Int?,
+        liveStatusAnchorIds: Set<Int>, liveStatusPeerName: String,
+        calendar: Calendar
     ) -> [HistoryItem] {
         // Runs of photos and videos sent together become one album row.
         var groups: [[ChatMessage]] = []
@@ -184,6 +309,8 @@ enum HistoryItem: Identifiable, Equatable {
             return l != r
         case let (.service(_, l, li), .service(_, r, ri)):
             return l != r || li != ri
+        case let (.disappeared(l, _), .disappeared(r, _)):
+            return l != r
         case (.unread, .unread):
             return false
         default:

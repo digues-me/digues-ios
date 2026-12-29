@@ -123,6 +123,8 @@ final class ChatListStore {
         case .chatlistItemChanged, .msgsChanged, .incomingMsg, .msgsNoticed, .msgDelivered, .msgRead, .msgFailed,
             .chatModified, .reactionsChanged:
             if let id = event.chatId, id > 0 { dirty?.insert(id) } else { dirty = nil }
+        case .unknown("MsgDeleted"):
+            dirty = nil
         case .unknown("ContactsChanged"):
             // Sent for nearly every incoming message, without saying who. Core names the one-to-one chat itself, but not
             // the groups that show a renamed sender or count a blocked one's messages.
@@ -253,7 +255,8 @@ final class ChatListStore {
                 archivedPreviews = mediaPreviews.filter { archivedIds.contains($0.key) }
             }
             let enriched = await enrichSummaries(in: chats, messageTypes: items.compactMapValues(\.lastMessageType))
-            chats = enriched.rows
+            let marked = Self.applyingDisappearedMarkers(enriched.rows, accountId: accountId)
+            chats = marked.rows
             // Core appends the archive link; it goes on top of the list.
             let newRows = Self.ordering((archiveRow.map { [$0] } ?? []) + chats, pinnedBy: pinnedOrder)
             guard edit == edits else { return }
@@ -265,7 +268,8 @@ final class ChatListStore {
             directContacts = items.compactMapValues(\.contactId)
             archivedTop = top
             archivedChats = allArchived
-            let combinedPreviews = archivedPreviews.merging(enriched.previews) { _, active in active }
+            let activePreviews = enriched.previews.filter { !marked.clearedPreviewChatIds.contains($0.key) }
+            let combinedPreviews = archivedPreviews.merging(activePreviews) { _, active in active }
             if combinedPreviews != mediaPreviews { mediaPreviews = combinedPreviews }
             BotAvatarStore.shared.hydrateFromDisk(accountId: accountId)
             unread = Self.unread(chats)
@@ -638,6 +642,54 @@ final class ChatListStore {
         return newRows
     }
 
+    /// Overrides chat-list previews with newer local disappeared markers (unless a draft is active) and reorders
+    /// unpinned chats stably by `max(core.lastUpdated, marker.sortTimestamp * 1000)`.
+    static func applyingDisappearedMarkers(
+        _ rows: [Row], accountId: Int, markerStore: DisappearedMarkerStore = .shared
+    ) -> (rows: [Row], clearedPreviewChatIds: Set<Int>) {
+        var cleared: Set<Int> = []
+        var anyChanged = false
+        let updated: [Row] = rows.map { row in
+            guard let chat = row.chat, chat.summaryStatus != 19 else { return row }
+            guard let marker = markerStore.latestMarker(accountId: accountId, chatId: chat.id) else { return row }
+            let markerUpdated = marker.sortTimestamp * 1000
+            guard markerUpdated > (chat.lastUpdated ?? 0) else { return row }
+            let summary1: String =
+                if marker.isOutgoing {
+                    String(localized: "Me")
+                } else if chat.isGroup {
+                    marker.senderName ?? ""
+                } else {
+                    ""
+                }
+            let fields: [String: Any] = [
+                "summaryText1": summary1,
+                "summaryText2": marker.chatListSummaryText,
+                "summaryStatus": marker.isOutgoing ? marker.deliveryState : 0,
+                "lastUpdated": markerUpdated,
+            ]
+            guard let patchedChat = Self.patched(chat, fields) else { return row }
+            cleared.insert(chat.id)
+            anyChanged = true
+            return .chat(patchedChat)
+        }
+        guard anyChanged else { return (rows, []) }
+        var unpinned = updated.enumerated()
+            .filter { $0.element.chat?.isPinned == false }
+            .sorted { lhs, rhs in
+                let lt = lhs.element.chat?.lastUpdated ?? 0
+                let rt = rhs.element.chat?.lastUpdated ?? 0
+                if lt != rt { return lt > rt }
+                return lhs.offset < rhs.offset
+            }
+            .map(\.element)
+            .makeIterator()
+        let reordered = updated.map { row in
+            row.chat?.isPinned == false ? (unpinned.next() ?? row) : row
+        }
+        return (reordered, cleared)
+    }
+
     /// `rows` with the pinned chats in `order`; pinned chats it doesn't list go first, in core order.
     nonisolated static func ordering(_ rows: [Row], pinnedBy order: [Int]) -> [Row] {
         guard !order.isEmpty else { return rows }
@@ -720,15 +772,22 @@ final class ChatListStore {
     func delete(_ chatId: Int) { delete([chatId]) }
 
     func delete(_ chatIds: [Int]) {
-        for id in chatIds { remove(id, archiving: false) }
+        for id in chatIds {
+            remove(id, archiving: false)
+            DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: id)
+        }
         run("delete_chat", chatIds.map { [accountId, $0] }, removing: chatIds)
     }
 
     /// Deletes every clearable message of the chat and keeps the chat (and bot `webxdc-native` anchors).
     func clearHistory(_ chatId: Int) async throws {
         defer { reload() }
+        DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
         let plan = try await WebxdcNativeStore.clearHistoryPlan(client: client, accountId: accountId, chatId: chatId)
-        if !plan.deleteIds.isEmpty { try await client.deleteMessages(accountId: accountId, messageIds: plan.deleteIds) }
+        if !plan.deleteIds.isEmpty {
+            try await DisappearedMarkerStore.shared.deleteMessages(
+                client: client, accountId: accountId, messageIds: plan.deleteIds)
+        }
         if plan.retainedSilentAnchors {
             _ = try? await client.request("marknoticed_chat", [accountId, chatId], as: CoreNull.self)
         }

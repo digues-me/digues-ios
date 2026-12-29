@@ -149,6 +149,8 @@ final class AppModel {
             PresenceStore.shared.attach(client: session.client, events: events)
             ViewOnceReaper.shared.attach(session.client)
             events.register { ViewOnceReaper.shared.handle($0) }
+            DisappearedMarkerStore.shared.attach(session.client)
+            events.register { DisappearedMarkerStore.shared.handle($0) }
             profiles.attach(session.client)
             events.register { [profiles] in profiles.handle($0) }
             calls.attach(session.client, events: events)
@@ -175,6 +177,7 @@ final class AppModel {
                 phase = .ready(accountId: accountId)
                 reconcileIO()
                 ViewOnceReaper.shared.scheduleSweep()
+                DisappearedMarkerStore.shared.scheduleSweep()
                 #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("-DiguesSeedOutgoing") {
                         try await seedOutgoing(session.client, accountId: accountId)
@@ -628,6 +631,7 @@ final class AppModel {
         ChatListStore.forget(accountId: accountId, in: defaults)
         ChatFolderStore.forget(accountId: accountId, in: defaults)
         await ChatStore.forgetDrafts(accountId: accountId, in: defaults)
+        DisappearedMarkerStore.shared.clearAccount(accountId: accountId)
         LinkPreviewStore.forget(accountId: accountId, in: defaults)
         // A duplicate of another profile on this device, restored from a backup, takes no key with it.
         if let backupProfile, await !RecoveryKey.inUse(backupProfile, client: client) {
@@ -689,6 +693,7 @@ final class AppModel {
         if scenePhase == .active, case .ready = phase {
             scheduleICloudRefresh(delay: .seconds(5))
             ViewOnceReaper.shared.scheduleSweep()
+            DisappearedMarkerStore.shared.scheduleSweep()
         }
         reconcileIO()
     }

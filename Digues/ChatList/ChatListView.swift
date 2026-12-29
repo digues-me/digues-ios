@@ -519,6 +519,7 @@ struct ArchivedChatsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .coreEvents(session.events) { [store] in store.handle($0) }
         .onChange(of: model.ioStarts) { store.reload() }
+        .onChange(of: DisappearedMarkerStore.shared.revision) { store.reload() }
         .onAppear { store.reload() }
     }
 }

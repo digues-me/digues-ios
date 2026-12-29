@@ -197,7 +197,7 @@ final class ChatStore {
     }
     private var historyItemsRevision = 0
     @ObservationIgnored private var cachedHistoryItems:
-        (revision: Int, nativeRevision: Int, askRevision: Int, items: [HistoryItem])?
+        (revision: Int, nativeRevision: Int, askRevision: Int, disappearedRevision: Int, items: [HistoryItem])?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
 
@@ -205,13 +205,14 @@ final class ChatStore {
         let revision = historyItemsRevision
         let nativeRevision = WebxdcNativeStore.shared.revision
         let askRevision = AskStore.shared.revision
+        let disappearedRevision = DisappearedMarkerStore.shared.revision
         if let cached = cachedHistoryItems, cached.revision == revision, cached.nativeRevision == nativeRevision,
-            cached.askRevision == askRevision
+            cached.askRevision == askRevision, cached.disappearedRevision == disappearedRevision
         {
             return cached.items
         }
         let items = buildHistoryItems()
-        cachedHistoryItems = (revision, nativeRevision, askRevision, items)
+        cachedHistoryItems = (revision, nativeRevision, askRevision, disappearedRevision, items)
         return items
     }
 
@@ -306,10 +307,24 @@ final class ChatStore {
             }
             return !hidden
         }
+        let allMarkers = DisappearedMarkerStore.shared.markers(accountId: accountId, chatId: chatId)
+        let windowedMarkers: [DisappearedMarker]
+        if allMarkers.isEmpty {
+            windowedMarkers = []
+        } else if visibleMessages.isEmpty {
+            windowedMarkers = (!hasOlder && !hasNewer) ? allMarkers : []
+        } else {
+            let minTs = visibleMessages.first?.sortTimestamp ?? 0
+            let maxTs = visibleMessages.last?.sortTimestamp ?? Int64.max
+            windowedMarkers = allMarkers.filter { marker in
+                (!hasOlder || marker.sortTimestamp >= minTs) && (!hasNewer || marker.sortTimestamp <= maxTs)
+            }
+        }
         guard !fallbackRows.isEmpty else {
             return HistoryItem.build(
                 visibleMessages, isGroup: group, rowKeys: rowKeys, unreadBoundary: effectiveUnreadBoundary,
-                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName)
+                liveStatusAnchorIds: liveStatusAnchorIds, liveStatusPeerName: liveStatusPeerName,
+                disappearedMarkers: windowedMarkers)
         }
         let byId = Dictionary(visibleMessages.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var items: [HistoryItem] = []
@@ -940,11 +955,8 @@ final class ChatStore {
         let realIds = messageIds.filter { $0 > 0 }
         guard !realIds.isEmpty else { return true }
         return await perform {
-            if forAll {
-                try await client.deleteMessagesForAll(accountId: accountId, messageIds: realIds)
-            } else {
-                try await client.deleteMessages(accountId: accountId, messageIds: realIds)
-            }
+            try await DisappearedMarkerStore.shared.deleteMessages(
+                client: client, accountId: accountId, messageIds: realIds, forAll: forAll)
         }
     }
 
@@ -968,10 +980,12 @@ final class ChatStore {
         guard !forAll.isEmpty || !forMe.isEmpty else { return true }
         return await perform {
             if !forAll.isEmpty {
-                try await client.deleteMessagesForAll(accountId: accountId, messageIds: forAll)
+                try await DisappearedMarkerStore.shared.deleteMessages(
+                    client: client, accountId: accountId, messageIds: forAll, forAll: true)
             }
             if !forMe.isEmpty {
-                try await client.deleteMessages(accountId: accountId, messageIds: forMe)
+                try await DisappearedMarkerStore.shared.deleteMessages(
+                    client: client, accountId: accountId, messageIds: forMe)
             }
         }
     }
@@ -992,7 +1006,8 @@ final class ChatStore {
     func unsave(_ message: ChatMessage) async {
         guard let savedId = saveLinks[message.id]?.savedMessageId else { return }
         _ = await perform {
-            try await client.deleteMessages(accountId: accountId, messageIds: [savedId])
+            try await DisappearedMarkerStore.shared.deleteMessages(
+                client: client, accountId: accountId, messageIds: [savedId])
         }
     }
 
@@ -1563,6 +1578,10 @@ final class ChatStore {
             error = nil
             if loaded.contains(where: \.isViewOnce) {
                 Task { await ViewOnceReaper.shared.reconcile(messages: loaded, chat: chat, accountId: accountId, client: client) }
+            }
+            Task {
+                await DisappearedMarkerStore.shared.observeMessages(
+                    loaded, chatId: chatId, accountId: accountId, client: client)
             }
             if isVisible {
                 // Noticed only clears the badge; seen sends the read receipt and syncs the read state to other devices.
