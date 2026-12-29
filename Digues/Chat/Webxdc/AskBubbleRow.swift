@@ -39,7 +39,11 @@ struct AskBubbleRow<Meta: View>: View {
                         meta: meta
                     ) {
                         DiguesHaptics.tap()
-                        AskStore.shared.toggleResolvedCardExpanded(accountId: actions.accountId, messageId: message.id)
+                        var still = Transaction()
+                        still.disablesAnimations = true
+                        withTransaction(still) {
+                            AskStore.shared.toggleResolvedCardExpanded(accountId: actions.accountId, messageId: message.id)
+                        }
                     }
                 } else if let questions = snapshot.questions {
                     AskMultiCard(
@@ -58,8 +62,12 @@ struct AskBubbleRow<Meta: View>: View {
                         onCollapse: isResolved
                             ? {
                                 DiguesHaptics.tap()
-                                AskStore.shared.toggleResolvedCardExpanded(
-                                    accountId: actions.accountId, messageId: message.id)
+                                var still = Transaction()
+                                still.disablesAnimations = true
+                                withTransaction(still) {
+                                    AskStore.shared.toggleResolvedCardExpanded(
+                                        accountId: actions.accountId, messageId: message.id)
+                                }
                             }
                             : nil
                     )
@@ -79,8 +87,12 @@ struct AskBubbleRow<Meta: View>: View {
                         onCollapse: isResolved
                             ? {
                                 DiguesHaptics.tap()
-                                AskStore.shared.toggleResolvedCardExpanded(
-                                    accountId: actions.accountId, messageId: message.id)
+                                var still = Transaction()
+                                still.disablesAnimations = true
+                                withTransaction(still) {
+                                    AskStore.shared.toggleResolvedCardExpanded(
+                                        accountId: actions.accountId, messageId: message.id)
+                                }
                             }
                             : nil
                     )
@@ -88,6 +100,7 @@ struct AskBubbleRow<Meta: View>: View {
             }
             .padding(.horizontal, 5)
             .frame(minWidth: Self.minimumWidth(for: maxWidth))
+            .transaction { $0.animation = nil }
         }
     }
 }
@@ -140,7 +153,11 @@ private struct AskCardBody<Meta: View>: View {
                 accent: accent,
                 onToggleDetails: {
                     DiguesHaptics.tap()
-                    store.toggleDetailsExpanded(accountId: accountId, messageId: messageId)
+                    var still = Transaction()
+                    still.disablesAnimations = true
+                    withTransaction(still) {
+                        store.toggleDetailsExpanded(accountId: accountId, messageId: messageId)
+                    }
                 },
                 onCollapseCard: onCollapse
             )
@@ -411,7 +428,7 @@ private struct AskDetailsBox: View {
                 .foregroundStyle(primaryText.opacity(0.9))
                 .lineLimit(isCollapsible && !isExpanded ? 4 : nil)
                 .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
 
             if isCollapsible {
                 HStack(spacing: 4) {
@@ -424,9 +441,11 @@ private struct AskDetailsBox: View {
                 .foregroundStyle(accent)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background(secondaryText.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .transaction { $0.animation = nil }
 
         if isCollapsible {
             Button(action: onToggle) {
@@ -994,8 +1013,12 @@ private struct AskMultiCard<Meta: View>: View {
                             accentInk: accentInk,
                             onToggleDetails: {
                                 DiguesHaptics.tap()
-                                store.toggleDetailsExpanded(
-                                    accountId: accountId, messageId: messageId, detailKey: "q:\(question.id)")
+                                var still = Transaction()
+                                still.disablesAnimations = true
+                                withTransaction(still) {
+                                    store.toggleDetailsExpanded(
+                                        accountId: accountId, messageId: messageId, detailKey: "q:\(question.id)")
+                                }
                             },
                             onSelectSingle: { optionId in
                                 handleSingleTap(question: question, optionId: optionId)
