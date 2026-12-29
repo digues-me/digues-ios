@@ -130,6 +130,26 @@ struct LivePresenceTests {
     }
 
     @Test(arguments: [
+        (
+            #"{"v":1,"t":"presence","kind":"uploading_audio","fallback":"uploading","from":"0123456789abcdef"}"#, false,
+            PresenceKind.uploading
+        ),
+        (#"{"v":1,"t":"presence","kind":"future_clear","fallback":"idle","from":"0123456789abcdef"}"#, false, PresenceKind.idle),
+        (#"{"v":1,"t":"presence","kind":"planning","fallback":"thinking","label":"Planning…"}"#, true, PresenceKind.thinking),
+        (#"{"v":1,"t":"presence","kind":"thinking","fallback":"typing","from":"0123456789abcdef"}"#, false, nil),
+        (#"{"v":1,"t":"presence","kind":"future_bot_state","fallback":"thinking","from":"0123456789abcdef"}"#, false, nil),
+        (#"{"v":1,"t":"presence","kind":"future_unknown","fallback":"also_unknown","from":"0123456789abcdef"}"#, false, nil),
+        (#"{"v":1,"t":"presence","kind":"future_unknown","from":"0123456789abcdef"}"#, false, nil),
+        (#"{"v":1,"t":"presence","kind":"typing","fallback":123,"from":"0123456789abcdef"}"#, false, PresenceKind.typing),
+    ])
+    func fallbackResolutionEnforcesKnownBaselineAndBotOnlyRule(
+        json: String, isBot: Bool, expected: PresenceKind?
+    ) {
+        let parsed = PresenceEvent.parse(Data(json.utf8), isBot: isBot, isGroup: false)
+        #expect(parsed?.kind == expected)
+    }
+
+    @Test(arguments: [
         (PresenceKind.choosingSticker, ChatActivityIndicatorKind.choosing),
         (PresenceKind.choosingGif, ChatActivityIndicatorKind.choosing),
         (PresenceKind.uploadingPhoto, ChatActivityIndicatorKind.uploading),

@@ -142,9 +142,19 @@ struct PresenceEvent: Sendable, Equatable {
             let vNum = root["v"] as? NSNumber, CFGetTypeID(vNum) != CFBooleanGetTypeID(),
             vNum.doubleValue == Double(vNum.intValue), vNum.intValue == 1,
             let t = root["t"] as? String, t == "presence",
-            let rawKind = root["kind"] as? String,
-            let kind = PresenceKind(rawValue: rawKind)
+            let rawKind = root["kind"] as? String
         else { return nil }
+
+        let kind: PresenceKind
+        if let direct = PresenceKind(rawValue: rawKind) {
+            kind = direct
+        } else if let rawFallback = root["fallback"] as? String,
+            let fallback = PresenceKind(rawValue: rawFallback)
+        {
+            kind = fallback
+        } else {
+            return nil
+        }
 
         if !isBot && kind.isBotOnly { return nil }
 
