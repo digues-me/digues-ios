@@ -42,6 +42,7 @@ final class ProfileScreens {
         PollStore.shared.forget(accountId: accountId)
         AskStore.shared.forget(accountId: accountId)
         BotConfigStore.shared.forget(accountId: accountId)
+        AssistantTaskStore.shared.forget(accountId: accountId)
         PresenceStore.shared.forget(accountId: accountId)
         BotAvatarStore.shared.forget(accountId: accountId)
     }

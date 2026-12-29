@@ -107,6 +107,7 @@ private struct ChatScreenContent: View {
     @State private var vcardSheet: VCardSheetTarget?
     @State private var vcardError: String?
     @State private var busyVCardIds: Set<Int> = []
+    @State private var typingBubble = TypingBubbleController()
     @Environment(\.diguesTheme) private var theme
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -179,11 +180,30 @@ private struct ChatScreenContent: View {
         _actions = State(initialValue: initialActions)
     }
 
+    private var latestIncomingMessageId: Int? {
+        store.messages.last(where: { !$0.isOutgoing })?.id
+    }
+
+    private var displayedHistoryItems: [HistoryItem] {
+        let base = store.historyItems
+        guard typingBubble.shouldDisplay(latestIncomingMessageId: latestIncomingMessageId),
+            !store.hasNewer, store.unreadBoundaryId == nil
+        else {
+            return base
+        }
+        return base + [.typing]
+    }
+
+    private var typingSignalKey: String {
+        let kind = activePresence?.kind.rawValue ?? "none"
+        return "\(kind):\(latestIncomingMessageId ?? 0)"
+    }
+
     private var chatContent: some View {
         GeometryReader { geometry in
             let extraTop = centeredHeaderExtraInset
             ChatHistoryView(
-                items: store.historyItems,
+                items: displayedHistoryItems,
                 topInset: geometry.safeAreaInsets.top + extraTop, bottomInset: geometry.safeAreaInsets.bottom,
                 leadingInset: geometry.safeAreaInsets.leading, trailingInset: geometry.safeAreaInsets.trailing,
                 actions: actions, jumpTarget: historyTarget, hasNewer: store.hasNewer, hasOlder: store.hasOlder,
@@ -217,6 +237,11 @@ private struct ChatScreenContent: View {
                     selectedMessageIds = selected
                 }
             )
+            .task(id: typingSignalKey) {
+                typingBubble.update(
+                    presence: activePresence,
+                    latestIncomingMessageId: store.messages.last(where: { !$0.isOutgoing })?.id)
+            }
             .overlay { historyEdgeEffects(insets: geometry.safeAreaInsets, extraTop: extraTop) }
             // The expanded sticker panel covers the chat; only the wallpaper stays behind the status bar. Not 0: a
             // transparent history drops out as the bar's scroll view, and the bar puts its opaque background in.
@@ -531,6 +556,7 @@ private struct ChatScreenContent: View {
                 forwardToastDismissal = nil
                 forwardToast = nil
                 PresenceStore.shared.leave(accountId: store.accountId, chatId: store.chatId)
+                typingBubble.reset()
                 for entry in stickerInstallTasks.values { entry.task.cancel() }
                 stickerInstallTasks.removeAll()
                 botsReloadTask?.cancel()
@@ -1477,6 +1503,7 @@ private struct ChatScreenContent: View {
             PollStore.shared.attach(client: client, events: session.events)
             AskStore.shared.attach(client: client, events: session.events)
             BotConfigStore.shared.attach(client: client, events: session.events)
+            AssistantTaskStore.shared.attach(client: client, events: session.events)
             PresenceStore.shared.attach(client: client, events: session.events)
         }
         syncWebxdcNativeBotChannels()
@@ -2105,7 +2132,17 @@ private struct ChatScreenContent: View {
     }
 
     private var activitySubtitle: String? {
-        activePresence?.displayText
+        if let text = activePresence?.displayText {
+            return text
+        }
+        let running = AssistantTaskStore.shared.activeTaskCount(accountId: store.accountId, chatId: store.chatId)
+        if running == 1 {
+            return String(localized: "1 task running")
+        }
+        if running > 1 {
+            return String(localized: "\(running) tasks running")
+        }
+        return nil
     }
 
     private var activityIndicatorKind: ChatActivityIndicatorKind? {

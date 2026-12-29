@@ -16,6 +16,8 @@ enum HistoryItem: Identifiable, Equatable {
     case recovered(RecoveredMessage)
     /// "Unread Messages", above the first message the reader hadn't seen when the chat opened.
     case unread
+    /// Ephemeral incoming typing indicator bubble at the newest end of the inverted list.
+    case typing
     /// Local marker left after a View Once item or ephemeral message disappears from core.
     case disappeared(DisappearedMarkerGroup, key: Int)
     /// `key` is the id the row was first shown with: a sent message keeps its pending row's id, so its cell stays.
@@ -34,12 +36,13 @@ enum HistoryItem: Identifiable, Equatable {
         case .disappeared(_, let key): "msg-\(key)"
         case .message(_, _, _, _, _, let key, _, _, _): "msg-\(key)"
         case .unread: "unread"
+        case .typing: "typing"
         }
     }
 
     var messageId: Int? {
         switch self {
-        case .day, .unread: nil
+        case .day, .unread, .typing: nil
         case .service(let id, _, _): id
         case .recovered(let message): message.id
         case .disappeared(let group, _): group.messageId

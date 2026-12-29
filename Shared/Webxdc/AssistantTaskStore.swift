@@ -1,0 +1,262 @@
+import Chatmail
+import Foundation
+import Observation
+
+/// Loads, caches, and updates `webxdc-native` `assistant-task` v1 cards and ephemeral `task_tick` frames.
+@MainActor @Observable final class AssistantTaskStore {
+    static let shared = AssistantTaskStore()
+
+    nonisolated static let stopTimeoutSeconds: TimeInterval = 30
+
+    private var states: [WebxdcStore.Key: AssistantTaskReducedState] = [:]
+    private var chatByKey: [WebxdcStore.Key: Int] = [:]
+    private var stopRequestedAt: [WebxdcStore.Key: Date] = [:]
+    private var stopTimedOut: Set<WebxdcStore.Key> = []
+    private(set) var revision = 0
+    @ObservationIgnored private var attachGeneration = 0
+    @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
+    @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var realtimeSeqBySid: [WebxdcStore.Key: [String: UInt32]] = [:]
+    @ObservationIgnored private var stopResetTasks: [WebxdcStore.Key: Task<Void, Never>] = [:]
+    @ObservationIgnored private var client: (any CoreClient)?
+    @ObservationIgnored private var events: EventDispatcher?
+    @ObservationIgnored private var token: UUID?
+
+    init() {}
+
+    func attach(client: any CoreClient, events: EventDispatcher) {
+        guard self.events !== events else { return }
+        if let token { self.events?.unregister(token) }
+        attachGeneration &+= 1
+        for task in stopResetTasks.values { task.cancel() }
+        states.removeAll()
+        chatByKey.removeAll()
+        stopRequestedAt.removeAll()
+        stopTimedOut.removeAll()
+        loads.removeAll()
+        realtimeSeqBySid.removeAll()
+        stopResetTasks.removeAll()
+        revision &+= 1
+        self.client = client
+        self.events = events
+        token = events.register { [weak self] in self?.handle($0) }
+    }
+
+    func forget(accountId: Int) {
+        accountGenerations[accountId, default: 0] &+= 1
+        states = states.filter { $0.key.accountId != accountId }
+        chatByKey = chatByKey.filter { $0.key.accountId != accountId }
+        stopRequestedAt = stopRequestedAt.filter { $0.key.accountId != accountId }
+        stopTimedOut = stopTimedOut.filter { $0.accountId != accountId }
+        loads = loads.filter { $0.key.accountId != accountId }
+        realtimeSeqBySid = realtimeSeqBySid.filter { $0.key.accountId != accountId }
+        for (k, t) in stopResetTasks where k.accountId == accountId { t.cancel() }
+        stopResetTasks = stopResetTasks.filter { $0.key.accountId != accountId }
+        revision &+= 1
+    }
+
+    func state(accountId: Int, messageId: Int) -> AssistantTaskReducedState? {
+        states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func isStopPending(accountId: Int, messageId: Int) -> Bool {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        guard let state = states[key], state.snapshot?.state.isActive == true else { return false }
+        if stopTimedOut.contains(key) { return false }
+        if let requestedAt = stopRequestedAt[key] {
+            return Date.now.timeIntervalSince(requestedAt) < Self.stopTimeoutSeconds
+        }
+        return state.stopRequested
+    }
+
+    /// Number of active (non-terminal) `assistant-task` cards tracked in this chat.
+    func activeTaskCount(accountId: Int, chatId: Int) -> Int {
+        var count = 0
+        for (key, state) in states where key.accountId == accountId && chatByKey[key] == chatId {
+            if state.snapshot?.state.isActive == true { count += 1 }
+        }
+        return count
+    }
+
+    func load(accountId: Int, chatId: Int, messageId: Int) async {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        chatByKey[key] = chatId
+        let coalescer =
+            loads[key]
+            ?? {
+                let c = Coalescer()
+                loads[key] = c
+                return c
+            }()
+        coalescer.run { [weak self] in
+            await self?.fetchUpdates(accountId: accountId, chatId: chatId, messageId: messageId)
+        }
+    }
+
+    func requestStop(accountId: Int, messageId: Int) async {
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        guard let client,
+            let current = states[key],
+            let snap = current.snapshot,
+            snap.state.isActive,
+            snap.canStop
+        else { return }
+
+        let startAttach = attachGeneration
+        let startAcct = accountGenerations[accountId] ?? 0
+        stopTimedOut.remove(key)
+        stopRequestedAt[key] = .now
+        states[key] = AssistantTaskReducedState(
+            snapshot: snap,
+            stopRequested: true,
+            liveSeq: current.liveSeq,
+            liveStatusLine: current.liveStatusLine,
+            livePhrases: current.livePhrases,
+            liveProgress: current.liveProgress
+        )
+        revision &+= 1
+        scheduleStopTimeout(for: key)
+
+        let updateJSON = AssistantTaskModel.encodeStopUpdateJSON()
+        do {
+            _ = try await client.request(
+                "send_webxdc_status_update", [accountId, messageId, updateJSON, nil as String?],
+                as: CoreNull.self)
+        } catch {
+            guard attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct else { return }
+            stopRequestedAt.removeValue(forKey: key)
+            stopResetTasks[key]?.cancel()
+            stopResetTasks.removeValue(forKey: key)
+            if let cur = states[key], cur.snapshot?.state.isActive == true {
+                states[key] = AssistantTaskReducedState(
+                    snapshot: cur.snapshot,
+                    stopRequested: false,
+                    liveSeq: cur.liveSeq,
+                    liveStatusLine: cur.liveStatusLine,
+                    livePhrases: cur.livePhrases,
+                    liveProgress: cur.liveProgress
+                )
+            }
+            revision &+= 1
+        }
+    }
+
+    private func scheduleStopTimeout(for key: WebxdcStore.Key) {
+        let startAttach = attachGeneration
+        let startAcct = accountGenerations[key.accountId] ?? 0
+        stopResetTasks[key]?.cancel()
+        stopResetTasks[key] = Task { [weak self] in
+            do {
+                try await Task.sleep(for: .seconds(Self.stopTimeoutSeconds))
+            } catch {
+                return
+            }
+            guard let self, self.attachGeneration == startAttach,
+                (self.accountGenerations[key.accountId] ?? 0) == startAcct
+            else { return }
+            if let cur = self.states[key], cur.snapshot?.state.isActive == true {
+                self.stopRequestedAt.removeValue(forKey: key)
+                self.stopTimedOut.insert(key)
+                self.states[key] = AssistantTaskReducedState(
+                    snapshot: cur.snapshot,
+                    stopRequested: false,
+                    liveSeq: cur.liveSeq,
+                    liveStatusLine: cur.liveStatusLine,
+                    livePhrases: cur.livePhrases,
+                    liveProgress: cur.liveProgress
+                )
+                self.revision &+= 1
+            }
+        }
+    }
+
+    private func fetchUpdates(accountId: Int, chatId: Int, messageId: Int) async {
+        guard let client else { return }
+        let startAttach = attachGeneration
+        let startAcct = accountGenerations[accountId] ?? 0
+        let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        do {
+            let raw = try await client.request(
+                "get_webxdc_status_updates", [accountId, messageId, 0], as: String.self)
+            guard attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct else { return }
+            guard let data = raw.data(using: .utf8),
+                let updates = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
+            else { return }
+            let reduced = AssistantTaskModel.reduce(updates)
+            guard let snap = reduced.snapshot else { return }
+            let prev = states[key]
+            chatByKey[key] = chatId
+
+            let effectiveStopRequested: Bool
+            if snap.state.isTerminal {
+                stopRequestedAt.removeValue(forKey: key)
+                stopTimedOut.remove(key)
+                stopResetTasks[key]?.cancel()
+                stopResetTasks.removeValue(forKey: key)
+                effectiveStopRequested = false
+            } else if stopTimedOut.contains(key) {
+                effectiveStopRequested = false
+            } else if reduced.stopRequested || stopRequestedAt[key] != nil {
+                if stopRequestedAt[key] == nil {
+                    stopRequestedAt[key] = .now
+                    scheduleStopTimeout(for: key)
+                }
+                effectiveStopRequested = true
+            } else {
+                effectiveStopRequested = false
+            }
+
+            // Discard stale realtime tick overlays whenever the durable snapshot advances past liveSeq.
+            let keepLive = !snap.state.isTerminal && (prev?.liveSeq ?? 0) >= snap.seq
+            let merged = AssistantTaskReducedState(
+                snapshot: snap,
+                stopRequested: effectiveStopRequested,
+                liveSeq: keepLive ? prev?.liveSeq : nil,
+                liveStatusLine: keepLive ? prev?.liveStatusLine : nil,
+                livePhrases: keepLive ? prev?.livePhrases : nil,
+                liveProgress: keepLive ? prev?.liveProgress : nil
+            )
+            if merged != prev {
+                states[key] = merged
+                revision &+= 1
+            }
+            if snap.state.isActive {
+                _ = try? await client.request(
+                    "send_webxdc_realtime_advertisement", [accountId, messageId], as: CoreNull.self)
+            }
+        } catch {
+            // Keep last valid snapshot if fetch fails; next update retries.
+        }
+    }
+
+    private func handle(_ event: CoreEvent) {
+        if event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged {
+            guard let msgId = event.msgId, msgId > 0 else { return }
+            let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
+            if let chatId = chatByKey[key] {
+                Task { [weak self] in
+                    await self?.load(accountId: event.contextId, chatId: chatId, messageId: msgId)
+                }
+            }
+            return
+        }
+        guard event.kind == .webxdcRealtimeData,
+            let msgId = event.msgId,
+            let data = event.realtimeData
+        else { return }
+        let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
+        guard let current = states[key], current.snapshot?.state.isActive == true else { return }
+        guard let frame = WebxdcRealtimeFrame.decodeControl(data) else { return }
+        var seqMap = realtimeSeqBySid[key] ?? [:]
+        if let prevSeq = seqMap[frame.sid], frame.seq <= prevSeq { return }
+        guard let tick = AssistantTaskModel.parseTick(frame.body) else { return }
+        seqMap[frame.sid] = frame.seq
+        if seqMap.count > 16 { seqMap.removeAll() }
+        realtimeSeqBySid[key] = seqMap
+        let updated = AssistantTaskModel.applyTick(current, tick: tick)
+        if updated != current {
+            states[key] = updated
+            revision &+= 1
+        }
+    }
+}

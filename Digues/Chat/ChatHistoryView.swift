@@ -684,6 +684,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         // Date rows have a fixed outer frame, regardless of the label or content size category.
         if case .day = item { return DiguesMetrics.Pills.dateRowHeight }
         if case .unread = item { return UnreadSeparator.rowHeight }
+        if case .typing = item { return TypingBubbleRow.rowHeight }
         if case .disappeared(let group, _) = item {
             let h = HistoryDisappearedView.height(
                 for: group, width: geometry.width, regularWidth: geometry.regularWidth,
@@ -2455,6 +2456,8 @@ struct HistoryRow: View {
                 burstPosition: burstPosition, hidesBurstFooter: hidesBurstFooter)
         case .unread:
             UnreadSeparator()
+        case .typing:
+            TypingBubbleRow()
         }
     }
 }
