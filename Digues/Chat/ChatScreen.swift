@@ -36,6 +36,7 @@ private struct ChatScreenContent: View {
     @State private var insertedCommand: String?
     @State private var showsAttachments = false
     @State private var showsCamera = false
+    @State private var showingBotConfig = false
     @State private var cameraCaption = ""
     @State private var cameraExportTask: Task<Void, Never>?
     @State private var preparedPhoto: PreparedReview?
@@ -181,7 +182,12 @@ private struct ChatScreenContent: View {
     }
 
     private var latestIncomingMessageId: Int? {
-        store.messages.last(where: { !$0.isOutgoing })?.id
+        for item in store.historyItems.reversed() {
+            if case .message(let msg, _, _, _, _, _, _, _, _) = item, !msg.isOutgoing {
+                return msg.id
+            }
+        }
+        return nil
     }
 
     private var displayedHistoryItems: [HistoryItem] {
@@ -440,7 +446,8 @@ private struct ChatScreenContent: View {
                     onSetMuted: { setChatMuted(seconds: $0) },
                     onRequestBotConfig: { [store] in
                         await store.sendAuxiliaryCommand("/config")
-                    }
+                    },
+                    showingBotConfig: $showingBotConfig
                 )
             }
         }
@@ -1267,7 +1274,8 @@ private struct ChatScreenContent: View {
         guard store.chat?.chatType == "Single",
             let peer = store.peer, peer.isBot,
             let msgId = BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId),
-            let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot
+            let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot,
+            !snapshot.commands.isEmpty
         else { return botCommands }
         let member = bots.first.map { MentionRoster.Member($0) } ?? MentionRoster.Member(peer)
         return BotCommands.fromConfig(snapshot.commands, bot: member)
@@ -1646,6 +1654,10 @@ private struct ChatScreenContent: View {
         actions.requestBotConfig = { [weak store] in
             guard let store else { return false }
             return await store.sendAuxiliaryCommand("/config")
+        }
+        let openBotConfigBinding = $showingBotConfig
+        actions.openBotConfig = {
+            openBotConfigBinding.wrappedValue = true
         }
         actions.canSend = { [weak store] in ChatActions.canSendWebxdcUpdate(in: store?.chat) }
         actions.saveLink = { [weak store] message in store?.saveLinks[message.id] }
@@ -2396,14 +2408,11 @@ private struct ChatComposerContainerView: View {
                 allowsLinkPreviews: !store.isWebxdcNativeBotChat,
                 onSendText: { text, mode, hidesLinkPreview, linkPreview in
                     PresenceStore.shared.publish(kind: .idle, accountId: store.accountId, chatId: store.chatId)
-                    if mode == nil, store.isOneToOneBotChat {
+                    if mode == nil, store.isWebxdcNativeBotChat {
                         let cmd = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                         if cmd == "/config" || cmd == "/settings" {
-                            if BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId) != nil {
-                                // An open bot-config card already exists; avoid sending redundant `/config` traffic.
-                                return true
-                            }
-                            return await store.sendAuxiliaryCommand("/config")
+                            actions.openBotConfig()
+                            return true
                         }
                     }
                     let sent = await store.send(

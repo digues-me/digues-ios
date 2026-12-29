@@ -121,20 +121,40 @@ final class TypingBubbleDotsUIView: UIView {
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TypingBubbleDotsUIView, _) in
             view.setNeedsDisplay()
         }
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(handleReduceMotionChanged),
+            name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
     isolated deinit {
+        NotificationCenter.default.removeObserver(self)
         displayLink?.invalidate()
+    }
+
+    override var isHidden: Bool {
+        didSet {
+            if isHidden {
+                stopAnimation()
+            } else if window != nil {
+                startAnimation()
+            }
+        }
+    }
+
+    @objc private func handleReduceMotionChanged() {
+        if window != nil && !isHidden {
+            startAnimation()
+        }
     }
 
     override var intrinsicContentSize: CGSize { Self.dotsSize }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil {
+        if window != nil && !isHidden {
             startAnimation()
         } else {
             stopAnimation()
@@ -143,7 +163,7 @@ final class TypingBubbleDotsUIView: UIView {
 
     private func startAnimation() {
         stopAnimation()
-        if UIAccessibility.isReduceMotionEnabled {
+        if UIAccessibility.isReduceMotionEnabled || isHidden {
             elapsed = 0
             setNeedsDisplay()
             return
@@ -176,7 +196,7 @@ final class TypingBubbleDotsUIView: UIView {
         let cycle: CFTimeInterval = 1.15
         let stagger: CFTimeInterval = 0.16
         let bounceHeight: CGFloat = 5.5
-        let baselineY = bounds.midY + 2.0
+        let baselineY = bounds.midY + 1.5
         let startX = bounds.midX - spacing
 
         for i in 0..<3 {

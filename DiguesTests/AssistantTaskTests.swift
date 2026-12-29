@@ -89,4 +89,31 @@ struct AssistantTaskTests {
         let afterFresh = AssistantTaskModel.applyTick(reduced, tick: freshTick)
         #expect(afterFresh.effectivePhrases == ["Mixing pixels", "Almost done"])
     }
+
+    @Test func phraseSchedulerEnforcesDwellQueuesNewBatchesAndNeverLoops() {
+        var scheduler = TaskPhraseScheduler()
+        let first = scheduler.setBatch(["remenant dades", "lligant caps"], now: 100)
+        #expect(first.newPhrase == "remenant dades")
+        #expect(first.nextFireIn == TaskPhraseScheduler.dwellDuration(for: "remenant dades"))
+
+        // A new batch arriving 1 s later must be queued instead of interrupting the visible phrase.
+        let early = scheduler.setBatch(["buscant a internet", "filtrant resultats"], now: 101)
+        #expect(early.newPhrase == nil)
+        #expect(scheduler.displayedPhrase == "remenant dades")
+        #expect(scheduler.queuedBatch == ["buscant a internet", "filtrant resultats"])
+
+        // When the timer fires after minimum dwell, the queued batch takes over cleanly.
+        let switched = scheduler.tick(now: 105.1)
+        #expect(switched.newPhrase == "buscant a internet")
+        #expect(scheduler.queuedBatch == nil)
+
+        // Advancing to the last phrase stops calmly without looping back to index 0.
+        let last = scheduler.tick(now: 112)
+        #expect(last.newPhrase == "filtrant resultats")
+        #expect(last.nextFireIn == nil)
+
+        let afterEnd = scheduler.tick(now: 120)
+        #expect(afterEnd.newPhrase == nil)
+        #expect(scheduler.displayedPhrase == "filtrant resultats")
+    }
 }

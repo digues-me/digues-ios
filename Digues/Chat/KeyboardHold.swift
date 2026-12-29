@@ -240,7 +240,7 @@ import SwiftUI
     }
 
     private func updatePresented() {
-        let presented = keyboard > 0 || pinned || handover
+        let presented = keyboard > 0 || pinned || handover || (dismissing && (held ?? 0) > 0)
         if isPresented != presented { isPresented = presented }
     }
 
@@ -278,7 +278,7 @@ import SwiftUI
     }
 
     /// Captures the keyboard's room before a navigation pop hides the system keyboard without animation,
-    /// then glides the room down on a 0.5 s spring so the composer and history settle smoothly.
+    /// then glides the room down on a spring so the composer and history settle smoothly.
     func dismissForNavigation() {
         guard keyboard > 0, !pinned, !panelShown else { return }
         release?.cancel()
@@ -286,15 +286,17 @@ import SwiftUI
         let generation = generation
         dismissing = true
         held = keyboard
+        updatePresented()
         DispatchQueue.main.async { [weak self] in
             guard let self, generation == self.generation, dismissing else { return }
             let animates = !UIAccessibility.isReduceMotionEnabled && PowerSaving.shared.allows(.interfaceEffects)
             guard animates else {
                 dismissing = false
                 held = nil
+                updatePresented()
                 return
             }
-            let curve = HistoryInsetCurve.spring(duration: 0.5)
+            let curve = HistoryInsetCurve.spring(duration: 0.38)
             var transaction = Transaction(animation: curve.animation)
             transaction.keyboardRoom = true
             transaction.historyInsetCurve = curve
@@ -303,9 +305,13 @@ import SwiftUI
                     guard let self, generation == self.generation else { return }
                     dismissing = false
                     held = nil
+                    updatePresented()
                 }
             }
-            withTransaction(transaction) { held = 0 }
+            withTransaction(transaction) {
+                held = 0
+                updatePresented()
+            }
         }
     }
 

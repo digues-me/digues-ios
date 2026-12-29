@@ -197,7 +197,10 @@ final class ChatStore {
     }
     private var historyItemsRevision = 0
     @ObservationIgnored private var cachedHistoryItems:
-        (revision: Int, nativeRevision: Int, askRevision: Int, disappearedRevision: Int, items: [HistoryItem])?
+        (
+            revision: Int, nativeRevision: Int, askRevision: Int, taskRevision: Int, disappearedRevision: Int,
+            items: [HistoryItem]
+        )?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
 
@@ -205,14 +208,16 @@ final class ChatStore {
         let revision = historyItemsRevision
         let nativeRevision = WebxdcNativeStore.shared.revision
         let askRevision = AskStore.shared.revision
+        let taskRevision = AssistantTaskStore.shared.revision
         let disappearedRevision = DisappearedMarkerStore.shared.revision
         if let cached = cachedHistoryItems, cached.revision == revision, cached.nativeRevision == nativeRevision,
-            cached.askRevision == askRevision, cached.disappearedRevision == disappearedRevision
+            cached.askRevision == askRevision, cached.taskRevision == taskRevision,
+            cached.disappearedRevision == disappearedRevision
         {
             return cached.items
         }
         let items = buildHistoryItems()
-        cachedHistoryItems = (revision, nativeRevision, askRevision, disappearedRevision, items)
+        cachedHistoryItems = (revision, nativeRevision, askRevision, taskRevision, disappearedRevision, items)
         return items
     }
 
@@ -233,6 +238,25 @@ final class ChatStore {
         }
         guard let lower = message.fileName?.lowercased() else { return false }
         return lower.hasSuffix(".ask.xdc")
+    }
+
+    /// True while an incoming 1:1 bot `.task.xdc` card is still waiting for its opening snapshot (`seq: 1`),
+    /// preventing a generic Webxdc bubble flash before the compact native task card can render.
+    static func isPendingNativeAssistantTask(
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    ) -> Bool {
+        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
+            message.downloadState != "Failure"
+        else { return false }
+        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
+            if case .supported(.assistantTaskV1) = resolution {
+                return AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
+                    && !AssistantTaskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            }
+            return false
+        }
+        guard let lower = message.fileName?.lowercased() else { return false }
+        return lower.hasSuffix(".task.xdc")
     }
 
     private static func isSilentNativeWebxdc(
@@ -298,12 +322,15 @@ final class ChatStore {
                 } == true
             let hidden =
                 isHiddenSilentPill
-                || Self.isHiddenAuxiliaryBotCommand(
-                    message, isSingle: isSingle, isPeerBot: isPeerBot)
+                || (isWebxdcNativeBotChat
+                    && Self.isHiddenAuxiliaryBotCommand(
+                        message, isSingle: isSingle, isPeerBot: isPeerBot))
                 || Self.isSilentNativeWebxdc(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
                     pendingWebxdcIds: pendingNativeIds)
                 || Self.isPendingNativeAsk(
+                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
+                || Self.isPendingNativeAssistantTask(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
@@ -631,9 +658,7 @@ final class ChatStore {
         }
     }
 
-    /// Sends a standalone bot command (such as `/config`) without clearing the user's unsent composer draft.
-    @discardableResult
-    /// Outgoing `/config`, `/settings`, and `/sync` messages in 1:1 bot chats are hidden from the timeline and chat list.
+    /// Outgoing `/config`, `/settings`, and `/sync` messages in 1:1 `webxdc-native` bot chats are hidden from the timeline and chat list.
     nonisolated static func isHiddenAuxiliaryBotCommand(
         _ message: ChatMessage, isSingle: Bool, isPeerBot: Bool
     ) -> Bool {
@@ -642,6 +667,8 @@ final class ChatStore {
         return trimmed == "/config" || trimmed == "/settings" || trimmed == "/sync"
     }
 
+    /// Sends a standalone bot command (such as `/config`) without clearing the user's unsent composer draft.
+    @discardableResult
     func sendAuxiliaryCommand(_ text: String) async -> Bool {
         guard chat?.canSend == true, chat?.isContactRequest != true else { return false }
         do {

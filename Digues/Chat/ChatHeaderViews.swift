@@ -131,6 +131,7 @@ struct ChatHeaderToolbar: ToolbarContent {
     let onStartCall: (Bool) -> Void
     let onSetMuted: (Int64?) -> Void
     var onRequestBotConfig: (() async -> Bool)? = nil
+    @Binding var showingBotConfig: Bool
 
     @Environment(\.diguesTheme) private var theme
 
@@ -223,7 +224,8 @@ struct ChatHeaderToolbar: ToolbarContent {
                     chatId: chatId,
                     tint: theme.chrome.navBarPrimaryText,
                     messages: botMessages,
-                    onRequestConfig: onRequestBotConfig
+                    onRequestConfig: onRequestBotConfig,
+                    showingSheet: $showingBotConfig
                 )
                 .fadedForPanel(panelLift > 0, pull: panelPull, animation: panelFade)
             }

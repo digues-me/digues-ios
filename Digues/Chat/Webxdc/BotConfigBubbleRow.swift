@@ -92,8 +92,7 @@ struct BotConfigHeaderButton: View {
     let tint: Color
     let messages: () -> [ChatMessage]
     let onRequestConfig: () async -> Bool
-
-    @State private var showingSheet = false
+    @Binding var showingSheet: Bool
 
     var body: some View {
         Button {

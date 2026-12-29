@@ -142,4 +142,28 @@ struct KeyboardHoldTests {
         post(UIResponder.keyboardWillChangeFrameNotification, frame: .zero, on: center)
         #expect(!hold.isPresented)
     }
+
+    @Test func dismissForNavigationKeepsPresentedUntilGlideStarts() async throws {
+        let center = NotificationCenter()
+        let window = try makeWindow()
+        let hold = KeyboardHold(center: center, isActive: { true }, window: { window })
+
+        post(UIResponder.keyboardWillChangeFrameNotification, frame: Self.shownFrame, on: center)
+        let expectedRoom = Self.shownFrame.height - window.safeAreaInsets.bottom
+        #expect(hold.isPresented)
+
+        // Synchronously before the deferred glide begins, the system keyboard hides without animation.
+        // Holding `isPresented == true` avoids a 14pt composer inset jump on frame 1.
+        hold.dismissForNavigation()
+        post(UIResponder.keyboardWillChangeFrameNotification, frame: Self.hiddenFrame, on: center)
+        #expect(hold.held == expectedRoom)
+        #expect(hold.isPresented)
+
+        // Once the main queue runs the glide transaction, both `held` and `isPresented` drop together.
+        await withCheckedContinuation { continuation in
+            DispatchQueue.main.async { continuation.resume() }
+        }
+        #expect(hold.held == 0 || hold.held == nil)
+        #expect(!hold.isPresented)
+    }
 }

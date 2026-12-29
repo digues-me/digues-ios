@@ -10,6 +10,7 @@ import Observation
 
     private var states: [WebxdcStore.Key: AssistantTaskReducedState] = [:]
     private var chatByKey: [WebxdcStore.Key: Int] = [:]
+    private var completedLoads: Set<WebxdcStore.Key> = []
     private var stopRequestedAt: [WebxdcStore.Key: Date] = [:]
     private var stopTimedOut: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
@@ -31,6 +32,7 @@ import Observation
         for task in stopResetTasks.values { task.cancel() }
         states.removeAll()
         chatByKey.removeAll()
+        completedLoads.removeAll()
         stopRequestedAt.removeAll()
         stopTimedOut.removeAll()
         loads.removeAll()
@@ -46,6 +48,7 @@ import Observation
         accountGenerations[accountId, default: 0] &+= 1
         states = states.filter { $0.key.accountId != accountId }
         chatByKey = chatByKey.filter { $0.key.accountId != accountId }
+        completedLoads = completedLoads.filter { $0.accountId != accountId }
         stopRequestedAt = stopRequestedAt.filter { $0.key.accountId != accountId }
         stopTimedOut = stopTimedOut.filter { $0.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
@@ -57,6 +60,10 @@ import Observation
 
     func state(accountId: Int, messageId: Int) -> AssistantTaskReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
+        completedLoads.contains(WebxdcStore.Key(accountId: accountId, messageId: messageId))
     }
 
     func isStopPending(accountId: Int, messageId: Int) -> Bool {
@@ -78,9 +85,10 @@ import Observation
         return count
     }
 
-    func load(accountId: Int, chatId: Int, messageId: Int) async {
+    func load(accountId: Int, chatId: Int, messageId: Int, client: (any CoreClient)? = nil) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         chatByKey[key] = chatId
+        let resolvedClient = client ?? self.client
         let coalescer =
             loads[key]
             ?? {
@@ -89,7 +97,8 @@ import Observation
                 return c
             }()
         coalescer.run { [weak self] in
-            await self?.fetchUpdates(accountId: accountId, chatId: chatId, messageId: messageId)
+            await self?.fetchUpdates(
+                accountId: accountId, chatId: chatId, messageId: messageId, client: resolvedClient)
         }
     }
 
@@ -170,8 +179,10 @@ import Observation
         }
     }
 
-    private func fetchUpdates(accountId: Int, chatId: Int, messageId: Int) async {
-        guard let client else { return }
+    private func fetchUpdates(
+        accountId: Int, chatId: Int, messageId: Int, client explicitClient: (any CoreClient)? = nil
+    ) async {
+        guard let client = explicitClient ?? self.client else { return }
         let startAttach = attachGeneration
         let startAcct = accountGenerations[accountId] ?? 0
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
@@ -179,11 +190,18 @@ import Observation
             let raw = try await client.request(
                 "get_webxdc_status_updates", [accountId, messageId, 0], as: String.self)
             guard attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct else { return }
+            completedLoads.insert(key)
             guard let data = raw.data(using: .utf8),
                 let updates = try JSONSerialization.jsonObject(with: data) as? [[String: Any]]
-            else { return }
+            else {
+                revision &+= 1
+                return
+            }
             let reduced = AssistantTaskModel.reduce(updates)
-            guard let snap = reduced.snapshot else { return }
+            guard let snap = reduced.snapshot else {
+                revision &+= 1
+                return
+            }
             let prev = states[key]
             chatByKey[key] = chatId
 

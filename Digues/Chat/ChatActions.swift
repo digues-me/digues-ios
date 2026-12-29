@@ -85,6 +85,8 @@ import SwiftUI
     var chatSeed: () -> ChatListItem? = { nil }
     /// Requests a fresh `/config` card from the bot; returns true when the message was queued.
     var requestBotConfig: () async -> Bool = { false }
+    /// Opens the bot settings sheet (discovering any open card or requesting `/config` automatically).
+    var openBotConfig: () -> Void = {}
     /// True when the user can send messages or status updates in this chat (false for unaccepted contact requests).
     var canSend: () -> Bool = { true }
 

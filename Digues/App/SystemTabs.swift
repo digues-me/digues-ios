@@ -346,17 +346,19 @@ final class TabNavigationController: UINavigationController, UINavigationControl
         }
     }
 
-    /// Back to a root whose own view draws the header (no `UINavigationBar`): attach a pixel-exact copy of the
-    /// leaving screen's bar to `from.view` so it slides 1:1 with the screen with zero vertical jump or glass pop.
-    /// The copy is the whole bar region with the content under it, so glass shadows aren't clipped and, being opaque,
-    /// it hides the real bar it overlaps for a frame on a cancelled swipe instead of drawing the glass twice.
+    /// Back to a root whose own view draws the header (no `UINavigationBar`): attach a transparent snapshot of the
+    /// leaving screen's navigation bar (padded vertically so glass shadows aren't clipped) to `from.view` so it slides
+    /// 1:1 with the screen without freezing chat content that moves underneath it (e.g. during keyboard dismissal).
     private func slideBarLeaving(_ from: UIViewController, coordinator: UIViewControllerTransitionCoordinator) {
-        let region = CGRect(x: 0, y: 0, width: view.bounds.width, height: navigationBar.frame.maxY + 24)
-        guard let leaving = view.resizableSnapshotView(from: region, afterScreenUpdates: false, withCapInsets: .zero) else {
+        let barRegion = navigationBar.bounds.insetBy(dx: 0, dy: -24)
+        guard
+            let leaving = navigationBar.resizableSnapshotView(
+                from: barRegion, afterScreenUpdates: false, withCapInsets: .zero)
+        else {
             setNavigationBarHidden(true, animated: true)
             return
         }
-        leaving.frame = from.view.convert(region, from: view)
+        leaving.frame = from.view.convert(barRegion, from: navigationBar)
         leaving.isUserInteractionEnabled = false
         from.view.addSubview(leaving)
         let inset = from.additionalSafeAreaInsets
@@ -373,10 +375,13 @@ final class TabNavigationController: UINavigationController, UINavigationControl
                 self?.poppingToRoot = false
             }
             if context.isCancelled {
-                // The real bar draws its items a frame after it shows; its copy stays until then.
-                DispatchQueue.main.async { leaving.removeFromSuperview() }
-                guard let self, barSwaps == swap else { return }
+                guard let self, barSwaps == swap else {
+                    leaving.removeFromSuperview()
+                    return
+                }
                 setNavigationBarHidden(false, animated: false)
+                navigationBar.layoutIfNeeded()
+                leaving.removeFromSuperview()
             } else {
                 leaving.removeFromSuperview()
             }

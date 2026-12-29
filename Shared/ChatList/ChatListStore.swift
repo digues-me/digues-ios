@@ -332,19 +332,28 @@ final class ChatListStore {
         return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
     }
 
-    /// Finds the newest visible message before a silent bot pack so the chat list doesn't display "Bot Avatar" or "📱 Bot Avatar".
-    /// Returns nil on RPC failure so a transient read error is never cached as an empty preview.
-    private func isSingleBotChat(chatId: Int) async -> Bool {
+    /// Returns nil on RPC failure so a transient read error is never cached as an ordinary message preview.
+    private func isSingleWebxdcNativeBotChat(chatId: Int) async -> Bool? {
         guard let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
-        else { return false }
+        else { return nil }
+        var isBot = false
         for contactId in contactIds where contactId > 9 {
-            if (try? await client.peerContact(accountId: accountId, contactId: contactId))?.isBot == true {
-                return true
+            guard let peer = try? await client.peerContact(accountId: accountId, contactId: contactId) else {
+                return nil
+            }
+            if peer.isBot {
+                isBot = true
+                break
             }
         }
-        return false
+        guard isBot else { return false }
+        return PresenceStore.shared.hasNativeSupport(accountId: accountId, chatId: chatId)
+            || BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
+            || BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId) != nil
     }
 
+    /// Finds the newest visible message before a silent bot pack so the chat list doesn't display "Bot Avatar" or "📱 Bot Avatar".
+    /// Returns nil on RPC failure so a transient read error is never cached as an empty preview.
     private func previousVisibleSummary(in chatId: Int, before messageId: Int) async -> (
         text: String, media: ChatListMediaPreview?, isAnchorOnly: Bool
     )? {
@@ -440,17 +449,24 @@ final class ChatListStore {
                     guard case .message(let message) = result else { continue }
                     let coreSummary = coreSummaries[msgId] ?? ""
                     let isHiddenSilent: Bool
+                    var failedBotCheck = false
                     if singleIds.contains(msgId) {
                         if await WebxdcNativeStore.isSilentApp(message, client: client, accountId: accountId) {
                             isHiddenSilent = true
                         } else if ChatStore.isHiddenAuxiliaryBotCommand(message, isSingle: true, isPeerBot: true) {
-                            isHiddenSilent = await isSingleBotChat(chatId: message.chatId)
+                            if let isNativeBot = await isSingleWebxdcNativeBotChat(chatId: message.chatId) {
+                                isHiddenSilent = isNativeBot
+                            } else {
+                                isHiddenSilent = false
+                                failedBotCheck = true
+                            }
                         } else {
                             isHiddenSilent = false
                         }
                     } else {
                         isHiddenSilent = false
                     }
+                    if failedBotCheck { continue }
                     if isHiddenSilent {
                         if let fallback = await previousVisibleSummary(in: message.chatId, before: msgId) {
                             if message.isPendingWebxdcPreMessage {
