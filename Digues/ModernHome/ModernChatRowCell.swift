@@ -142,6 +142,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         avatarInitials.translatesAutoresizingMaskIntoConstraints = false
         avatarInitials.textAlignment = .center
         avatarInitials.textColor = .white
+        avatarInitials.adjustsFontSizeToFitWidth = true
+        avatarInitials.minimumScaleFactor = 0.6
 
         avatarContainer.addSubview(avatarInitials)
         avatarContainer.addSubview(avatarImageView)
@@ -303,6 +305,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
             avatarInitials.centerXAnchor.constraint(equalTo: avatarContainer.centerXAnchor),
             avatarInitials.centerYAnchor.constraint(equalTo: avatarContainer.centerYAnchor),
+            avatarInitials.leadingAnchor.constraint(greaterThanOrEqualTo: avatarContainer.leadingAnchor, constant: 6),
+            avatarInitials.trailingAnchor.constraint(lessThanOrEqualTo: avatarContainer.trailingAnchor, constant: -6),
 
             mediaThumbWidth,
             mediaThumbHeight,

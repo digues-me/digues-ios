@@ -8,6 +8,7 @@ struct ReplyQuoteView: View {
     var sharpTop = false
     var sharpBottom = true
     @Environment(\.diguesTheme) private var theme
+    @Environment(\.groupAvatarPalette) private var groupAvatarPalette
     @Environment(\.chatActions) private var actions
     @Environment(RowEntrance.self) private var entrance: RowEntrance?
 
@@ -113,8 +114,14 @@ struct ReplyQuoteView: View {
     }
 
     private var accent: Color {
-        isOutgoing
-            ? theme.bubbles.outgoingAccentText : (Color(coreHex: quote.authorDisplayColor) ?? theme.bubbles.incomingAccentText)
+        if isOutgoing { return theme.bubbles.outgoingAccentText }
+        if let hue = groupAvatarPalette.hue(forDisplayName: quote.authorDisplayName, coreColor: quote.authorDisplayColor) {
+            let base = DiguesAvatarPalette.senderNameHex(forHueDegrees: hue, isDark: theme.isDark)
+            let clamped = NewDesignThemeCatalog.ensureMinimumContrast(
+                base, against: [theme.bubbles.incomingFill.rgbHex], minRatio: 4.5, isDark: theme.isDark)
+            return Color(hex: clamped)
+        }
+        return Color(coreHex: quote.authorDisplayColor) ?? theme.bubbles.incomingAccentText
     }
 }
 

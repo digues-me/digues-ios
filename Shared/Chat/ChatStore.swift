@@ -20,6 +20,8 @@ final class ChatStore {
     private(set) var peer: PeerContact?
     /// Chat members resolved during load, shared by mentions and bot commands so frame 0 needs no extra RPCs.
     private(set) var members: [PeerContact] = []
+    /// Anti-collision avatar and sender-name hues for group chats, updated alongside `members` and `messages`.
+    private(set) var groupAvatarPalette = GroupAvatarPalette()
     /// Contact ids last resolved into `members`, so routine message reloads don't refetch unchanged group rosters.
     private var resolvedMemberIds: [Int]?
     /// Pinned messages, oldest first (core order).
@@ -1531,6 +1533,7 @@ final class ChatStore {
             // Publish pinned and messages together so the pinned bar never shifts the history after frame 0.
             if let resolvedPins { pinned = resolvedPins }
             messages = loaded + sending
+            rebuildGroupAvatarPalette()
             historyReadError = nil
             error = nil
             if loaded.contains(where: \.isViewOnce) {
@@ -1549,6 +1552,21 @@ final class ChatStore {
             historyReadError = error.localizedDescription
             self.error = error.localizedDescription
         }
+    }
+
+    private func rebuildGroupAvatarPalette() {
+        guard chat?.chatType == "Group" else {
+            if !groupAvatarPalette.isEmpty { groupAvatarPalette = GroupAvatarPalette() }
+            return
+        }
+        let currentMembers = members.map {
+            GroupAvatarPalette.Member(id: $0.id, coreColor: $0.color, displayName: $0.displayName)
+        }
+        let senders = messages.map {
+            GroupAvatarPalette.Member(id: $0.sender.id, coreColor: $0.sender.color, displayName: $0.sender.displayName)
+        }
+        let next = GroupAvatarPalette(members: currentMembers, fallbackSenders: senders)
+        if next != groupAvatarPalette { groupAvatarPalette = next }
     }
 
     // MARK: - vCards

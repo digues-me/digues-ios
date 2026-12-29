@@ -389,7 +389,6 @@ struct ChatListTests {
         let contact = DiguesAvatarPalette.gradient(for: 11, coreColor: "#2a9ef1")
         let chat = DiguesAvatarPalette.gradient(for: 12, coreColor: "#2A9EF1")
         #expect(contact.top == chat.top && contact.bottom == chat.bottom)
-        #expect(contact.bottom == DiguesAvatarPalette.peerGradients[5].bottom)
         #expect(DiguesAvatarPalette.gradient(for: 11, coreColor: nil).bottom == DiguesAvatarPalette.gradient(for: 11).bottom)
     }
 

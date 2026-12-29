@@ -8,6 +8,7 @@ public struct AvatarView: View {
 
     private let style: DiguesAvatarStyle
     private let coreColor: String?
+    private let overrideHue: Double?
     private let name: String
     private let image: UIImage?
     private let size: CGFloat
@@ -18,6 +19,7 @@ public struct AvatarView: View {
         id: Int,
         name: String,
         coreColor: String? = nil,
+        overrideHue: Double? = nil,
         image: UIImage? = nil,
         size: CGFloat = DiguesMetrics.ChatList.avatarSize,
         isOnline: Bool = false,
@@ -25,6 +27,7 @@ public struct AvatarView: View {
     ) {
         self.style = .peer(id: id)
         self.coreColor = coreColor
+        self.overrideHue = overrideHue
         self.name = name
         self.image = image
         self.size = size
@@ -42,6 +45,7 @@ public struct AvatarView: View {
     ) {
         self.style = style
         self.coreColor = nil
+        self.overrideHue = nil
         self.name = name
         self.image = image
         self.size = size
@@ -129,7 +133,11 @@ public struct AvatarView: View {
     private var gradientColors: (top: Color, bottom: Color) {
         switch style {
         case .peer(let id):
-            DiguesAvatarPalette.gradient(for: id, coreColor: coreColor)
+            if let overrideHue {
+                DiguesAvatarPalette.gradient(forHueDegrees: overrideHue)
+            } else {
+                DiguesAvatarPalette.gradient(for: id, coreColor: coreColor)
+            }
         case .deviceMessages:
             accentGradient
         case .savedMessages:

@@ -199,7 +199,8 @@ private struct ChatScreenContent: View {
                     if older { store.loadOlder() } else { store.loadNewer() }
                 },
                 messageAppearance: chatMessageAppearance,
-                mentions: effectiveMentions, botSenderIds: Set(bots.map(\.id)), keyboardRoom: keyboardHold.held ?? 0,
+                mentions: effectiveMentions, groupAvatarPalette: store.groupAvatarPalette,
+                botSenderIds: Set(bots.map(\.id)), keyboardRoom: keyboardHold.held ?? 0,
                 saveLinks: store.saveLinks,
                 selectedIds: selectedMessageIds,
                 onToggleSelection: { ids in

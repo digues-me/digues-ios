@@ -24,6 +24,7 @@ struct MessageRow: View {
     @Environment(\.chatActions) private var actions
     @Environment(\.historyMentions) private var mentions
     @Environment(\.historyLinksCommands) private var linksCommands
+    @Environment(\.groupAvatarPalette) private var groupAvatarPalette
     @Environment(RowEntrance.self) private var entrance: RowEntrance?
     @AppStorage(LinkPreviewStore.enabledKey) private var linkPreviewsEnabled = false
     @AppStorage(PastedLinkCleaner.receivedKey) private var cleansReceivedLinks = false
@@ -220,6 +221,7 @@ struct MessageRow: View {
                 } label: {
                     AvatarView(
                         id: message.sender.id, name: senderName, coreColor: message.sender.color,
+                        overrideHue: groupAvatarPalette.hue(for: message.sender.id),
                         image: message.sender.profileImage.flatMap { UIImage.downsampled(contentsOfFile: $0, maxPixelSize: 300) },
                         size: DiguesMetrics.Bubble.groupAvatarSize
                     )
@@ -638,6 +640,12 @@ struct MessageRow: View {
     private var mediaPosition: BubbleMergePosition { effectivePosition }
 
     private var senderNameColor: Color {
+        if let hue = groupAvatarPalette.hue(for: message.sender.id) {
+            let base = DiguesAvatarPalette.senderNameHex(forHueDegrees: hue, isDark: theme.isDark)
+            let clamped = NewDesignThemeCatalog.ensureMinimumContrast(
+                base, against: [theme.bubbles.incomingFill.rgbHex], minRatio: 4.5, isDark: theme.isDark)
+            return Color(hex: clamped)
+        }
         if let hex = UInt32(message.sender.color.trimmingCharacters(in: CharacterSet(charactersIn: "# ")), radix: 16) {
             let clamped = NewDesignThemeCatalog.ensureMinimumContrast(
                 hex, against: [theme.bubbles.incomingFill.rgbHex], minRatio: 4.5, isDark: theme.isDark)

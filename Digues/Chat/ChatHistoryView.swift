@@ -44,6 +44,7 @@ struct ChatHistoryView: UIViewControllerRepresentable {
     @AppStorage(PastedLinkCleaner.receivedKey) private var cleansReceivedLinks = false
     var messageAppearance = MessageAppearanceStore.shared.appearance
     var mentions = MentionRoster()
+    var groupAvatarPalette = GroupAvatarPalette()
     var botSenderIds: Set<Int> = []
     /// Room held under the composer beyond the home indicator: the sticker panel's, which the keyboard guide misses.
     var keyboardRoom: CGFloat = 0
@@ -71,6 +72,7 @@ struct ChatHistoryView: UIViewControllerRepresentable {
         controller.filterRevision = TrackingFilterStore.shared.revision
         controller.messageAppearance = messageAppearance
         controller.mentions = mentions
+        controller.groupAvatarPalette = groupAvatarPalette
         controller.botSenderIds = botSenderIds
         controller.keyboardRoom = keyboardRoom
         controller.appOpenURL = context.environment.openURL
@@ -250,6 +252,9 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     }
     var mentions = MentionRoster() {
         didSet { if mentions != oldValue { mentionsChanged = true } }
+    }
+    var groupAvatarPalette = GroupAvatarPalette() {
+        didSet { if groupAvatarPalette != oldValue { refreshPresentation = true } }
     }
     var botSenderIds: Set<Int> = [] {
         didSet { if botSenderIds != oldValue { botSenderIdsChanged = true } }
@@ -655,6 +660,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             .environment(\.historyRowId, id)
             .environment(\.historySearchQuery, query)
             .environment(\.historyMentions, mentions)
+            .environment(\.groupAvatarPalette, groupAvatarPalette)
             .environment(\.historyLinksCommands, rowLinksCommands)
             .environment(\.chatActions, actions)
             .environment(\.diguesTheme, theme)
