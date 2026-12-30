@@ -159,6 +159,28 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
+    private var nativeFormState: FormReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .formV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = FormStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
+    private var nativeTerminalState: TerminalReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .terminalV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = TerminalStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
@@ -181,6 +203,20 @@ struct WebxdcBubbleRow<Meta: View>: View {
             } else if let nativeAssistantTaskState {
                 AssistantTaskBubbleRow(
                     message: message, state: nativeAssistantTaskState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeFormState {
+                FormBubbleRow(
+                    message: message, state: nativeFormState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeTerminalState {
+                TerminalBubbleRow(
+                    message: message, state: nativeTerminalState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
@@ -214,6 +250,14 @@ struct WebxdcBubbleRow<Meta: View>: View {
             {
                 await AssistantTaskStore.shared.load(
                     accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
+            } else if nativeType == .formV1,
+                WebxdcNativeTrust.allows(.formV1, in: nativeTrustContext)
+            {
+                await FormStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            } else if nativeType == .terminalV1,
+                WebxdcNativeTrust.allows(.terminalV1, in: nativeTrustContext)
+            {
+                await TerminalStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {
