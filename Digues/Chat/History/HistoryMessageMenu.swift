@@ -197,15 +197,17 @@ final class HistoryMessageMenu: UIViewController {
                 actions.saveAttachment(message)
             }
         }
-        if !textBlocks.isEmpty {
+        if let selectableText = MessageTextSelection.fullSelectableText(for: message, fallbackBlocks: textBlocks) {
             addRow(
                 String(
                     localized: "Select Text",
                     comment: "Message context menu: select part of the message text to copy"),
-                icon: "character.cursor.ibeam",
-                keepsMenuOpen: true
-            ) { [weak self] in
-                self?.beginTextSelection()
+                icon: "character.cursor.ibeam"
+            ) { [selectionTheme] in
+                guard let presenter = UIApplication.shared.topViewController else { return }
+                let nav = SelectTextSheetController.makePresentationController(
+                    text: selectableText, accentColor: selectionTheme.knob)
+                presenter.present(nav, animated: true)
             }
         }
         if MarkdownDocument.isRichMessage(message.text) {
@@ -414,7 +416,7 @@ final class HistoryMessageMenu: UIViewController {
     @discardableResult
     private func addRow(
         _ title: String, icon: String, secondary: Bool = false, red: Bool = false, destructive: Bool = false,
-        immediate: Bool = false, keepsMenuOpen: Bool = false, action: @escaping () -> Void
+        immediate: Bool = false, action: @escaping () -> Void
     ) -> UIButton {
         let button = UIButton(type: .system)
         button.accessibilityLabel = title
@@ -476,7 +478,7 @@ final class HistoryMessageMenu: UIViewController {
             }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         button.addAction(
             UIAction { [weak self] _ in
-                if destructive || keepsMenuOpen {
+                if destructive {
                     action()
                 } else if immediate {
                     // Enter selection while the menu fades out so the normal bars never flash back in between.
@@ -511,13 +513,23 @@ final class HistoryMessageMenu: UIViewController {
         let minimumPreview = min(source.height, 44, safe.height / 3)
         let cardHeight = min(fullCardHeight, max(1, safe.height - stripHeight - 18 - 8 - minimumPreview))
         let room = max(1, safe.height - cardHeight - stripHeight - 18 - 8)
-        let scale = min(1, room / max(source.height, 1), safe.width / max(source.width, 1))
-        let size = CGSize(width: source.width * scale, height: source.height * scale)
+        let previewScale = min(1, room / max(source.height, 1), safe.width / max(source.width, 1))
+        // When selecting text directly on a scaled-down bubble, expand back toward full readable size.
+        let activeScale =
+            isTextSelectionActive
+            ? min(1, max(1, safe.height - 96) / max(source.height, 1), safe.width / max(source.width, 1))
+            : previewScale
+        let size = CGSize(width: source.width * activeScale, height: source.height * activeScale)
         func alignedX(_ width: CGFloat) -> CGFloat {
             let target = message.isOutgoing ? source.maxX - width : source.minX
             return min(max(safe.minX, target), safe.maxX - width)
         }
-        let y = min(max(safe.minY + stripHeight + 18, source.minY), safe.maxY - cardHeight - 8 - size.height)
+        let y: CGFloat
+        if isTextSelectionActive {
+            y = min(max(safe.minY + 56, safe.midY - size.height / 2), max(safe.minY + 56, safe.maxY - size.height - 16))
+        } else {
+            y = min(max(safe.minY + stripHeight + 18, source.minY), safe.maxY - cardHeight - 8 - size.height)
+        }
         let bubble = CGRect(origin: CGPoint(x: alignedX(size.width), y: y), size: size)
         place(imageView, bubble)
         textSelectionView?.updateGeometry(bubbleRect: bubble, containerBounds: view.bounds, safeArea: area)
@@ -691,8 +703,17 @@ final class HistoryMessageMenu: UIViewController {
         for panel in panels {
             panel.isUserInteractionEnabled = !active
         }
-        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+        view.setNeedsLayout()
+        let changes = {
+            self.view.layoutIfNeeded()
             for panel in panels { panel.alpha = active ? 0 : 1 }
+        }
+        if Self.reducesMotion {
+            UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseOut], animations: changes)
+        } else {
+            UIView.animate(
+                springDuration: 0.34, bounce: 0.06, initialSpringVelocity: 0, delay: 0,
+                options: [.beginFromCurrentState, .allowUserInteraction], animations: changes)
         }
     }
 
