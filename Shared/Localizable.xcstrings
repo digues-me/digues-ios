@@ -298059,16 +298059,28 @@
     },
     "%@: %@": {
       "localizations": {
-        "en": {
+        "ar": {
           "stringUnit": {
-            "state": "new",
-            "value": "%1$@: %2$@"
+            "state": "translated",
+            "value": "%@: %@"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@: %2$@"
           }
         },
         "es": {
@@ -298083,16 +298095,10 @@
             "value": "%@: %@"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ : %@"
           }
         },
         "fr": {
@@ -298101,43 +298107,13 @@
             "value": "%@ : %@"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
           }
         },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "tr": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
@@ -298149,13 +298125,73 @@
             "value": "%@: %@"
           }
         },
-        "vi": {
+        "it": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
           }
         },
-        "hi": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %@"
+          }
+        },
+        "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "%@: %@"
@@ -298172,51 +298208,27 @@
             "state": "translated",
             "value": "%@：%@"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@：%@"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@: %@"
-          }
         }
       }
     },
     "%lld fields": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحقول: %lld"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld camps"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Felder"
           }
         },
         "es": {
@@ -298231,16 +298243,10 @@
             "value": "%lld eremu"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld campos"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld camps"
+            "value": "%lld فیلد"
           }
         },
         "fr": {
@@ -298249,46 +298255,16 @@
             "value": "%lld champs"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld campi"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld câmpuri"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld campos"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld Felder"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld velden"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pola: %lld"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld alan"
+            "value": "%lld फ़ील्ड"
           }
         },
         "id": {
@@ -298297,16 +298273,76 @@
             "value": "%lld kolom"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld campi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld項目"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "필드 %lld개"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld velden"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld camps"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pola: %lld"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld campos"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld câmpuri"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полей: %lld"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld alan"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Полів: %lld"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld trường"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld फ़ील्ड"
           }
         },
         "zh-Hans": {
@@ -298320,51 +298356,27 @@
             "state": "translated",
             "value": "%lld 個欄位"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld項目"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Полів: %lld"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Полей: %lld"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "필드 %lld개"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الحقول: %lld"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld فیلد"
-          }
         }
       }
     },
     "Close terminal": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق الطرفية"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Tanca el terminal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal schließen"
           }
         },
         "es": {
@@ -298379,16 +298391,10 @@
             "value": "Itxi terminala"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pechar terminal"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tampar lo terminal"
+            "value": "بستن ترمینال"
           }
         },
         "fr": {
@@ -298397,46 +298403,16 @@
             "value": "Fermer le terminal"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiudi terminale"
+            "value": "Pechar terminal"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Închide terminalul"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fechar terminal"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal schließen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal sluiten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zamknij terminal"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminali kapat"
+            "value": "टर्मिनल बंद करें"
           }
         },
         "id": {
@@ -298445,16 +298421,76 @@
             "value": "Tutup terminal"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudi terminale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルを閉じる"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널 닫기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal sluiten"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampar lo terminal"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknij terminal"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar terminal"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închide terminalul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть терминал"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminali kapat"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити термінал"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đóng terminal"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टर्मिनल बंद करें"
           }
         },
         "zh-Hans": {
@@ -298468,51 +298504,27 @@
             "state": "translated",
             "value": "關閉終端機"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナルを閉じる"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрити термінал"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрыть терминал"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널 닫기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إغلاق الطرفية"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بستن ترمینال"
-          }
         }
       }
     },
     "Close terminal?": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق الطرفية؟"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Vols tancar el terminal?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal schließen?"
           }
         },
         "es": {
@@ -298527,16 +298539,10 @@
             "value": "Terminala itxi?"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pechar o terminal?"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tampar lo terminal ?"
+            "value": "ترمینال بسته شود؟"
           }
         },
         "fr": {
@@ -298545,46 +298551,16 @@
             "value": "Fermer le terminal ?"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chiudere il terminale?"
+            "value": "Pechar o terminal?"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Închizi terminalul?"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fechar o terminal?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal schließen?"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal sluiten?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zamknąć terminal?"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal kapatılsın mı?"
+            "value": "टर्मिनल बंद करें?"
           }
         },
         "id": {
@@ -298593,16 +298569,76 @@
             "value": "Tutup terminal?"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chiudere il terminale?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルを閉じますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널을 닫을까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal sluiten?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tampar lo terminal ?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zamknąć terminal?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fechar o terminal?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Închizi terminalul?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрыть терминал?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal kapatılsın mı?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Закрити термінал?"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đóng terminal?"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टर्मिनल बंद करें?"
           }
         },
         "zh-Hans": {
@@ -298616,51 +298652,27 @@
             "state": "translated",
             "value": "關閉終端機？"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナルを閉じますか？"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрити термінал?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Закрыть терминал?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널을 닫을까요?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إغلاق الطرفية؟"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ترمینال بسته شود؟"
-          }
         }
       }
     },
     "Control active": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "التحكم نشط"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Control actiu"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steuerung aktiv"
           }
         },
         "es": {
@@ -298675,16 +298687,10 @@
             "value": "Kontrola aktibo"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Control activo"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Contraròtle actiu"
+            "value": "کنترل فعال"
           }
         },
         "fr": {
@@ -298693,46 +298699,16 @@
             "value": "Contrôle actif"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controllo attivo"
+            "value": "Control activo"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Control activ"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controlo ativo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Steuerung aktiv"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bediening actief"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sterowanie aktywne"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Denetim etkin"
+            "value": "नियंत्रण सक्रिय"
           }
         },
         "id": {
@@ -298741,16 +298717,76 @@
             "value": "Kontrol aktif"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controllo attivo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作中"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제어 활성"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bediening actief"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contraròtle actiu"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sterowanie aktywne"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlo ativo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control activ"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Управление активно"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Denetim etkin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Керування активне"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang điều khiển"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नियंत्रण सक्रिय"
           }
         },
         "zh-Hans": {
@@ -298764,51 +298800,27 @@
             "state": "translated",
             "value": "控制已啟用"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "操作中"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Керування активне"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Управление активно"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "제어 활성"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "التحكم نشط"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "کنترل فعال"
-          }
         }
       }
     },
     "Exited %lld": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهى (%lld)"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Sortida %lld"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beendet (%lld)"
           }
         },
         "es": {
@@ -298823,16 +298835,10 @@
             "value": "Irteera %lld"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finalizado (%lld)"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sortida %lld"
+            "value": "خروج (%lld)"
           }
         },
         "fr": {
@@ -298841,46 +298847,16 @@
             "value": "Terminé (%lld)"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminato (%lld)"
+            "value": "Finalizado (%lld)"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ieșire %lld"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminado (%lld)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Beendet (%lld)"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Afgesloten (%lld)"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zakończono (%lld)"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Çıkış %lld"
+            "value": "समाप्त (%lld)"
           }
         },
         "id": {
@@ -298889,16 +298865,76 @@
             "value": "Keluar %lld"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminato (%lld)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "終了 (%lld)"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "종료됨 (%lld)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afgesloten (%lld)"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortida %lld"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zakończono (%lld)"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminado (%lld)"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ieșire %lld"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершено (%lld)"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Çıkış %lld"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Завершено (%lld)"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đã thoát (%lld)"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "समाप्त (%lld)"
           }
         },
         "zh-Hans": {
@@ -298912,51 +298948,27 @@
             "state": "translated",
             "value": "已結束 (%lld)"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "終了 (%lld)"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завершено (%lld)"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Завершено (%lld)"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "종료됨 (%lld)"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "انتهى (%lld)"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خروج (%lld)"
-          }
         }
       }
     },
     "Fill in": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعبئة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Emplena"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ausfüllen"
           }
         },
         "es": {
@@ -298971,16 +298983,10 @@
             "value": "Bete"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cubrir"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Emplenar"
+            "value": "تکمیل"
           }
         },
         "fr": {
@@ -298989,46 +298995,16 @@
             "value": "Remplir"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Compila"
+            "value": "Cubrir"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completează"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Preencher"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausfüllen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Invullen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wypełnij"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Doldur"
+            "value": "भरें"
           }
         },
         "id": {
@@ -299037,16 +299013,76 @@
             "value": "Isi"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compila"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "입력"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invullen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emplenar"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wypełnij"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preencher"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completează"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заполнить"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doldur"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заповнити"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Điền"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "भरें"
           }
         },
         "zh-Hans": {
@@ -299060,51 +299096,27 @@
             "state": "translated",
             "value": "填寫"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "入力"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заповнити"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заполнить"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "입력"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تعبئة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تکمیل"
-          }
         }
       }
     },
     "Form": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نموذج"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Formulari"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formular"
           }
         },
         "es": {
@@ -299119,16 +299131,10 @@
             "value": "Inprimakia"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Formulario"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formulari"
+            "value": "فرم"
           }
         },
         "fr": {
@@ -299137,46 +299143,16 @@
             "value": "Formulaire"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modulo"
+            "value": "Formulario"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Formular"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formulário"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formular"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formulier"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Formularz"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Form"
+            "value": "फ़ॉर्म"
           }
         },
         "id": {
@@ -299185,16 +299161,76 @@
             "value": "Formulir"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modulo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォーム"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "양식"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formulier"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formulari"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formularz"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formulário"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Formular"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Форма"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Form"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Форма"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Biểu mẫu"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "फ़ॉर्म"
           }
         },
         "zh-Hans": {
@@ -299208,51 +299244,27 @@
             "state": "translated",
             "value": "表單"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "フォーム"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Форма"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Форма"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "양식"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نموذج"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فرم"
-          }
         }
       }
     },
     "Larger text": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نص أكبر"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Text més gran"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größerer Text"
           }
         },
         "es": {
@@ -299267,16 +299279,10 @@
             "value": "Testu handiagoa"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texto máis grande"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tèxte mai grand"
+            "value": "متن بزرگ‌تر"
           }
         },
         "fr": {
@@ -299285,46 +299291,16 @@
             "value": "Texte plus grand"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testo più grande"
+            "value": "Texto máis grande"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text mai mare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto maior"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Größerer Text"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Grotere tekst"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Większy tekst"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daha büyük metin"
+            "value": "बड़ा टेक्स्ट"
           }
         },
         "id": {
@@ -299333,16 +299309,76 @@
             "value": "Teks lebih besar"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo più grande"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字を大きく"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 크게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grotere tekst"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tèxte mai grand"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Większy tekst"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto maior"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text mai mare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Крупнее текст"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha büyük metin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Більший текст"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cỡ chữ lớn hơn"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बड़ा टेक्स्ट"
           }
         },
         "zh-Hans": {
@@ -299356,51 +299392,27 @@
             "state": "translated",
             "value": "放大字體"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字を大きく"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Більший текст"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Крупнее текст"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "텍스트 크게"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نص أكبر"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متن بزرگ‌تر"
-          }
         }
       }
     },
     "Live · Control": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مباشر · تحكم"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "En directe · Control"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Steuerung"
           }
         },
         "es": {
@@ -299415,16 +299427,10 @@
             "value": "Zuzenean · Kontrola"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "En directo · Control"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En dirècte · Contraròtle"
+            "value": "زنده · کنترل"
           }
         },
         "fr": {
@@ -299433,46 +299439,16 @@
             "value": "En direct · Contrôle"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "In diretta · Controllo"
+            "value": "En directo · Control"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live · Control"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em direto · Controlo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Steuerung"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Bediening"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na żywo · Sterowanie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canlı · Denetim"
+            "value": "लाइव · नियंत्रण"
           }
         },
         "id": {
@@ -299481,16 +299457,76 @@
             "value": "Langsung · Kontrol"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diretta · Controllo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ · 操作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 · 제어"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Bediening"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En dirècte · Contraròtle"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na żywo · Sterowanie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em direto · Controlo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Control"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В эфире · Управление"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı · Denetim"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наживо · Керування"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Trực tiếp · Điều khiển"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लाइव · नियंत्रण"
           }
         },
         "zh-Hans": {
@@ -299504,51 +299540,27 @@
             "state": "translated",
             "value": "即時 · 控制"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブ · 操作"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наживо · Керування"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В эфире · Управление"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실시간 · 제어"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مباشر · تحكم"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "زنده · کنترل"
-          }
         }
       }
     },
     "Live · View only": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مباشر · عرض فقط"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "En directe · Només lectura"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Nur lesen"
           }
         },
         "es": {
@@ -299563,16 +299575,10 @@
             "value": "Zuzenean · Ikusteko soilik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "En directo · Só lectura"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "En dirècte · Lectura sola"
+            "value": "زنده · فقط مشاهده"
           }
         },
         "fr": {
@@ -299581,46 +299587,16 @@
             "value": "En direct · Lecture seule"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "In diretta · Solo lettura"
+            "value": "En directo · Só lectura"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live · Doar vizualizare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Em direto · Só leitura"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Nur lesen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Live · Alleen bekijken"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Na żywo · Tylko podgląd"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Canlı · Yalnızca görüntüleme"
+            "value": "लाइव · केवल देखें"
           }
         },
         "id": {
@@ -299629,16 +299605,76 @@
             "value": "Langsung · Hanya lihat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In diretta · Solo lettura"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブ · 閲覧のみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실시간 · 보기 전용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Alleen bekijken"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En dirècte · Lectura sola"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Na żywo · Tylko podgląd"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Em direto · Só leitura"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Live · Doar vizualizare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В эфире · Только просмотр"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canlı · Yalnızca görüntüleme"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Наживо · Лише перегляд"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Trực tiếp · Chỉ xem"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लाइव · केवल देखें"
           }
         },
         "zh-Hans": {
@@ -299652,51 +299688,27 @@
             "state": "translated",
             "value": "即時 · 僅檢視"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ライブ · 閲覧のみ"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Наживо · Лише перегляд"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "В эфире · Только просмотр"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실시간 · 보기 전용"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مباشر · عرض فقط"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "زنده · فقط مشاهده"
-          }
         }
       }
     },
     "No": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "No"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein"
           }
         },
         "es": {
@@ -299711,16 +299723,10 @@
             "value": "Ez"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Non"
+            "value": "خیر"
           }
         },
         "fr": {
@@ -299729,46 +299735,16 @@
             "value": "Non"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "No"
+            "value": "Non"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nu"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Não"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nee"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nie"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hayır"
+            "value": "नहीं"
           }
         },
         "id": {
@@ -299777,16 +299753,76 @@
             "value": "Tidak"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いいえ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아니요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nee"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Não"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Нет"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hayır"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ні"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Không"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "नहीं"
           }
         },
         "zh-Hans": {
@@ -299800,51 +299836,27 @@
             "state": "translated",
             "value": "否"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "いいえ"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ні"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Нет"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "아니요"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لا"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "خیر"
-          }
         }
       }
     },
     "Open link?": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح الرابط؟"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Vols obrir l'enllaç?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link öffnen?"
           }
         },
         "es": {
@@ -299859,16 +299871,10 @@
             "value": "Esteka ireki?"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir a ligazón?"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dobrir lo ligam ?"
+            "value": "پیوند باز شود؟"
           }
         },
         "fr": {
@@ -299877,46 +299883,16 @@
             "value": "Ouvrir le lien ?"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aprire il link?"
+            "value": "Abrir a ligazón?"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deschizi linkul?"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir a ligação?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link öffnen?"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Link openen?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otworzyć link?"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bağlantı açılsın mı?"
+            "value": "लिंक खोलें?"
           }
         },
         "id": {
@@ -299925,16 +299901,76 @@
             "value": "Buka tautan?"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aprire il link?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを開きますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크를 열까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link openen?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobrir lo ligam ?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otworzyć link?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir a ligação?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deschizi linkul?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть ссылку?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bağlantı açılsın mı?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити посилання?"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Mở liên kết?"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लिंक खोलें?"
           }
         },
         "zh-Hans": {
@@ -299948,51 +299984,27 @@
             "state": "translated",
             "value": "開啟連結？"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "リンクを開きますか？"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкрити посилання?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть ссылку?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "링크를 열까요?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فتح الرابط؟"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پیوند باز شود؟"
-          }
         }
       }
     },
     "Paste multiple lines?": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لصق عدة أسطر؟"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Vols enganxar diverses línies?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehrere Zeilen einfügen?"
           }
         },
         "es": {
@@ -300007,16 +300019,10 @@
             "value": "Hainbat lerro itsatsi?"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pegar varias liñas?"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pegar mai d'una linha ?"
+            "value": "چند خط جای‌گذاری شود؟"
           }
         },
         "fr": {
@@ -300025,46 +300031,16 @@
             "value": "Coller plusieurs lignes ?"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Incollare più righe?"
+            "value": "Pegar varias liñas?"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lipești mai multe linii?"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Colar várias linhas?"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mehrere Zeilen einfügen?"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Meerdere regels plakken?"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wkleić wiele wierszy?"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Birden çok satır yapıştırılsın mı?"
+            "value": "कई पंक्तियाँ पेस्ट करें?"
           }
         },
         "id": {
@@ -300073,16 +300049,76 @@
             "value": "Tempel beberapa baris?"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Incollare più righe?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "複数行をペーストしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여러 줄을 붙여넣을까요?"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Meerdere regels plakken?"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pegar mai d'una linha ?"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wkleić wiele wierszy?"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Colar várias linhas?"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lipești mai multe linii?"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставить несколько строк?"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Birden çok satır yapıştırılsın mı?"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вставити кілька рядків?"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Dán nhiều dòng?"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "कई पंक्तियाँ पेस्ट करें?"
           }
         },
         "zh-Hans": {
@@ -300096,51 +300132,27 @@
             "state": "translated",
             "value": "貼上多行內容？"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "複数行をペーストしますか？"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вставити кілька рядків?"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Вставить несколько строк?"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "여러 줄을 붙여넣을까요?"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "لصق عدة أسطر؟"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "چند خط جای‌گذاری شود؟"
-          }
         }
       }
     },
     "Please check highlighted fields": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يرجى مراجعة الحقول المحددة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Revisa els camps marcats"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markierte Felder prüfen"
           }
         },
         "es": {
@@ -300155,16 +300167,10 @@
             "value": "Egiaztatu nabarmendutako eremuak"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revisa os campos marcados"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verificatz los camps marcats"
+            "value": "فیلدهای مشخص‌شده را بررسی کنید"
           }
         },
         "fr": {
@@ -300173,46 +300179,16 @@
             "value": "Vérifiez les champs indiqués"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Controlla i campi evidenziati"
+            "value": "Revisa os campos marcados"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verifică câmpurile marcate"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verifica os campos assinalados"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Markierte Felder prüfen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Controleer de gemarkeerde velden"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sprawdź zaznaczone pola"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İşaretli alanları kontrol et"
+            "value": "हाइलाइट किए गए फ़ील्ड जाँचें"
           }
         },
         "id": {
@@ -300221,16 +300197,76 @@
             "value": "Periksa kolom yang ditandai"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controlla i campi evidenziati"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "強調された項目を確認してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "표시된 필드를 확인하세요"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Controleer de gemarkeerde velden"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verificatz los camps marcats"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź zaznaczone pola"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifica os campos assinalados"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verifică câmpurile marcate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Проверьте отмеченные поля"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İşaretli alanları kontrol et"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перевірте позначені поля"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Kiểm tra các trường được đánh dấu"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हाइलाइट किए गए फ़ील्ड जाँचें"
           }
         },
         "zh-Hans": {
@@ -300244,51 +300280,27 @@
             "state": "translated",
             "value": "請檢查標記的欄位"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "強調された項目を確認してください"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перевірте позначені поля"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Проверьте отмеченные поля"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "표시된 필드를 확인하세요"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يرجى مراجعة الحقول المحددة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فیلدهای مشخص‌شده را بررسی کنید"
-          }
         }
       }
     },
     "Ready · Control available": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاهز · التحكم متاح"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "A punt · Control disponible"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereit · Steuerung verfügbar"
           }
         },
         "es": {
@@ -300303,16 +300315,10 @@
             "value": "Prest · Kontrola erabilgarri"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo · Control dispoñible"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prèst · Contraròtle disponible"
+            "value": "آماده · کنترل در دسترس"
           }
         },
         "fr": {
@@ -300321,46 +300327,16 @@
             "value": "Prêt · Contrôle disponible"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto · Controllo disponibile"
+            "value": "Listo · Control dispoñible"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregătit · Control disponibil"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pronto · Controlo disponível"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bereit · Steuerung verfügbar"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klaar · Bediening beschikbaar"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gotowy · Sterowanie dostępne"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hazır · Denetim kullanılabilir"
+            "value": "तैयार · नियंत्रण उपलब्ध"
           }
         },
         "id": {
@@ -300369,16 +300345,76 @@
             "value": "Siap · Kontrol tersedia"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto · Controllo disponibile"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備完了 · 操作可能"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "준비됨 · 제어 가능"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klaar · Bediening beschikbaar"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prèst · Contraròtle disponible"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gotowy · Sterowanie dostępne"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto · Controlo disponível"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregătit · Control disponibil"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · Доступно управление"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazır · Denetim kullanılabilir"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · Доступне керування"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sẵn sàng · Có thể điều khiển"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "तैयार · नियंत्रण उपलब्ध"
           }
         },
         "zh-Hans": {
@@ -300392,51 +300428,27 @@
             "state": "translated",
             "value": "就緒 · 可控制"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "準備完了 · 操作可能"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово · Доступне керування"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово · Доступно управление"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "준비됨 · 제어 가능"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جاهز · التحكم متاح"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "آماده · کنترل در دسترس"
-          }
         }
       }
     },
     "Ready · View only": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جاهز · عرض فقط"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "A punt · Només lectura"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bereit · Nur lesen"
           }
         },
         "es": {
@@ -300451,16 +300463,10 @@
             "value": "Prest · Ikusteko soilik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Listo · Só lectura"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Prèst · Lectura sola"
+            "value": "آماده · فقط مشاهده"
           }
         },
         "fr": {
@@ -300469,46 +300475,16 @@
             "value": "Prêt · Lecture seule"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pronto · Solo lettura"
+            "value": "Listo · Só lectura"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pregătit · Doar vizualizare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pronto · Só leitura"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bereit · Nur lesen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Klaar · Alleen bekijken"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gotowy · Tylko podgląd"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hazır · Yalnızca görüntüleme"
+            "value": "तैयार · केवल देखें"
           }
         },
         "id": {
@@ -300517,16 +300493,76 @@
             "value": "Siap · Hanya lihat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto · Solo lettura"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "準備完了 · 閲覧のみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "준비됨 · 보기 전용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klaar · Alleen bekijken"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prèst · Lectura sola"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gotowy · Tylko podgląd"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pronto · Só leitura"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pregătit · Doar vizualizare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · Только просмотр"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hazır · Yalnızca görüntüleme"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Готово · Лише перегляд"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sẵn sàng · Chỉ xem"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "तैयार · केवल देखें"
           }
         },
         "zh-Hans": {
@@ -300540,51 +300576,27 @@
             "state": "translated",
             "value": "就緒 · 僅檢視"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "準備完了 · 閲覧のみ"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово · Лише перегляд"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Готово · Только просмотр"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "준비됨 · 보기 전용"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جاهز · عرض فقط"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "آماده · فقط مشاهده"
-          }
         }
       }
     },
     "Redraw screen": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعادة رسم الشاشة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Redibuixa la pantalla"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bildschirm neu zeichnen"
           }
         },
         "es": {
@@ -300599,16 +300611,10 @@
             "value": "Birmarraztu pantaila"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redebuxar pantalla"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tornar dessenhar l'ecran"
+            "value": "بازترسیم صفحه"
           }
         },
         "fr": {
@@ -300617,46 +300623,16 @@
             "value": "Rafraîchir l'écran"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ridisegna schermo"
+            "value": "Redebuxar pantalla"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Redesenează ecranul"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Redesenhar ecrã"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bildschirm neu zeichnen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scherm opnieuw tekenen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Odśwież ekran"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ekranı yeniden çiz"
+            "value": "स्क्रीन फिर से बनाएं"
           }
         },
         "id": {
@@ -300665,16 +300641,76 @@
             "value": "Gambar ulang layar"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ridisegna schermo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面を再描画"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "화면 다시 그리기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scherm opnieuw tekenen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tornar dessenhar l'ecran"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Odśwież ekran"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redesenhar ecrã"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redesenează ecranul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перерисовать экран"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ekranı yeniden çiz"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Перемалювати екран"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Vẽ lại màn hình"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "स्क्रीन फिर से बनाएं"
           }
         },
         "zh-Hans": {
@@ -300688,51 +300724,27 @@
             "state": "translated",
             "value": "重繪畫面"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "画面を再描画"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перемалювати екран"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Перерисовать экран"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "화면 다시 그리기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إعادة رسم الشاشة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بازترسیم صفحه"
-          }
         }
       }
     },
     "Session closed": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أُغلقت الجلسة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Sessió tancada"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sitzung beendet"
           }
         },
         "es": {
@@ -300747,16 +300759,10 @@
             "value": "Saioa itxita"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sesión pechada"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Session tampada"
+            "value": "نشست بسته شد"
           }
         },
         "fr": {
@@ -300765,46 +300771,16 @@
             "value": "Session fermée"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sessione chiusa"
+            "value": "Sesión pechada"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sesiune închisă"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessão encerrada"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sitzung beendet"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sessie gesloten"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sesja zamknięta"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Oturum kapatıldı"
+            "value": "सत्र बंद"
           }
         },
         "id": {
@@ -300813,16 +300789,76 @@
             "value": "Sesi ditutup"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessione chiusa"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッション終了"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션 종료됨"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessie gesloten"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session tampada"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesja zamknięta"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sessão encerrada"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sesiune închisă"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс закрыт"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oturum kapatıldı"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Сеанс закрито"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Phiên đã đóng"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सत्र बंद"
           }
         },
         "zh-Hans": {
@@ -300836,51 +300872,27 @@
             "state": "translated",
             "value": "工作階段已關閉"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "セッション終了"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сеанс закрито"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Сеанс закрыт"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "세션 종료됨"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "أُغلقت الجلسة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نشست بسته شد"
-          }
         }
       }
     },
     "Smaller text": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نص أصغر"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Text més petit"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleinerer Text"
           }
         },
         "es": {
@@ -300895,16 +300907,10 @@
             "value": "Testu txikiagoa"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Texto máis pequeno"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tèxte mai pichon"
+            "value": "متن کوچک‌تر"
           }
         },
         "fr": {
@@ -300913,46 +300919,16 @@
             "value": "Texte plus petit"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Testo più piccolo"
+            "value": "Texto máis pequeno"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Text mai mic"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Texto menor"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleinerer Text"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kleinere tekst"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mniejszy tekst"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Daha küçük metin"
+            "value": "छोटा टेक्स्ट"
           }
         },
         "id": {
@@ -300961,16 +300937,76 @@
             "value": "Teks lebih kecil"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Testo più piccolo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字を小さく"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 작게"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kleinere tekst"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tèxte mai pichon"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mniejszy tekst"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Texto menor"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text mai mic"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Мельче текст"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daha küçük metin"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Менший текст"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cỡ chữ nhỏ hơn"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "छोटा टेक्स्ट"
           }
         },
         "zh-Hans": {
@@ -300984,51 +301020,27 @@
             "state": "translated",
             "value": "縮小字體"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "文字を小さく"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Менший текст"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Мельче текст"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "텍스트 작게"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نص أصغر"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متن کوچک‌تر"
-          }
         }
       }
     },
     "Submitted": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإرسال"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Enviat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesendet"
           }
         },
         "es": {
@@ -301043,16 +301055,10 @@
             "value": "Bidalita"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enviado"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mandat"
+            "value": "ارسال شد"
           }
         },
         "fr": {
@@ -301061,46 +301067,16 @@
             "value": "Envoyé"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Inviato"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trimis"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Enviado"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gesendet"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Verzonden"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wysłano"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gönderildi"
+            "value": "सबमिट किया गया"
           }
         },
         "id": {
@@ -301109,16 +301085,76 @@
             "value": "Terkirim"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inviato"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "送信済み"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "제출됨"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verzonden"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mandat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wysłano"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trimis"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправлено"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gönderildi"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Надіслано"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đã gửi"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "सबमिट किया गया"
           }
         },
         "zh-Hans": {
@@ -301132,51 +301168,27 @@
             "state": "translated",
             "value": "已送出"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "送信済み"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Надіслано"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Отправлено"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "제출됨"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تم الإرسال"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ارسال شد"
-          }
         }
       }
     },
     "This stops the running process and closes the session.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيؤدي هذا إلى إيقاف العملية الجارية وإغلاق الجلسة."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Això atura el procés en curs i tanca la sessió."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dadurch wird der laufende Prozess beendet und die Sitzung geschlossen."
           }
         },
         "es": {
@@ -301191,16 +301203,10 @@
             "value": "Honek martxan dagoen prozesua gelditu eta saioa ixten du."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Isto detén o proceso en execución e pecha a sesión."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aquò arrèsta lo procès en cors e tampa la session."
+            "value": "این کار فرایند در حال اجرا را متوقف کرده و نشست را می‌بندد."
           }
         },
         "fr": {
@@ -301209,46 +301215,16 @@
             "value": "Cela arrête le processus en cours et ferme la session."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questa azione interrompe il processo in esecuzione e chiude la sessione."
+            "value": "Isto detén o proceso en execución e pecha a sesión."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aceasta oprește procesul activ și închide sesiunea."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Isto para o processo em execução e encerra a sessão."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dadurch wird der laufende Prozess beendet und die Sitzung geschlossen."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hiermee wordt het actieve proces gestopt en de sessie gesloten."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zatrzyma to działający proces i zamknie sesję."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu işlem çalışan süreci durdurur ve oturumu kapatır."
+            "value": "इससे चल रही प्रक्रिया रुक जाएगी और सत्र बंद हो जाएगा।"
           }
         },
         "id": {
@@ -301257,16 +301233,76 @@
             "value": "Ini menghentikan proses yang berjalan dan menutup sesi."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa azione interrompe il processo in esecuzione e chiude la sessione."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実行中のプロセスを停止してセッションを閉じます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "실행 중인 프로세스를 중지하고 세션을 닫습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiermee wordt het actieve proces gestopt en de sessie gesloten."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aquò arrèsta lo procès en cors e tampa la session."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zatrzyma to działający proces i zamknie sesję."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Isto para o processo em execução e encerra a sessão."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceasta oprește procesul activ și închide sesiunea."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это остановит запущенный процесс и закроет сеанс."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu işlem çalışan süreci durdurur ve oturumu kapatır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Це зупинить запущений процес і закриє сеанс."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Thao tác này sẽ dừng tiến trình đang chạy và đóng phiên."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इससे चल रही प्रक्रिया रुक जाएगी और सत्र बंद हो जाएगा।"
           }
         },
         "zh-Hans": {
@@ -301280,51 +301316,27 @@
             "state": "translated",
             "value": "這將停止執行中的程序並關閉工作階段。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "実行中のプロセスを停止してセッションを閉じます。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Це зупинить запущений процес і закриє сеанс."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Это остановит запущенный процесс и закроет сеанс."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실행 중인 프로세스를 중지하고 세션을 닫습니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "سيؤدي هذا إلى إيقاف العملية الجارية وإغلاق الجلسة."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این کار فرایند در حال اجرا را متوقف کرده و نشست را می‌بندد."
-          }
         }
       }
     },
     "This text contains line breaks that may execute commands immediately.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتوي هذا النص على فواصل أسطر قد تنفذ الأوامر فوراً."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Aquest text conté salts de línia que poden executar ordres immediatament."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Text enthält Zeilenumbrüche, die Befehle sofort ausführen können."
           }
         },
         "es": {
@@ -301339,16 +301351,10 @@
             "value": "Testu honek komandoak berehala exekuta ditzaketen lerro-jauziak ditu."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Este texto contén saltos de liña que poden executar ordes de inmediato."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aqueste tèxte conten de sauts de linha que pòdon executar de comandas sulpic."
+            "value": "این متن شامل شکست خط است که ممکن است دستورها را فوراً اجرا کند."
           }
         },
         "fr": {
@@ -301357,46 +301363,16 @@
             "value": "Ce texte contient des sauts de ligne pouvant exécuter des commandes immédiatement."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Questo testo contiene interruzioni di riga che potrebbero eseguire comandi subito."
+            "value": "Este texto contén saltos de liña que poden executar ordes de inmediato."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acest text conține linii noi care pot executa comenzi imediat."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Este texto contém quebras de linha que podem executar comandos de imediato."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dieser Text enthält Zeilenumbrüche, die Befehle sofort ausführen können."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deze tekst bevat regelovergangen die opdrachten direct kunnen uitvoeren."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ten tekst zawiera znaki nowej linii, które mogą natychmiast uruchomić polecenia."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bu metin, komutları hemen çalıştırabilecek satır sonları içeriyor."
+            "value": "इस टेक्स्ट में लाइन ब्रेक हैं जो तुरंत कमांड चला सकते हैं।"
           }
         },
         "id": {
@@ -301405,16 +301381,76 @@
             "value": "Teks ini berisi baris baru yang dapat langsung menjalankan perintah."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo testo contiene interruzioni di riga che potrebbero eseguire comandi subito."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このテキストには改行が含まれており、コマンドが即座に実行される場合があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 텍스트에는 명령을 즉시 실행할 수 있는 줄바꿈이 포함되어 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze tekst bevat regelovergangen die opdrachten direct kunnen uitvoeren."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aqueste tèxte conten de sauts de linha que pòdon executar de comandas sulpic."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten tekst zawiera znaki nowej linii, które mogą natychmiast uruchomić polecenia."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este texto contém quebras de linha que podem executar comandos de imediato."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acest text conține linii noi care pot executa comenzi imediat."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Этот текст содержит переносы строк, которые могут немедленно выполнить команды."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu metin, komutları hemen çalıştırabilecek satır sonları içeriyor."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Цей текст містить переноси рядків, які можуть негайно виконати команди."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Văn bản này có ngắt dòng có thể thực thi lệnh ngay lập tức."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इस टेक्स्ट में लाइन ब्रेक हैं जो तुरंत कमांड चला सकते हैं।"
           }
         },
         "zh-Hans": {
@@ -301428,51 +301464,27 @@
             "state": "translated",
             "value": "此文字包含換行符號，可能會立即執行指令。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "このテキストには改行が含まれており、コマンドが即座に実行される場合があります。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Цей текст містить переноси рядків, які можуть негайно виконати команди."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Этот текст содержит переносы строк, которые могут немедленно выполнить команды."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 텍스트에는 명령을 즉시 실행할 수 있는 줄바꿈이 포함되어 있습니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يحتوي هذا النص على فواصل أسطر قد تنفذ الأوامر فوراً."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "این متن شامل شکست خط است که ممکن است دستورها را فوراً اجرا کند."
-          }
         }
       }
     },
     "View only": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض فقط"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Només lectura"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur lesen"
           }
         },
         "es": {
@@ -301487,16 +301499,10 @@
             "value": "Ikusteko soilik"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Só lectura"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lectura sola"
+            "value": "فقط مشاهده"
           }
         },
         "fr": {
@@ -301505,46 +301511,16 @@
             "value": "Lecture seule"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Solo lettura"
+            "value": "Só lectura"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Doar vizualizare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Só leitura"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur lesen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Alleen bekijken"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tylko podgląd"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yalnızca görüntüleme"
+            "value": "केवल देखें"
           }
         },
         "id": {
@@ -301553,16 +301529,76 @@
             "value": "Hanya lihat"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Solo lettura"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閲覧のみ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보기 전용"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alleen bekijken"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lectura sola"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tylko podgląd"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Só leitura"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Doar vizualizare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Только просмотр"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yalnızca görüntüleme"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Лише перегляд"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Chỉ xem"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "केवल देखें"
           }
         },
         "zh-Hans": {
@@ -301576,51 +301612,27 @@
             "state": "translated",
             "value": "僅檢視"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "閲覧のみ"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Лише перегляд"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Только просмотр"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "보기 전용"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "عرض فقط"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فقط مشاهده"
-          }
         }
       }
     },
     "Yes": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نعم"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Sí"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja"
           }
         },
         "es": {
@@ -301635,16 +301647,10 @@
             "value": "Bai"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Si"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Òc"
+            "value": "بله"
           }
         },
         "fr": {
@@ -301653,46 +301659,16 @@
             "value": "Oui"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sì"
+            "value": "Si"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Da"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sim"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ja"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ja"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tak"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Evet"
+            "value": "हाँ"
           }
         },
         "id": {
@@ -301701,16 +301677,76 @@
             "value": "Ya"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sì"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "はい"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "예"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Òc"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tak"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sim"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Da"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Да"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evet"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Так"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Có"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "हाँ"
           }
         },
         "zh-Hans": {
@@ -301723,42 +301759,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "是"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "はい"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Так"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Да"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "예"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "نعم"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "بله"
           }
         }
       }
@@ -303245,10 +303245,22 @@
     },
     "Allowed for: %@": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسموح لـ: %@"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Permès per a: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlaubt für: %@"
           }
         },
         "es": {
@@ -303263,16 +303275,10 @@
             "value": "Baimenduta honetarako: %@"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitido para: %@"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permés entà: %@"
+            "value": "مجاز برای: %@"
           }
         },
         "fr": {
@@ -303281,46 +303287,16 @@
             "value": "Autorisé pour : %@"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Consentito per: %@"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Permis pentru: %@"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Permitido para: %@"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erlaubt für: %@"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Toegestaan voor: %@"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dozwolone dla: %@"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "İzin verilen: %@"
+            "value": "इसके लिए अनुमत: %@"
           }
         },
         "id": {
@@ -303329,16 +303305,76 @@
             "value": "Diizinkan untuk: %@"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consentito per: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可先：%@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용 대상: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toegestaan voor: %@"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permés entà: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dozwolone dla: %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permitido para: %@"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permis pentru: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Разрешено для: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "İzin verilen: %@"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Дозволено для: %@"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cho phép cho: %@"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इसके लिए अनुमत: %@"
           }
         },
         "zh-Hans": {
@@ -303352,51 +303388,27 @@
             "state": "translated",
             "value": "允許用於：%@"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "許可先：%@"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Дозволено для: %@"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Разрешено для: %@"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "허용 대상: %@"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مسموح لـ: %@"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "مجاز برای: %@"
-          }
         }
       }
     },
     "Open an interactive shell in the bot's workspace": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "افتح صدفة تفاعلية في مساحة عمل البوت"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Obre un intèrpret d'ordres interactiu a l'espai de treball del bot"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interaktive Shell im Arbeitsbereich des Bots öffnen"
           }
         },
         "es": {
@@ -303411,16 +303423,10 @@
             "value": "Ireki shell interaktibo bat botaren lan-eremuan"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abre un intérprete interactivo no espazo de traballo do bot"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dobrir un shell interactiu dins l'espaci de trabalh del bòt"
+            "value": "باز کردن پوسته تعاملی در فضای کاری ربات"
           }
         },
         "fr": {
@@ -303429,46 +303435,16 @@
             "value": "Ouvrir un shell interactif dans l'espace de travail du bot"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apri una shell interattiva nell'area di lavoro del bot"
+            "value": "Abre un intérprete interactivo no espazo de traballo do bot"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deschide un shell interactiv în spațiul de lucru al botului"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abrir uma shell interativa no espaço de trabalho do bot"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interaktive Shell im Arbeitsbereich des Bots öffnen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open een interactieve shell in de werkruimte van de bot"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwórz interaktywną powłokę w przestrzeni roboczej bota"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Botun çalışma alanında etkileşimli kabuk aç"
+            "value": "बॉट के कार्यक्षेत्र में इंटरैक्टिव शेल खोलें"
           }
         },
         "id": {
@@ -303477,16 +303453,76 @@
             "value": "Buka shell interaktif di ruang kerja bot"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri una shell interattiva nell'area di lavoro del bot"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボットのワークスペースで対話型シェルを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "봇의 작업 공간에서 대화형 셸 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open een interactieve shell in de werkruimte van de bot"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobrir un shell interactiu dins l'espaci de trabalh del bòt"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz interaktywną powłokę w przestrzeni roboczej bota"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir uma shell interativa no espaço de trabalho do bot"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deschide un shell interactiv în spațiul de lucru al botului"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть интерактивную оболочку в рабочей области бота"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botun çalışma alanında etkileşimli kabuk aç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити інтерактивну оболонку в робочому просторі бота"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Mở shell tương tác trong không gian làm việc của bot"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बॉट के कार्यक्षेत्र में इंटरैक्टिव शेल खोलें"
           }
         },
         "zh-Hans": {
@@ -303500,51 +303536,27 @@
             "state": "translated",
             "value": "在機器人工作區中開啟互動式終端機"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ボットのワークスペースで対話型シェルを開く"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкрити інтерактивну оболонку в робочому просторі бота"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть интерактивную оболочку в рабочей области бота"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "봇의 작업 공간에서 대화형 셸 열기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "افتح صدفة تفاعلية في مساحة عمل البوت"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "باز کردن پوسته تعاملی در فضای کاری ربات"
-          }
         }
       }
     },
     "Open terminal": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح الطرفية"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Obre el terminal"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal öffnen"
           }
         },
         "es": {
@@ -303559,16 +303571,10 @@
             "value": "Ireki terminala"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir terminal"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dobrir lo terminal"
+            "value": "باز کردن ترمینال"
           }
         },
         "fr": {
@@ -303577,46 +303583,16 @@
             "value": "Ouvrir le terminal"
           }
         },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Apri terminale"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Deschide terminalul"
-          }
-        },
-        "pt": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
             "value": "Abrir terminal"
           }
         },
-        "de": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Terminal öffnen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal openen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwórz terminal"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminali aç"
+            "value": "टर्मिनल खोलें"
           }
         },
         "id": {
@@ -303625,16 +303601,76 @@
             "value": "Buka terminal"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apri terminale"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルを開く"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널 열기"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal openen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobrir lo terminal"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwórz terminal"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir terminal"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deschide terminalul"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открыть терминал"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminali aç"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкрити термінал"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Mở terminal"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टर्मिनल खोलें"
           }
         },
         "zh-Hans": {
@@ -303648,51 +303684,27 @@
             "state": "translated",
             "value": "開啟終端機"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナルを開く"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкрити термінал"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открыть терминал"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널 열기"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فتح الطرفية"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "باز کردن ترمینال"
-          }
         }
       }
     },
     "Opening terminal…": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ فتح الطرفية…"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "S'està obrint el terminal…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal wird geöffnet…"
           }
         },
         "es": {
@@ -303707,16 +303719,10 @@
             "value": "Terminala irekitzen…"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrindo terminal…"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Dobertura del terminal…"
+            "value": "در حال باز کردن ترمینال…"
           }
         },
         "fr": {
@@ -303725,46 +303731,16 @@
             "value": "Ouverture du terminal…"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apertura del terminale…"
+            "value": "Abrindo terminal…"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Se deschide terminalul…"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A abrir terminal…"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal wird geöffnet…"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal openen…"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Otwieranie terminala…"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Terminal açılıyor…"
+            "value": "टर्मिनल खुल रहा है…"
           }
         },
         "id": {
@@ -303773,16 +303749,76 @@
             "value": "Membuka terminal…"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apertura del terminale…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ターミナルを開いています…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "터미널 여는 중…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal openen…"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dobertura del terminal…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Otwieranie terminala…"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A abrir terminal…"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Se deschide terminalul…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Открытие терминала…"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal açılıyor…"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відкриття термінала…"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đang mở terminal…"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "टर्मिनल खुल रहा है…"
           }
         },
         "zh-Hans": {
@@ -303796,51 +303832,27 @@
             "state": "translated",
             "value": "正在開啟終端機…"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ターミナルを開いています…"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Відкриття термінала…"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Открытие терминала…"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "터미널 여는 중…"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "جارٍ فتح الطرفية…"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "در حال باز کردن ترمینال…"
-          }
         }
       }
     },
     "The bot did not respond with a terminal session.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يرد البوت بجلسة طرفية."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "El bot no ha respost amb cap sessió de terminal."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Bot hat nicht mit einer Terminalsitzung geantwortet."
           }
         },
         "es": {
@@ -303855,16 +303867,10 @@
             "value": "Botak ez du terminal-saiorik erantzun."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "O bot non respondeu cunha sesión de terminal."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lo bòt a pas respondut amb cap de session de terminal."
+            "value": "ربات با نشست ترمینال پاسخ نداد."
           }
         },
         "fr": {
@@ -303873,46 +303879,16 @@
             "value": "Le bot n'a pas répondu avec une session de terminal."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il bot non ha risposto con una sessione terminale."
+            "value": "O bot non respondeu cunha sesión de terminal."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Botul nu a răspuns cu o sesiune de terminal."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O bot não respondeu com uma sessão de terminal."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Bot hat nicht mit einer Terminalsitzung geantwortet."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "De bot heeft niet gereageerd met een terminalsessie."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bot nie odpowiedział sesją terminala."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bot bir terminal oturumuyla yanıt vermedi."
+            "value": "बॉट ने टर्मिनल सत्र के साथ उत्तर नहीं दिया।"
           }
         },
         "id": {
@@ -303921,16 +303897,76 @@
             "value": "Bot tidak merespons dengan sesi terminal."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il bot non ha risposto con una sessione terminale."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ボットからターミナルセッションの応答がありませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "봇이 터미널 세션으로 응답하지 않았습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De bot heeft niet gereageerd met een terminalsessie."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo bòt a pas respondut amb cap de session de terminal."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot nie odpowiedział sesją terminala."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O bot não respondeu com uma sessão de terminal."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Botul nu a răspuns cu o sesiune de terminal."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бот не ответил сеансом терминала."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot bir terminal oturumuyla yanıt vermedi."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Бот не відповів сеансом термінала."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Bot không phản hồi bằng phiên terminal."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बॉट ने टर्मिनल सत्र के साथ उत्तर नहीं दिया।"
           }
         },
         "zh-Hans": {
@@ -303944,41 +303980,302 @@
             "state": "translated",
             "value": "機器人未回應終端機工作階段。"
           }
+        }
+      }
+    },
+    "Look Up": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consulta"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontsultatu"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consultar"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rechercher"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cerca"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Caută"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pesquisar"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachschlagen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoek op"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sprawdź"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Araştır"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cari Tahu"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tra cứu"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "खोजें"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查詢"
+          }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボットからターミナルセッションの応答がありませんでした。"
+            "value": "調べる"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Бот не відповів сеансом термінала."
+            "value": "Знайти"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Бот не ответил сеансом терминала."
+            "value": "Найти"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "봇이 터미널 세션으로 응답하지 않았습니다."
+            "value": "찾아보기"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "لم يرد البوت بجلسة طرفية."
+            "value": "بحث عام"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "ربات با نشست ترمینال پاسخ نداد."
+            "value": "جستجو"
+          }
+        }
+      }
+    },
+    "Select Text": {
+      "comment": "Message context menu: select part of the message text to copy",
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecciona text"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionar texto"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hautatu testua"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionar texto"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleccionar tèxte"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sélectionner du texte"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seleziona testo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selectează text"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecionar texto"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text auswählen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selecteer tekst"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaznacz tekst"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Metin seç"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pilih teks"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn văn bản"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "टेक्स्ट चुनें"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择文本"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選取文字"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストを選択"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вибрати текст"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выбрать текст"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "텍스트 선택"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تحديد نص"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتخاب متن"
           }
         }
       }

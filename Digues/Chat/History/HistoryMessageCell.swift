@@ -229,6 +229,22 @@ final class HistoryMessageCell: UICollectionViewCell {
         return nil
     }
 
+    /// Selectable text blocks inside `rect` (content view coordinates), expressed in snapshot-local coordinates.
+    func selectableTextBlocks(in rect: CGRect) -> [MessageTextSelection.TextBlock] {
+        var blocks: [MessageTextSelection.TextBlock] = []
+        for marker in markers(in: contentView) as [HistoryTextMarker.Marker] {
+            guard let measure = marker.measure, measure.length > 0 else { continue }
+            let frame = marker.convert(marker.bounds, to: contentView)
+            guard !frame.isEmpty, frame.intersects(rect) else { continue }
+            blocks.append(
+                MessageTextSelection.TextBlock(
+                    frame: frame.offsetBy(dx: -rect.minX, dy: -rect.minY),
+                    attributedText: measure,
+                    lineSpacing: marker.lineSpacing))
+        }
+        return blocks.sorted { $0.frame.minY < $1.frame.minY }
+    }
+
     private func markers<Marker: UIView>(in view: UIView) -> [Marker] {
         if let marker = view as? Marker { return [marker] }
         return view.subviews.flatMap { markers(in: $0) as [Marker] }
