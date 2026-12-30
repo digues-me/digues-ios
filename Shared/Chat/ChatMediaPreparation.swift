@@ -89,6 +89,9 @@ extension ChatStore {
                             || (resolution == .supported(.assistantTaskV1)
                                 && AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot
                                     == nil)
+                            || (resolution == .supported(.secretV1)
+                                && SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot
+                                    == nil)
                             || needsPollLoad
                         if needsNativeLoad {
                             group.addTask {
@@ -113,6 +116,9 @@ extension ChatStore {
                                     await AssistantTaskStore.shared.load(
                                         accountId: accountId, chatId: message.chatId, messageId: message.id,
                                         client: client)
+                                } else if nativeType == .secretV1 {
+                                    await SecretStore.shared.load(
+                                        accountId: accountId, messageId: message.id, client: client)
                                 } else if nativeType == nil {
                                     await Self.prepareGenericWebxdcAndPoll(
                                         accountId: accountId, messageId: message.id, client: client)

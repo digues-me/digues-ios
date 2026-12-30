@@ -45,6 +45,12 @@ struct WebxdcBubbleRow<Meta: View>: View {
         if nativeType == .assistantTaskV1 {
             return String(localized: "Background task")
         }
+        if nativeType == .secretV1 {
+            return String(localized: "Secret request")
+        }
+        if nativeType == .screenV1 {
+            return String(localized: "Live screen")
+        }
         return info?.summary ?? String(localized: "App")
     }
     private var buttonTitle: LocalizedStringKey {
@@ -159,6 +165,50 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
+    private var nativeSecretState: SecretReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .secretV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = SecretStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
+    private var nativeScreenState: ScreenReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .screenV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = ScreenStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
+    private var nativeFormState: FormReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .formV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = FormStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
+    private var nativeTerminalState: TerminalReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .terminalV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = TerminalStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
@@ -181,6 +231,34 @@ struct WebxdcBubbleRow<Meta: View>: View {
             } else if let nativeAssistantTaskState {
                 AssistantTaskBubbleRow(
                     message: message, state: nativeAssistantTaskState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeSecretState {
+                SecretBubbleRow(
+                    message: message, state: nativeSecretState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeScreenState {
+                ScreenBubbleRow(
+                    message: message, state: nativeScreenState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeFormState {
+                FormBubbleRow(
+                    message: message, state: nativeFormState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeTerminalState {
+                TerminalBubbleRow(
+                    message: message, state: nativeTerminalState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
@@ -214,6 +292,20 @@ struct WebxdcBubbleRow<Meta: View>: View {
             {
                 await AssistantTaskStore.shared.load(
                     accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
+            } else if nativeType == .secretV1,
+                WebxdcNativeTrust.allows(.secretV1, in: nativeTrustContext)
+            {
+                await SecretStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            } else if nativeType == .screenV1 {
+                await ScreenStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            } else if nativeType == .formV1,
+                WebxdcNativeTrust.allows(.formV1, in: nativeTrustContext)
+            {
+                await FormStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            } else if nativeType == .terminalV1,
+                WebxdcNativeTrust.allows(.terminalV1, in: nativeTrustContext)
+            {
+                await TerminalStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {
