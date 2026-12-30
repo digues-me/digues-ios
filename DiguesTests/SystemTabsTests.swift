@@ -448,6 +448,49 @@ struct SystemTabsTests {
         #expect(label.contains("Pinned"))
         #expect(label.contains("3 unread messages"))
     }
+
+    @Test func modernChatRowCellStatusIconDoesNotOverlapTimestampAfterReconfigure() {
+        func makeModel(status: MessageDeliveryStatus?, timestamp: String = "16:42") -> ModernChatRowCell.Model {
+            ModernChatRowCell.Model(
+                id: "chat-1",
+                chatId: 1,
+                title: "pancake",
+                preview: "la app de gh not serveix oi?",
+                isActionPreview: false,
+                timestamp: timestamp,
+                deliveryStatus: status,
+                unreadCount: 0,
+                isMuted: false,
+                isSilent: true,
+                isPinned: false,
+                isDraft: false,
+                isArchivedRow: false,
+                isSelfTalk: false,
+                isDeviceTalk: false,
+                isContactRequest: false,
+                isLocked: false,
+                avatarPath: nil,
+                avatarColor: nil,
+                avatarSeedId: 1,
+                mediaPreview: nil,
+                folderTagColors: []
+            )
+        }
+
+        let cell = ModernChatRowCell(frame: CGRect(x: 0, y: 0, width: 393, height: 82))
+        for status: MessageDeliveryStatus? in [nil, .sending, .sent, .sent, .read, nil, .sent] {
+            cell.configure(makeModel(status: status), theme: .classic)
+            cell.setNeedsLayout()
+            cell.layoutIfNeeded()
+        }
+
+        let statusFrame = cell.statusIcon.convert(cell.statusIcon.bounds, to: cell.contentView)
+        let timeFrame = cell.timeLabel.convert(cell.timeLabel.bounds, to: cell.contentView)
+        #expect(!cell.statusIcon.isHidden)
+        #expect(statusFrame.width >= 19.5)
+        #expect(timeFrame.width > 0)
+        #expect(statusFrame.maxX + 3.5 <= timeFrame.minX)
+    }
 }
 
 private struct AppearanceProbe: View {

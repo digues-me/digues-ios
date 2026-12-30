@@ -167,7 +167,10 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         }
         let modernRow = UICollectionView.CellRegistration<ModernChatRowCell, String> { [weak self] cell, _, id in
             guard let self, let row = rowsById[id] else { return }
-            configureModern(cell, row: row)
+            UIView.performWithoutAnimation {
+                configureModern(cell, row: row)
+                cell.layoutIfNeeded()
+            }
         }
         dataSource = UICollectionViewDiffableDataSource(collectionView: collectionView) { list, indexPath, item in
             switch item {

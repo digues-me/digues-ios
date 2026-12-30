@@ -60,9 +60,9 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let verifiedIcon = UIImageView()
     private let requestBadge = UILabel()
     private let muteIcon = UIImageView()
-    private let statusIcon = UIImageView()
+    let statusIcon = UIImageView()
     private let pinIcon = UIImageView()
-    private let timeLabel = UILabel()
+    let timeLabel = UILabel()
     private let lockIcon = UIImageView()
     private let mediaThumbView = UIImageView()
     private let mediaPlayIcon = UIImageView()
@@ -169,16 +169,16 @@ final class ModernChatRowCell: UICollectionViewListCell {
         folderDotsStack.axis = .horizontal
         folderDotsStack.alignment = .center
         folderDotsStack.spacing = 4
-        folderDotsStack.setContentHuggingPriority(.required, for: .horizontal)
-        folderDotsStack.setContentCompressionResistancePriority(.required, for: .horizontal)
+        folderDotsStack.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        folderDotsStack.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         verifiedIcon.translatesAutoresizingMaskIntoConstraints = false
         verifiedIcon.contentMode = .scaleAspectFit
         verifiedIcon.image = UIImage(
             systemName: "checkmark.seal.fill",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
-        verifiedIcon.setContentHuggingPriority(.required, for: .horizontal)
-        verifiedIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        verifiedIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        verifiedIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         requestBadge.translatesAutoresizingMaskIntoConstraints = false
         requestBadge.text = String(localized: "Request")
@@ -190,13 +190,13 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         muteIcon.translatesAutoresizingMaskIntoConstraints = false
         muteIcon.contentMode = .scaleAspectFit
-        muteIcon.setContentHuggingPriority(.required, for: .horizontal)
-        muteIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        muteIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        muteIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         statusIcon.translatesAutoresizingMaskIntoConstraints = false
         statusIcon.contentMode = .scaleAspectFit
-        statusIcon.setContentHuggingPriority(.required, for: .horizontal)
-        statusIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        statusIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        statusIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         pinIcon.translatesAutoresizingMaskIntoConstraints = false
         pinIcon.contentMode = .scaleAspectFit
@@ -206,16 +206,16 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         timeLabel.translatesAutoresizingMaskIntoConstraints = false
         timeLabel.numberOfLines = 1
-        timeLabel.setContentHuggingPriority(.required, for: .horizontal)
-        timeLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        timeLabel.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        timeLabel.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
 
         lockIcon.translatesAutoresizingMaskIntoConstraints = false
         lockIcon.contentMode = .scaleAspectFit
         lockIcon.image = UIImage(
             systemName: "lock.fill",
             withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .medium))
-        lockIcon.setContentHuggingPriority(.required, for: .horizontal)
-        lockIcon.setContentCompressionResistancePriority(.required, for: .horizontal)
+        lockIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        lockIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
         lockIcon.isHidden = true
 
         mediaThumbView.translatesAutoresizingMaskIntoConstraints = false
@@ -360,6 +360,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
         }
     }
 
+    // UIStackView can leave stale hiding constraints if isHidden is assigned redundantly inside an animation.
+    private func setHidden(_ view: UIView, _ hidden: Bool) {
+        if view.isHidden != hidden { view.isHidden = hidden }
+    }
+
     func configure(_ model: Model, theme: DiguesTheme) {
         lastModel = model
         currentTheme = theme
@@ -367,27 +372,27 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         titleLabel.text = model.title
         timeLabel.text = model.timestamp
-        timeLabel.isHidden = model.timestamp.isEmpty
-        verifiedIcon.isHidden = !model.isDeviceTalk
-        requestBadge.isHidden = !model.isContactRequest
-        pinIcon.isHidden = !model.isPinned || model.unreadCount > 0
+        setHidden(timeLabel, model.timestamp.isEmpty)
+        setHidden(verifiedIcon, !model.isDeviceTalk)
+        setHidden(requestBadge, !model.isContactRequest)
+        setHidden(pinIcon, !model.isPinned || model.unreadCount > 0)
 
         if model.isMuted, !model.isArchivedRow {
-            muteIcon.isHidden = false
             muteIcon.image = UIImage(
                 systemName: "bell.slash.fill",
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium))
+            setHidden(muteIcon, false)
         } else if model.isSilent, !model.isArchivedRow {
-            muteIcon.isHidden = false
             muteIcon.image = UIImage(
                 systemName: "speaker.slash.fill",
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium))
+            setHidden(muteIcon, false)
         } else {
-            muteIcon.isHidden = true
+            muteIcon.image = nil
+            setHidden(muteIcon, true)
         }
 
         if let status = model.deliveryStatus {
-            statusIcon.isHidden = false
             switch status {
             case .sending:
                 statusIcon.image = UIImage(
@@ -402,20 +407,21 @@ final class ModernChatRowCell: UICollectionViewListCell {
                     systemName: "exclamationmark.circle.fill",
                     withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
             }
+            setHidden(statusIcon, false)
         } else {
-            statusIcon.isHidden = true
             statusIcon.image = nil
+            setHidden(statusIcon, true)
         }
 
         applyPreviewText(model, theme: theme)
 
-        unreadContainer.isHidden = model.unreadCount <= 0
+        setHidden(unreadContainer, model.unreadCount <= 0)
         if model.unreadCount > 0 {
             unreadBadge.text = model.unreadCount > 999 ? "999+" : "\(model.unreadCount)"
         }
 
         configureFolderDots(model.folderTagColors)
-        lockIcon.isHidden = !model.isLocked
+        setHidden(lockIcon, !model.isLocked)
         configureMediaThumb(model.isLocked || model.isDraft ? nil : model.mediaPreview, theme: theme)
         configureAvatar(model, theme: theme)
         applyColors(model, theme: theme)
@@ -446,7 +452,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
             view.removeFromSuperview()
         }
         let visible = colors.prefix(3)
-        folderDotsStack.isHidden = visible.isEmpty
+        setHidden(folderDotsStack, visible.isEmpty)
         for color in visible {
             let dot = UIView()
             dot.translatesAutoresizingMaskIntoConstraints = false
@@ -464,12 +470,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
         guard let media else {
             loadedMediaPath = nil
             mediaThumbView.image = nil
-            mediaThumbView.isHidden = true
-            mediaPlayIcon.isHidden = true
+            setHidden(mediaThumbView, true)
+            setHidden(mediaPlayIcon, true)
             return
         }
-        mediaThumbView.isHidden = false
-        mediaPlayIcon.isHidden = !media.showsPlayIcon
+        setHidden(mediaThumbView, false)
+        setHidden(mediaPlayIcon, !media.showsPlayIcon)
         if let warm = ChatListThumbnailCache.cached(media.file) {
             loadedMediaPath = media.file
             mediaThumbView.image = UIImage(cgImage: warm.image)
