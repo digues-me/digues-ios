@@ -218,11 +218,12 @@ import Observation
             else { return }
 
             let newestMediaId = mediaIds.last
-            if let newestMediaId, self.lastScannedBotMediaId[chatKey] == newestMediaId {
-                if let knownAnchor = self.anchorMsgIdByChat[chatKey] {
-                    await self.bindAndAdvertise(
-                        chatKey: chatKey, messageId: knownAnchor, isBot: isBot, isGroup: isGroup, force: false)
-                }
+            if let newestMediaId,
+                self.lastScannedBotMediaId[chatKey] == newestMediaId,
+                let knownAnchor = self.anchorMsgIdByChat[chatKey]
+            {
+                await self.bindAndAdvertise(
+                    chatKey: chatKey, messageId: knownAnchor, isBot: isBot, isGroup: isGroup, force: false)
                 return
             }
 
@@ -637,6 +638,7 @@ import Observation
         lastPublishedByChat.removeValue(forKey: chatKey)
 
         let anchorId = anchorMsgIdByChat.removeValue(forKey: chatKey)
+        lastScannedBotMediaId.removeValue(forKey: chatKey)
         if let anchorId {
             let msgKey = WebxdcStore.Key(accountId: accountId, messageId: anchorId)
             bindingsByMessage.removeValue(forKey: msgKey)
