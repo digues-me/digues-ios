@@ -17,7 +17,9 @@ import Observation
     @ObservationIgnored private var attachGeneration = 0
     @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var accountRefreshes: [Int: Coalescer] = [:]
     @ObservationIgnored private var advertisedKeys: Set<WebxdcStore.Key> = []
+    @ObservationIgnored private var advertiseTasks: [WebxdcStore.Key: Task<Void, Never>] = [:]
     @ObservationIgnored private var realtimeSeqBySid: [WebxdcStore.Key: [String: UInt32]] = [:]
     @ObservationIgnored private var stopResetTasks: [WebxdcStore.Key: Task<Void, Never>] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
@@ -31,14 +33,18 @@ import Observation
         if let token { self.events?.unregister(token) }
         attachGeneration &+= 1
         for task in stopResetTasks.values { task.cancel() }
+        for task in advertiseTasks.values { task.cancel() }
         for coalescer in loads.values { coalescer.cancel() }
+        for coalescer in accountRefreshes.values { coalescer.cancel() }
         states.removeAll()
         completedLoads.removeAll()
         chatByKey.removeAll()
         stopRequestedAt.removeAll()
         stopTimedOut.removeAll()
         loads.removeAll()
+        accountRefreshes.removeAll()
         advertisedKeys.removeAll()
+        advertiseTasks.removeAll()
         realtimeSeqBySid.removeAll()
         stopResetTasks.removeAll()
         revision &+= 1
@@ -50,6 +56,7 @@ import Observation
     func forget(accountId: Int) {
         accountGenerations[accountId, default: 0] &+= 1
         for (k, c) in loads where k.accountId == accountId { c.cancel() }
+        accountRefreshes.removeValue(forKey: accountId)?.cancel()
         states = states.filter { $0.key.accountId != accountId }
         completedLoads = completedLoads.filter { $0.accountId != accountId }
         chatByKey = chatByKey.filter { $0.key.accountId != accountId }
@@ -57,6 +64,8 @@ import Observation
         stopTimedOut = stopTimedOut.filter { $0.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         advertisedKeys = advertisedKeys.filter { $0.accountId != accountId }
+        for (k, t) in advertiseTasks where k.accountId == accountId { t.cancel() }
+        advertiseTasks = advertiseTasks.filter { $0.key.accountId != accountId }
         realtimeSeqBySid = realtimeSeqBySid.filter { $0.key.accountId != accountId }
         for (k, t) in stopResetTasks where k.accountId == accountId { t.cancel() }
         stopResetTasks = stopResetTasks.filter { $0.key.accountId != accountId }
@@ -103,11 +112,11 @@ import Observation
                 loads[key] = c
                 return c
             }()
-        coalescer.run { [weak self] in
+        await coalescer.run { [weak self] in
             await self?.fetchUpdates(
                 accountId: accountId, chatId: chatId, messageId: messageId,
                 startAttach: startAttach, startAcct: startAcct, client: resolvedClient)
-        }
+        }.value
     }
 
     func requestStop(accountId: Int, messageId: Int) async {
@@ -215,6 +224,8 @@ import Observation
                 stopTimedOut.remove(key)
                 stopResetTasks[key]?.cancel()
                 stopResetTasks.removeValue(forKey: key)
+                advertiseTasks[key]?.cancel()
+                advertiseTasks.removeValue(forKey: key)
                 advertisedKeys.remove(key)
                 effectiveStopRequested = false
             } else if stopTimedOut.contains(key) {
@@ -244,11 +255,34 @@ import Observation
                 revision &+= 1
             }
             if snap.state.isActive, advertisedKeys.insert(key).inserted {
-                _ = try? await client.request(
-                    "send_webxdc_realtime_advertisement", [accountId, messageId], as: CoreNull.self)
+                // Keep realtime advertisement off the preload critical path so first-frame waits stay fast.
+                advertiseTasks[key]?.cancel()
+                advertiseTasks[key] = Task { [weak self] in
+                    defer { self?.advertiseTasks.removeValue(forKey: key) }
+                    guard !Task.isCancelled, let self,
+                        self.attachGeneration == startAttach,
+                        (self.accountGenerations[accountId] ?? 0) == startAcct,
+                        self.states[key]?.snapshot?.state.isActive == true
+                    else { return }
+                    do {
+                        _ = try await client.request(
+                            "send_webxdc_realtime_advertisement", [accountId, messageId], as: CoreNull.self)
+                    } catch {
+                        if self.attachGeneration == startAttach,
+                            (self.accountGenerations[accountId] ?? 0) == startAcct
+                        {
+                            self.advertisedKeys.remove(key)
+                        }
+                    }
+                }
             }
         } catch {
-            // Keep last valid snapshot if fetch fails; next update retries.
+            // Keep last valid snapshot if fetch fails; mark load complete so pending filter doesn't hide the card forever.
+            if attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct,
+                completedLoads.insert(key).inserted
+            {
+                revision &+= 1
+            }
         }
     }
 
@@ -260,13 +294,22 @@ import Observation
     }
 
     private func handle(_ event: CoreEvent) {
+        if event.kind == .overflow {
+            for accountId in Set(chatByKey.keys.map(\.accountId)) {
+                refreshAccount(accountId)
+            }
+            return
+        }
         if event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged {
-            guard let msgId = event.msgId, msgId > 0 else { return }
-            let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
-            if let chatId = chatByKey[key] {
-                Task { [weak self] in
-                    await self?.load(accountId: event.contextId, chatId: chatId, messageId: msgId)
+            if let msgId = event.msgId, msgId > 0 {
+                let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
+                if let chatId = chatByKey[key] {
+                    Task { [weak self] in
+                        await self?.load(accountId: event.contextId, chatId: chatId, messageId: msgId)
+                    }
                 }
+            } else {
+                refreshAccount(event.contextId)
             }
             return
         }
@@ -287,6 +330,21 @@ import Observation
         if updated != current {
             states[key] = updated
             revision &+= 1
+        }
+    }
+
+    private func refreshAccount(_ accountId: Int) {
+        let entries = chatByKey.filter { $0.key.accountId == accountId }
+        guard !entries.isEmpty else { return }
+        let coalescer = accountRefreshes[accountId] ?? Coalescer()
+        accountRefreshes[accountId] = coalescer
+        coalescer.run { [weak self] in
+            guard let self else { return }
+            let current = self.chatByKey.filter { $0.key.accountId == accountId }
+            for (key, chatId) in current {
+                guard !Task.isCancelled else { return }
+                await self.load(accountId: key.accountId, chatId: chatId, messageId: key.messageId)
+            }
         }
     }
 }

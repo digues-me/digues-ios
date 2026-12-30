@@ -146,6 +146,7 @@ final class AppModel {
             PollStore.shared.attach(client: session.client, events: events)
             AskStore.shared.attach(client: session.client, events: events)
             BotConfigStore.shared.attach(client: session.client, events: events)
+            AssistantTaskStore.shared.attach(client: session.client, events: events)
             PresenceStore.shared.attach(client: session.client, events: events)
             ViewOnceReaper.shared.attach(session.client)
             events.register { ViewOnceReaper.shared.handle($0) }

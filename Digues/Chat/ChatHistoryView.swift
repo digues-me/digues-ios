@@ -474,7 +474,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     private static func canCacheHeight(for item: HistoryItem) -> Bool {
         guard case .message(let message, _, _, _, _, _, _, _, _) = item else { return true }
         switch message.viewType {
-        case "Webxdc", "Vcard", "Call":
+        case "Webxdc", "Vcard", "Call", "Voice":
             return false
         case "Image", "Video", "Gif", "Sticker":
             return message.dimensionsWidth > 0 && message.dimensionsHeight > 0

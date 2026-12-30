@@ -2,6 +2,7 @@ import Chatmail
 import CryptoKit
 import Foundation
 import Observation
+import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class ChatStore {
@@ -207,6 +208,7 @@ final class ChatStore {
         )?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
+    @ObservationIgnored private var extraWebxdcTask: Task<Void, Never>?
 
     var historyItems: [HistoryItem] {
         let revision = historyItemsRevision
@@ -1717,6 +1719,24 @@ final class ChatStore {
             rebuildGroupAvatarPalette()
             historyReadError = nil
             error = nil
+            // Warm older 1:1 bot Webxdc cards after publishing so preload stays within its budget and visible
+            // AskStore entries aren't evicted by older cards (AskStore caches 64 entries).
+            extraWebxdcTask?.cancel()
+            extraWebxdcTask = nil
+            if isOneToOneBotChat {
+                let warmIds = Set(warmSlice.map(\.id))
+                let warmBotWebxdcCount = warmSlice.count { $0.viewType == "Webxdc" && !$0.isOutgoing }
+                let budget = max(0, 32 - warmBotWebxdcCount)
+                let extraBotWebxdc = loaded.filter {
+                    $0.viewType == "Webxdc" && !$0.isOutgoing && !warmIds.contains($0.id)
+                }.suffix(budget)
+                if !extraBotWebxdc.isEmpty {
+                    let slice = ArraySlice(extraBotWebxdc)
+                    extraWebxdcTask = Task { [weak self] in
+                        await self?.prepare(slice)
+                    }
+                }
+            }
             if loaded.contains(where: \.isViewOnce) {
                 Task { await ViewOnceReaper.shared.reconcile(messages: loaded, chat: chat, accountId: accountId, client: client) }
             }
@@ -1887,14 +1907,37 @@ extension ChatMessage {
             let data = try? JSONEncoder().encode(self),
             var json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         else { return self }
-        // Core only gives the coming type in that localized suffix; size and duration tell it apart instead.
-        let hasSize = dimensionsWidth > 0 && dimensionsHeight > 0
-        json["viewType"] = hasSize ? ((duration ?? 0) > 0 ? "Video" : "Image") : "File"
-        json["text"] = text.replacing(/\ ?\[[^\[\]]* – [^\[\]]*\]$/, with: "")
+        // Core puts "<fileName> – <size>" in the bracket for File messages and "<localized type> – <size>"
+        // for media. Keep documents sent as File (e.g. uncompressed photo.jpg) as File, then infer from extension.
+        let bracketPattern = /\ ?\[([^\[\]]*) – [^\[\]]*\]$/
+        let bracketLabel = text.firstMatch(of: bracketPattern).map { String($0.1) }
+        json["viewType"] = Self.pendingAttachmentViewType(
+            fileName: fileName, bracketLabel: bracketLabel,
+            width: dimensionsWidth, height: dimensionsHeight, duration: duration)
+        json["text"] = text.replacing(bracketPattern, with: "")
         guard let patched = try? JSONSerialization.data(withJSONObject: json),
             let message = try? JSONDecoder().decode(ChatMessage.self, from: patched)
         else { return self }
         return message
+    }
+
+    private static func pendingAttachmentViewType(
+        fileName: String?, bracketLabel: String?, width: Int, height: Int, duration: Int?
+    ) -> String {
+        if let fileName, !fileName.isEmpty, let bracketLabel, bracketLabel == fileName {
+            return "File"
+        }
+        if let ext = fileName.map({ ($0 as NSString).pathExtension.lowercased() }), !ext.isEmpty,
+            let type = UTType(filenameExtension: ext), !type.isDynamic
+        {
+            if type.conforms(to: .gif) { return "Gif" }
+            if type.conforms(to: .svg) { return "File" }
+            if type.conforms(to: .movie) || type.conforms(to: .video) { return "Video" }
+            if type.conforms(to: .image) { return "Image" }
+            return "File"
+        }
+        let hasSize = width > 0 && height > 0
+        return hasSize ? ((duration ?? 0) > 0 ? "Video" : "Image") : "File"
     }
 }
 

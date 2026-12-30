@@ -183,6 +183,9 @@ private struct ChatScreenContent: View {
             return store.isWebxdcNativeBotChat
                 || LinkPreviewStore.isHidden(accountId: store.accountId, messageId: message.id, in: store.linkPreviewDefaults)
         }
+        initialActions.callInfo = { [weak store] message in store?.calls[message.id] }
+        initialActions.vcard = { [weak store] message in store?.vcards[message.id] }
+        initialActions.reactors = { [weak store] message in store?.reactors[message.id] }
         _actions = State(initialValue: initialActions)
     }
 

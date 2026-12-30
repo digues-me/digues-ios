@@ -150,12 +150,19 @@ import Observation
             let startedGen = generations[key] ?? 0
             let sinceSerial = lastSerials[key] ?? 0
             let baseState = sinceSerial > 0 ? (states[key] ?? .empty) : .empty
-            guard loads[key] === reload,
-                let json = try? await activeClient.request(
-                    "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self),
-                loads[key] === reload,
-                (generations[key] ?? 0) == startedGen
-            else { return }
+            guard loads[key] === reload else { return }
+            let json: String
+            do {
+                json = try await activeClient.request(
+                    "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
+            } catch {
+                // Mark load complete on error so pending filter falls back instead of hiding the card forever.
+                if loads[key] === reload, (generations[key] ?? 0) == startedGen, loadedKeys.insert(key).inserted {
+                    revision &+= 1
+                }
+                return
+            }
+            guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             let result = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             lastSerials[key] = result.lastSerial

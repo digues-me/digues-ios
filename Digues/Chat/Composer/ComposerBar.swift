@@ -114,6 +114,17 @@ struct ComposerBar: View {
         _mode = mode
         self.onLeave = onLeave
         _text = State(initialValue: draft)
+        let isEditingMode = if case .edit = mode.wrappedValue { true } else { false }
+        let sendsPreviews =
+            allowsLinkPreviews && !isEditingMode
+            && (UserDefaults.standard.object(forKey: LinkPreviewStore.sendEnabledKey) as? Bool ?? true)
+        if sendsPreviews, !MessageLinks.isBotCommand(draft),
+            let url = MessageLinks.firstWebURL(in: draft),
+            let hit = LinkPreviewStore.warm(url), hit.imageFile != nil
+        {
+            _linkPreviewURL = State(initialValue: url)
+            _linkPreview = State(initialValue: hit)
+        }
         _recording = State(initialValue: recording)
         _dictation = State(initialValue: dictation)
         self.onSendText = onSendText

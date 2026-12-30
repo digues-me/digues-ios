@@ -40,6 +40,60 @@ struct PendingAttachmentTests {
         #expect(file.viewType == "File")
     }
 
+    @Test(arguments: [
+        ("clip.mov", " [Video – 4 MiB]", 0, nil as Int?, "Video"),
+        ("clip.mp4", " [Video – 4 MiB]", 0, nil as Int?, "Video"),
+        ("anim.gif", " [GIF – 4 MiB]", 400, nil as Int?, "Gif"),
+        ("vector.svg", " [vector.svg – 4 MiB]", 400, nil as Int?, "File"),
+        ("photo.heic", " [Image – 4 MiB]", 0, nil as Int?, "Image"),
+        ("sticker.webp", " [Image – 4 MiB]", 0, nil as Int?, "Image"),
+        ("photo.jpg", " [photo.jpg – 4 MiB]", 0, nil as Int?, "File"),
+        ("clip.mov", " [clip.mov – 4 MiB]", 0, nil as Int?, "File"),
+        ("report.pdf", " [report.pdf – 4 MiB]", 0, nil as Int?, "File"),
+        ("app.xdc", " [app.xdc – 4 MiB]", 0, nil as Int?, "File"),
+    ])
+    func extensionPredictsFinalViewTypeBeforeDownload(
+        fileName: String, text: String, width: Int, duration: Int?, expected: String
+    ) throws {
+        let shown = try message(
+            text: text, state: "Available", width: width, duration: duration, fileName: fileName
+        ).showingPendingAttachment()
+        #expect(shown.viewType == expected)
+    }
+
+    @Test func pendingVideoJoinsAlbumBeforeAndAfterDownloadWithoutRowChange() throws {
+        let imageJSON = """
+            {"id":10,"chatId":10,"fromId":1,"text":"","state":20,
+             "timestamp":1000,"sortTimestamp":1000,"receivedTimestamp":1000,
+             "sender":{"id":1,"displayName":"Me","address":"me@example.org","color":"#876492"},
+             "viewType":"Image","dimensionsWidth":800,"dimensionsHeight":600,"isInfo":false,
+             "systemMessageType":"Unknown","fileBytes":500000,"downloadState":"Done"}
+            """
+        let image = try JSONDecoder().decode(ChatMessage.self, from: Data(imageJSON.utf8))
+        let pendingVideoJSON = """
+            {"id":11,"chatId":10,"fromId":1,"text":" [Video – 5 MiB]","state":20,
+             "timestamp":1002,"sortTimestamp":1002,"receivedTimestamp":1002,
+             "sender":{"id":1,"displayName":"Me","address":"me@example.org","color":"#876492"},
+             "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,
+             "systemMessageType":"Unknown","fileBytes":5000000,"downloadState":"Available","fileName":"clip.mov"}
+            """
+        let pendingVideo = try JSONDecoder().decode(ChatMessage.self, from: Data(pendingVideoJSON.utf8))
+            .showingPendingAttachment()
+        let downloadedVideoJSON = """
+            {"id":11,"chatId":10,"fromId":1,"text":"","state":20,
+             "timestamp":1002,"sortTimestamp":1002,"receivedTimestamp":1002,
+             "sender":{"id":1,"displayName":"Me","address":"me@example.org","color":"#876492"},
+             "viewType":"Video","dimensionsWidth":1280,"dimensionsHeight":720,"duration":5000,"isInfo":false,
+             "systemMessageType":"Unknown","fileBytes":5000000,"downloadState":"Done","fileName":"clip.mov"}
+            """
+        let downloadedVideo = try JSONDecoder().decode(ChatMessage.self, from: Data(downloadedVideoJSON.utf8))
+
+        let before = HistoryItem.build([image, pendingVideo], isGroup: false)
+        let after = HistoryItem.build([image, downloadedVideo], isGroup: false)
+        #expect(before.map(\.id) == after.map(\.id))
+        #expect(before.count == 2)  // date separator + 1 album row
+    }
+
     @Test func downloadedMessagesStayAsTheyAre() throws {
         let done = try message(text: "plain [not – a placeholder]", state: "Done")
         #expect(done.showingPendingAttachment() == done)

@@ -45,14 +45,14 @@ import Observation
         return fresh
     }
 
-    func load(accountId: Int, messageId: Int) async {
+    func load(accountId: Int, messageId: Int, client overrideClient: (any CoreClient)? = nil) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
-        guard let client else { return }
+        guard let activeClient = overrideClient ?? client else { return }
         let reload = loads[key] ?? Coalescer()
         loads[key] = reload
         await reload.run { [self] in
             guard loads[key] === reload,
-                let json = try? await client.request(
+                let json = try? await activeClient.request(
                     "get_webxdc_status_updates", [accountId, messageId, 0], as: String.self),
                 loads[key] === reload
             else { return }
