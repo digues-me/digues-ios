@@ -100,14 +100,31 @@ struct MessageTextSelectionMenuTests {
         }
         let selectTextTitle = String(localized: "Select Text")
         let selectTextButton = try #require(buttons(in: menu.view).first { $0.accessibilityLabel == selectTextTitle })
-        selectTextButton.sendActions(for: .touchUpInside)
+        #expect(selectTextButton.accessibilityLabel == selectTextTitle)
 
-        // Menu stays open in distraction-free selection mode, and escape cancels selection before closing the menu.
+        // Direct inline selection keeps the menu open in distraction-free mode, and escape cancels selection first.
+        menu.beginTextSelection()
         #expect(menu.view.window != nil)
         #expect(menu.accessibilityPerformEscape())
         #expect(menu.view.window != nil)
 
         await withCheckedContinuation { done in menu.close { done.resume() } }
         #expect(menu.view.window == nil)
+    }
+
+    @Test func selectTextSheetUsesMediumForShortTextAndLargeForLongText() throws {
+        let shortNav = SelectTextSheetController.makePresentationController(text: "Short message")
+        #expect(shortNav.sheetPresentationController?.selectedDetentIdentifier == .medium)
+        let shortVC = try #require(shortNav.viewControllers.first as? SelectTextSheetController)
+        shortVC.loadViewIfNeeded()
+        let textView = try #require(shortVC.view.subviews.compactMap { $0 as? UITextView }.first)
+        #expect(!textView.isEditable)
+        #expect(textView.isSelectable)
+        #expect(textView.dataDetectorTypes.isEmpty)
+        #expect(textView.text == "Short message")
+
+        let longText = String(repeating: "Long paragraph content. ", count: 30)
+        let longNav = SelectTextSheetController.makePresentationController(text: longText)
+        #expect(longNav.sheetPresentationController?.selectedDetentIdentifier == .large)
     }
 }

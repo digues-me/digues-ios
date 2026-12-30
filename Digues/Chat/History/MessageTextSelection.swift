@@ -1,5 +1,6 @@
 // Adapted from Telegram for iOS (GPL-2.0-or-later), see NOTICE
 
+import Chatmail
 import CoreText
 import Foundation
 import UIKit
@@ -7,6 +8,32 @@ import UIKit.UIGestureRecognizerSubclass
 
 /// Partial text selection over a lifted message bubble (text, captions, and voice transcriptions).
 enum MessageTextSelection {
+    /// Complete unclipped selectable text for a message (expanded voice transcript and/or cleaned body).
+    @MainActor static func fullSelectableText(for message: ChatMessage, fallbackBlocks: [TextBlock] = []) -> String? {
+        var parts: [String] = []
+        if let file = message.file {
+            let key = VoiceTranscripts.Key(file: URL(fileURLWithPath: file), messageID: message.id)
+            if VoiceTranscripts.shared.expanded.contains(key),
+                case .done(let transcript) = VoiceTranscripts.shared.states[key]
+            {
+                let trimmed = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { parts.append(trimmed) }
+            }
+        }
+        let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
+        let body = (PastedLinkCleaner.cleanedReceived(message, enabled: cleans) ?? message.text)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !body.isEmpty { parts.append(body) }
+        if parts.isEmpty {
+            let fallback =
+                fallbackBlocks
+                .map { $0.attributedText.string.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+                .joined(separator: "\n\n")
+            if !fallback.isEmpty { parts.append(fallback) }
+        }
+        return parts.isEmpty ? nil : parts.joined(separator: "\n\n")
+    }
     struct TextBlock {
         let frame: CGRect
         let attributedText: NSAttributedString
@@ -848,5 +875,85 @@ final class MessageTextSelectionView: UIView {
             y = max(safe.minY, min(safe.maxY - size.height, union.midY - size.height / 2))
         }
         callout.center = CGPoint(x: x + size.width / 2, y: y + size.height / 2)
+    }
+}
+
+/// Native iOS sheet for selecting any part of a message or voice transcription at full Dynamic Type size.
+final class SelectTextSheetController: UIViewController {
+    private let text: String
+    private let accentColor: UIColor
+    private let textView = UITextView()
+
+    init(text: String, accentColor: UIColor = .tintColor) {
+        self.text = text
+        self.accentColor = accentColor
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Wraps the sheet in a navigation controller configured with medium/large detents and grabber.
+    static func makePresentationController(text: String, accentColor: UIColor = .tintColor) -> UINavigationController {
+        let controller = SelectTextSheetController(text: text, accentColor: accentColor)
+        let nav = UINavigationController(rootViewController: controller)
+        nav.modalPresentationStyle = .pageSheet
+        if let sheet = nav.sheetPresentationController {
+            sheet.detents = [.medium(), .large()]
+            sheet.selectedDetentIdentifier = text.count > 360 ? .large : .medium
+            sheet.prefersGrabberVisible = true
+            sheet.prefersScrollingExpandsWhenScrolledToEdge = true
+        }
+        return nav
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        title = String(localized: "Select Text")
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            title: String(localized: "Copy"), style: .plain, target: self, action: #selector(copyAllTapped))
+        navigationItem.rightBarButtonItem = UIBarButtonItem(
+            barButtonSystemItem: .close, target: self, action: #selector(closeTapped))
+
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.alwaysBounceVertical = true
+        textView.backgroundColor = .clear
+        textView.textColor = .label
+        textView.tintColor = accentColor
+        textView.dataDetectorTypes = []
+        textView.textContainer.lineFragmentPadding = 0
+        textView.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 24, right: 16)
+        textView.adjustsFontForContentSizeCategory = true
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        applyTypography()
+        textView.text = text
+        view.addSubview(textView)
+
+        NSLayoutConstraint.activate([
+            textView.topAnchor.constraint(equalTo: view.topAnchor),
+            textView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            textView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+            textView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+        ])
+
+        registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (self: Self, _) in
+            self.applyTypography()
+        }
+    }
+
+    private func applyTypography() {
+        let size = DiguesTypography.scaled(DiguesTypography.defaultBaseSize, compatibleWith: traitCollection)
+        textView.font = DiguesSystemFont.uiFont(size: size)
+    }
+
+    @objc private func copyAllTapped() {
+        UIPasteboard.general.string = text
+        DiguesHaptics.tap()
+        dismiss(animated: true)
+    }
+
+    @objc private func closeTapped() {
+        dismiss(animated: true)
     }
 }
