@@ -11,9 +11,18 @@ import Foundation
         let chatId: Int
     }
 
+    struct Generation: Equatable {
+        let global: Int
+        let account: Int
+        let chat: Int
+    }
+
     private let maxEntries: Int
     private var entries: [Key: ChatStore.Snapshot] = [:]
     private var order: [Key] = []
+    private var globalGeneration = 0
+    private var accountGenerations: [Int: Int] = [:]
+    private var chatGenerations: [Key: Int] = [:]
     private weak var events: EventDispatcher?
     private var token: UUID?
 
@@ -43,6 +52,8 @@ import Foundation
             } else {
                 forget(accountId: event.contextId)
             }
+        case .unknown("ContactsChanged"):
+            forget(accountId: event.contextId)
         default:
             break
         }
@@ -55,8 +66,19 @@ import Foundation
         return hit
     }
 
-    func store(_ snapshot: ChatStore.Snapshot) {
+    func generation(accountId: Int, chatId: Int) -> Generation {
+        let key = Key(accountId: accountId, chatId: chatId)
+        return Generation(
+            global: globalGeneration,
+            account: accountGenerations[accountId] ?? 0,
+            chat: chatGenerations[key] ?? 0)
+    }
+
+    func store(_ snapshot: ChatStore.Snapshot, ifGeneration expected: Generation? = nil) {
         let key = Key(accountId: snapshot.accountId, chatId: snapshot.chatId)
+        if let expected, generation(accountId: snapshot.accountId, chatId: snapshot.chatId) != expected {
+            return
+        }
         entries[key] = snapshot
         touch(key)
         while order.count > maxEntries {
@@ -67,16 +89,19 @@ import Foundation
 
     func invalidate(accountId: Int, chatId: Int) {
         let key = Key(accountId: accountId, chatId: chatId)
+        chatGenerations[key, default: 0] &+= 1
         entries.removeValue(forKey: key)
         order.removeAll { $0 == key }
     }
 
     func forget(accountId: Int) {
+        accountGenerations[accountId, default: 0] &+= 1
         entries = entries.filter { $0.key.accountId != accountId }
         order.removeAll { $0.accountId == accountId }
     }
 
     func clear() {
+        globalGeneration &+= 1
         entries.removeAll()
         order.removeAll()
     }
