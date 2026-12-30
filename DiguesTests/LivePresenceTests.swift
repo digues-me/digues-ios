@@ -577,6 +577,48 @@ struct LivePresenceTests {
         #expect(core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count == adsBeforeSuspend + 1)
     }
 
+    @Test @MainActor func leaveFollowedBySyncBotChatRebindsAndReceivesPresence() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.botRejoin.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9917
+        let core = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(livePresence: LivePresence(defaults: defaults), defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        // First visit binds and advertises the bot presence anchor (msgId = 2 in LivePresenceTestCore).
+        store.syncBotChat(accountId: accountId, chatId: 10, isBot: true, isGroup: false)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement")
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        let adsAfterFirst = core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count
+        #expect(adsAfterFirst >= 1)
+
+        // Leaving the chat clears the active binding; returning with no new Webxdc messages must re-bind and re-advertise.
+        store.leave(accountId: accountId, chatId: 10)
+        store.syncBotChat(accountId: accountId, chatId: 10, isBot: true, isGroup: false)
+        try await core.waitForMethod("send_webxdc_realtime_advertisement", count: adsAfterFirst + 1)
+        await store.drainOperations(accountId: accountId, chatId: 10)
+        let adsAfterSecond = core.rpcLog.filter { $0 == "send_webxdc_realtime_advertisement" }.count
+        #expect(adsAfterSecond == adsAfterFirst + 1)
+
+        // Incoming bot presence frame on anchor msgId=2 must be accepted after re-entry.
+        let body = Data(#"{"v":1,"t":"presence","kind":"searching","label":"Searching…","ttlMs":10000}"#.utf8)
+        let frame = try #require(
+            WebxdcRealtimeFrame.encodeControl(sidHex: "22222222222222222222222222222222", seq: 1, body: body))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: frame))
+        #expect(store.active(accountId: accountId, chatId: 10)?.kind == .searching)
+    }
+
     @Test @MainActor func clearHistoryRetainsWinningHumanAnchorAndSilencesNotification() async throws {
         let dir = try Self.makeTempDir()
         defer { try? FileManager.default.removeItem(at: dir) }
