@@ -76,6 +76,21 @@ import SwiftUI
             on(UIApplication.didBecomeActiveNotification) { [weak self] _ in
                 guard let self else { return }
                 if let announcedEnd { applyFrame(announcedEnd, allowHide: false, isWillChange: false) }
+                if !pinned, panelShown, handover {
+                    // An app switch interrupted sticker-to-keyboard handover before didShow; rearm fallback.
+                    release?.cancel()
+                    let generation = self.generation
+                    let sleep = self.sleep
+                    release = Task { [weak self] in
+                        do { try await sleep(.seconds(0.6)) } catch { return }
+                        guard let self, !Task.isCancelled, generation == self.generation, self.panelShown else { return }
+                        if let announcedEnd = self.announcedEnd {
+                            self.applyFrame(announcedEnd, allowHide: true, isWillChange: false)
+                        }
+                        self.closePanel()
+                    }
+                    return
+                }
                 guard !pinned, !panelShown else { return }
                 if held != nil {
                     release?.cancel()

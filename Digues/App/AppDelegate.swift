@@ -1,4 +1,5 @@
 import BackgroundTasks
+import Chatmail
 import UIKit
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
@@ -63,22 +64,31 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         try? BGTaskScheduler.shared.submit(request)
     }
 
+    private static let pushTokenQueue = DispatchQueue(label: "dev.ondori.Digues.pushToken", qos: .utility)
+    private var pushTokenGeneration = 0
+
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
         guard model.notificationsAuthorized, NotificationPreferences.isEnabled(), let session = model.session else {
             return
         }
         let previous = UserDefaults.standard.string(forKey: "pushToken")
         guard let token = try? PushToken.webPush(apnsToken: deviceToken) else { return }
-        session.setPushDeviceToken(token)
-        Task {
-            await PushToken.syncDirectRelayTokens(
-                client: session.client, token: token, authorized: model.notificationsAuthorized)
-        }
         let reenabled = PushToken.needsRelayReconnect
         PushToken.needsRelayReconnect = false
-        // Reconnect profiles when the token changed or push was re-enabled so IMAP relays resend the token.
-        if token != previous || reenabled, model.isIORunning, application.applicationState != .background {
-            Task {
+        let needsReconnect = token != previous || reenabled
+        pushTokenGeneration += 1
+        let generation = pushTokenGeneration
+        // dc_accounts_set_push_device_token blocks on the Rust runtime; serialize it off both main and Swift's pool.
+        Task { [weak self, model] in
+            await Self.applyPushDeviceToken(token, on: session)
+            guard let self, generation == self.pushTokenGeneration,
+                model.notificationsAuthorized, NotificationPreferences.isEnabled()
+            else { return }
+            await PushToken.syncDirectRelayTokens(
+                client: session.client, token: token, authorized: model.notificationsAuthorized)
+            guard generation == self.pushTokenGeneration else { return }
+            // Reconnect profiles when the token changed or push was re-enabled so IMAP relays resend the token.
+            if needsReconnect, model.isIORunning, UIApplication.shared.applicationState != .background {
                 if let ids = try? await session.client.getAllAccountIds() {
                     for id in ids where (try? await session.client.isConfigured(accountId: id)) == true {
                         model.reconnect(accountId: id)
@@ -86,6 +96,15 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
                 } else {
                     try? await session.client.maybeNetwork()
                 }
+            }
+        }
+    }
+
+    private static func applyPushDeviceToken(_ token: String, on session: CoreSession) async {
+        await withCheckedContinuation { continuation in
+            pushTokenQueue.async {
+                session.setPushDeviceToken(token)
+                continuation.resume()
             }
         }
     }

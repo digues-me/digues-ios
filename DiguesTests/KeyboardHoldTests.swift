@@ -166,4 +166,43 @@ struct KeyboardHoldTests {
         #expect(hold.held == 0 || hold.held == nil)
         #expect(!hold.isPresented)
     }
+
+    @Test func handoverInterruptedByAppSwitchRearmsCloseFallback() async throws {
+        let center = NotificationCenter()
+        let env = TestEnv(active: true, window: try makeWindow())
+        let sleepEntered = AsyncStream<Void>.makeStream()
+        let releaseSleep = AsyncStream<Void>.makeStream()
+        let hold = KeyboardHold(
+            center: center,
+            isActive: { env.active },
+            window: { env.window },
+            sleep: { _ in
+                sleepEntered.continuation.yield()
+                for await _ in releaseSleep.stream { break }
+            })
+
+        // Open sticker panel, then unpin with handover and let keyboardWillChangeFrame start handover.
+        hold.pin(true)
+        #expect(hold.panelShown)
+        hold.pin(false, handover: true)
+        post(UIResponder.keyboardWillChangeFrameNotification, frame: Self.shownFrame, on: center)
+        #expect(hold.panelShown)
+        #expect(hold.held != nil)
+
+        // App switches away before keyboardDidShow arrives (iOS hides keyboard while inactive), then returns active.
+        env.active = false
+        center.post(name: UIApplication.willResignActiveNotification, object: nil)
+        post(UIResponder.keyboardWillChangeFrameNotification, frame: Self.hiddenFrame, on: center)
+        env.active = true
+        center.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+
+        // Returning active rearms the fallback sleep; once it finishes, the panel closes cleanly.
+        var entered = sleepEntered.stream.makeAsyncIterator()
+        _ = await entered.next()
+        releaseSleep.continuation.yield()
+        await Task.yield()
+        await Task.yield()
+        #expect(!hold.isPresented)
+        #expect(hold.held == 0 || hold.held == nil)
+    }
 }
