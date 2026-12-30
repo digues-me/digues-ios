@@ -375,15 +375,17 @@ struct ComposerTextView: UIViewRepresentable {
 
         var onPasteMedia: (([NSItemProvider]) -> Void)?
 
-        // `hasImages` checks the types only; reading the contents here would raise the paste prompt on every menu.
+        // Checks pasteboard types only; reading the contents here would raise the paste prompt on every menu.
         override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-            if action == #selector(paste(_:)), onPasteMedia != nil, UIPasteboard.general.hasImages { return true }
+            if action == #selector(paste(_:)), onPasteMedia != nil, MessageCopy.pasteboardHasAttachment() { return true }
             return super.canPerformAction(action, withSender: sender)
         }
 
         override func paste(_ sender: Any?) {
             guard !inputPaused else { return }
-            if let onPasteMedia, UIPasteboard.general.hasImages { return onPasteMedia(UIPasteboard.general.itemProviders) }
+            if let onPasteMedia, MessageCopy.pasteboardHasAttachment() {
+                return onPasteMedia(UIPasteboard.general.itemProviders)
+            }
             let markup = MessageMarkup.pastedMarkup()
             let enabled = UserDefaults.standard.bool(forKey: PastedLinkCleaner.preferenceKey)
             guard

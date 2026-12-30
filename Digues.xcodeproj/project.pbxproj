@@ -605,6 +605,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Digues saves photos and videos from chats to your photo library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -646,6 +647,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Digues uses the camera to take photos and videos you send, to scan QR codes and for video calls.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Digues uses Face ID to confirm it is you before it links another device to your profile.";
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Digues uses the microphone to record voice messages and for calls.";
+				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Digues saves photos and videos from chats to your photo library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Digues shows your photos and videos so you can send them.";
 				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Digues turns voice messages into text on your iPhone. The audio never leaves the device.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
