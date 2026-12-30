@@ -299,6 +299,7 @@ private struct MainTabView: View {
                                 model.chatToOpen = nil
                                 return
                             }
+                            store.opensUnderUnlockPrompt = isLocked
                             PrivacyCover.markLockedChatOpen(accountId: chat.accountId, chatId: chat.chatId)
                         }
                         model.chatToOpen = nil

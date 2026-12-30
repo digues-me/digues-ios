@@ -761,6 +761,7 @@ final class SplitRoot: UIViewController {
         guard !Task.isCancelled, case .ready(let activeAccount) = model.phase, activeAccount == accountId else { return false }
         if isLocked || ChatLockPreferences.isLocked(accountId: accountId, chatId: id) {
             guard model.scenePhase != .background else { return false }
+            store.opensUnderUnlockPrompt = isLocked
             PrivacyCover.markLockedChatOpen(accountId: accountId, chatId: id)
         }
         return push(ChatScreen(session: session, store: store, seed: seed, initialMessageId: messageId))

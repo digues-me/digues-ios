@@ -16,6 +16,10 @@ struct ChatScreen: View {
         ChatScreenContent(session: session, store: store, seed: seed, initialMessageId: initialMessageId)
             .appearanceTheme(chat: AppearanceSettings.chatKey(accountId: store.accountId, chatId: store.chatId))
     }
+
+    nonisolated static func showsChat(phase: ScenePhase?, opensUnderUnlockPrompt: Bool) -> Bool {
+        phase == .active || (opensUnderUnlockPrompt && phase == .inactive)
+    }
 }
 
 private struct ChatScreenContent: View {
@@ -545,6 +549,7 @@ private struct ChatScreenContent: View {
             onDisappearCleanup: {
                 navigationTask.cancel()
                 appeared = false
+                store.opensUnderUnlockPrompt = false
                 store.isVisible = false
                 infoPreparation?.cancel()
                 webxdcInfoTask?.cancel()
@@ -860,6 +865,7 @@ private struct ChatScreenContent: View {
                 }
                 // The notification extension may have fetched into this chat from its own process, without events here.
                 .onChange(of: model.scenePhase) { old, phase in
+                    store.opensUnderUnlockPrompt = false
                     store.isVisible = appeared() && phase == .active
                     if phase == .active {
                         store.reload()
@@ -1076,7 +1082,9 @@ private struct ChatScreenContent: View {
                 }
                 .onAppear {
                     appeared = true
-                    store.isVisible = model.scenePhase == .active
+                    store.isVisible = ChatScreen.showsChat(
+                        phase: model.scenePhase, opensUnderUnlockPrompt: store.opensUnderUnlockPrompt)
+                    store.markRead()
                     // Webxdc notifications don't increment fresh count, so core may not emit `MsgsNoticed` on open.
                     model.clearDeliveredNotifications(accountId: store.accountId, chatId: store.chatId)
                     if store.chat?.chatType == "Single", store.chat?.isContactRequest != true,

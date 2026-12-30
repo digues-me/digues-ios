@@ -172,6 +172,9 @@ final class ChatStore {
     private let customPrepare: (@MainActor (ArraySlice<ChatMessage>) async -> Void)?
     /// Only a visible chat may mark its messages noticed; late reloads after navigation must not.
     var isVisible = false
+    /// Set by the route that just unlocked this chat: Face ID's checkmark keeps the scene inactive while it shows.
+    var opensUnderUnlockPrompt = false
+    @ObservationIgnored private var markingSeenIds: Set<Int> = []
     /// The first load finds the first unread message, so the history opens there under "Unread Messages".
     var opensAtFirstUnread = false
     /// The first message the reader hadn't seen when the chat opened; it stays while the chat is on screen.
@@ -581,6 +584,33 @@ final class ChatStore {
     /// Like `reload`, in the same queue, but returns when it and any refresh asked for meanwhile ended: the chat list
     /// awaits it before pushing the chat (ChatPreload).
     func loadNow() async { await reloader.run { await self.load() }.value }
+
+    /// Marks what a preloaded chat shows as read when it appears, without waiting for the reload after the push.
+    @discardableResult
+    func markRead() -> Task<Void, Never>? {
+        let awaitingUnreadBoundary = opensAtFirstUnread && !readUnreadBoundary && (chat?.freshMessageCounter ?? 0) > 0
+        guard isVisible, hasLoadedHistory, !awaitingUnreadBoundary else { return nil }
+        let unseen = captureUnseenIds()
+        guard !unseen.isEmpty || (chat?.freshMessageCounter ?? 0) > 0 else { return nil }
+        // A failure leaves the badge; the next reload marks it again.
+        return Task { try? await markSeen(unseen: unseen) }
+    }
+
+    private func captureUnseenIds() -> [Int] {
+        // 16: DC_STATE_IN_SEEN
+        let unseen = messages.filter { !$0.isOutgoing && $0.state < 16 && !markingSeenIds.contains($0.id) }.map(\.id)
+        markingSeenIds.formUnion(unseen)
+        return unseen
+    }
+
+    private func markSeen(unseen: [Int]) async throws {
+        defer { markingSeenIds.subtract(unseen) }
+        // Noticed only clears the badge; seen sends the read receipt and syncs the read state to other devices.
+        if !unseen.isEmpty { try await client.markseenMsgs(accountId: accountId, messageIds: unseen) }
+        // Recheck visibility after awaiting receipts so a late chat-wide notice never clears a message that arrived after Back.
+        guard isVisible else { return }
+        try await client.marknoticedChat(accountId: accountId, chatId: chatId)
+    }
 
     /// Sends text, or applies an edit when `mode` is `.edit`. Returns false on failure so the caller keeps the text.
     /// A new message shows at once as a pending row (clock) and becomes the core message in the same row.
@@ -1695,10 +1725,8 @@ final class ChatStore {
                     loaded, chatId: chatId, accountId: accountId, client: client)
             }
             if isVisible {
-                // Noticed only clears the badge; seen sends the read receipt and syncs the read state to other devices.
-                let unseen = messages.filter { !$0.isOutgoing && $0.state < 16 }.map(\.id)  // 16: DC_STATE_IN_SEEN
-                if !unseen.isEmpty { try await client.markseenMsgs(accountId: accountId, messageIds: unseen) }
-                try await client.marknoticedChat(accountId: accountId, chatId: chatId)
+                let unseen = captureUnseenIds()
+                try await markSeen(unseen: unseen)
             }
         } catch {
             guard requestVersion == pageRevision else { return }

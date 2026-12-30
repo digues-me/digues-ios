@@ -1,5 +1,6 @@
 import Chatmail
 import Foundation
+import SwiftUI
 import Testing
 
 @testable import Digues
@@ -48,6 +49,116 @@ struct ChatStoreTests {
         store.isVisible = true
         await store.loadNow()
         #expect(core.seen == [1, 2])
+    }
+
+    @Test func aPreloadedChatIsMarkedReadAsSoonAsItAppears() async throws {
+        let core = FakeChatCore()
+        core.setIds([1, 2, 3])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        await store.loadNow()
+        #expect(core.seen.isEmpty)
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        store.isVisible = true
+        let task = try #require(store.markRead())
+        await task.value
+        #expect(core.seen == [1, 2])
+        #expect(core.calls("marknoticed_chat") == 1)
+    }
+
+    @Test func leavingBeforeReceiptsFinishSkipsChatWideNoticed() async throws {
+        let core = FakeChatCore()
+        core.setIds([1, 2, 3])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        core.hold("markseen_msgs#1")
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        await store.loadNow()
+
+        store.isVisible = true
+        let task = try #require(store.markRead())
+        try await core.waitUntilHeld("markseen_msgs#1")
+        store.isVisible = false
+        core.release("markseen_msgs#1")
+        await task.value
+        #expect(core.seen == [1, 2])
+        #expect(core.calls("marknoticed_chat") == 0)
+    }
+
+    @Test func markingReadOnAppearKeepsTheUnreadSeparator() async throws {
+        let core = FakeChatCore()
+        core.setIds(Array(1...10))
+        core.setIncoming(Set(6...10))
+        core.setFresh(10, 5)
+        core.setFirstUnread(6)
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        store.opensAtFirstUnread = true
+        await store.loadNow()
+        #expect(store.unreadBoundaryId == 6)
+
+        store.isVisible = true
+        let task = try #require(store.markRead())
+        await task.value
+        #expect(core.seen == Array(6...10))
+
+        core.setFirstUnread(nil)
+        await store.loadNow()
+        #expect(store.unreadBoundaryId == 6)
+        #expect(store.historyItems.contains(.unread))
+        #expect(core.calls("get_first_unread_message_of_chat") == 1)
+    }
+
+    @Test func aFailedUnreadLookupDoesNotMarkReadBeforeRetry() async {
+        let core = FakeChatCore()
+        core.setIds(Array(1...10))
+        core.setIncoming(Set(6...10))
+        core.setFresh(10, 5)
+        core.setFirstUnread(6)
+        core.failFirstUnread(true)
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        store.opensAtFirstUnread = true
+        await store.loadNow()
+        #expect(store.unreadBoundaryId == nil)
+
+        store.isVisible = true
+        #expect(store.markRead() == nil)
+        #expect(core.seen.isEmpty)
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        core.failFirstUnread(false)
+        await store.loadNow()
+        #expect(store.unreadBoundaryId == 6)
+        #expect(core.seen == Array(6...10))
+    }
+
+    @Test(arguments: [(false, true), (true, false)])
+    func aHiddenOrUnloadedChatIsNotMarkedOnAppear(visible: Bool, loaded: Bool) async {
+        let core = FakeChatCore()
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        if loaded { await store.loadNow() }
+        store.isVisible = visible
+        #expect(store.markRead() == nil)
+        #expect(core.seen.isEmpty)
+        #expect(core.calls("marknoticed_chat") == 0)
+    }
+
+    @Test(arguments: [
+        (ScenePhase.active as ScenePhase?, false, true),
+        (ScenePhase.active as ScenePhase?, true, true),
+        (ScenePhase.inactive as ScenePhase?, true, true),
+        (ScenePhase.inactive as ScenePhase?, false, false),
+        (ScenePhase.background as ScenePhase?, true, false),
+        (nil as ScenePhase?, true, false),
+    ])
+    func showsChatAllowsInactiveOnlyUnderUnlockPrompt(
+        phase: ScenePhase?, opensUnderUnlockPrompt: Bool, expected: Bool
+    ) {
+        #expect(ChatScreen.showsChat(phase: phase, opensUnderUnlockPrompt: opensUnderUnlockPrompt) == expected)
     }
 
     @Test func theUnreadSeparatorStaysWhereTheChatOpened() async throws {
