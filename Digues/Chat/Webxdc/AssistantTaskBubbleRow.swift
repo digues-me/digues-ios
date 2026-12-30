@@ -265,6 +265,7 @@ final class AssistantTaskCardUIView: UIView {
     static func preferredContentSize(
         title: String,
         statusText: String,
+        statusCandidates: [String] = [],
         maxWidth: CGFloat,
         showsStop: Bool,
         showsMeta: Bool,
@@ -274,9 +275,12 @@ final class AssistantTaskCardUIView: UIView {
         let pFont = phraseFont(for: traits)
         let stopW = showsStop ? stopPillWidth(for: traits) + 12 : 0
         let metaW: CGFloat = showsMeta ? 42 : 0
+        let candidates = statusCandidates.isEmpty ? [statusText] : statusCandidates
 
         let naturalTitleW = ceil((title as NSString).size(withAttributes: [.font: tFont]).width) + stopW + 8
-        let naturalStatusW = 14 + 6 + ceil((statusText as NSString).size(withAttributes: [.font: pFont]).width) + metaW + 4
+        let widestStatusW =
+            candidates.map { ceil(($0 as NSString).size(withAttributes: [.font: pFont]).width) }.max() ?? 0
+        let naturalStatusW = 14 + 6 + widestStatusW + metaW + 4
         let targetWidth = min(maxWidth, max(showsStop ? 228 : 184, max(naturalTitleW, naturalStatusW)))
 
         let titleAvail = max(100, targetWidth - stopW)
@@ -290,14 +294,17 @@ final class AssistantTaskCardUIView: UIView {
         let titleH = max(showsStop ? 24 : 0, ceil(tFont.lineHeight * CGFloat(titleLines)))
 
         let statusAvail = max(100, targetWidth - 20 - metaW)
-        let statusRect = (statusText as NSString).boundingRect(
-            with: CGSize(width: statusAvail, height: ceil(pFont.lineHeight * 2) + 2),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: pFont],
-            context: nil
-        )
-        let statusLines = min(2, max(1, Int(ceil(statusRect.height / max(1, pFont.lineHeight) - 0.15))))
-        let statusH = ceil(pFont.lineHeight * CGFloat(statusLines))
+        let maxStatusLines =
+            candidates.map { candidate in
+                let rect = (candidate as NSString).boundingRect(
+                    with: CGSize(width: statusAvail, height: ceil(pFont.lineHeight * 2) + 2),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: [.font: pFont],
+                    context: nil
+                )
+                return min(2, max(1, Int(ceil(rect.height / max(1, pFont.lineHeight) - 0.15))))
+            }.max() ?? 1
+        let statusH = ceil(pFont.lineHeight * CGFloat(maxStatusLines))
 
         return CGSize(width: targetWidth, height: titleH + 4 + statusH)
     }
@@ -632,17 +639,32 @@ final class AssistantTaskCardUIView: UIView {
         onStop?()
     }
 
+    static func previewStatusCandidates(
+        snapshot: AssistantTaskSnapshot,
+        effectiveStatusLine: String?,
+        effectivePhrases: [String]?,
+        isStopPending: Bool
+    ) -> [String] {
+        if !snapshot.state.isActive { return [terminalLabel(for: snapshot.state)] }
+        if isStopPending { return [String(localized: "Stopping…")] }
+        let nonEmpty = (effectivePhrases ?? []).filter { !$0.isEmpty }
+        if !nonEmpty.isEmpty { return nonEmpty }
+        if let line = effectiveStatusLine, !line.isEmpty { return [line] }
+        return [fallbackActiveLabel(for: snapshot.state)]
+    }
+
     static func previewStatusText(
         snapshot: AssistantTaskSnapshot,
         effectiveStatusLine: String?,
         effectivePhrases: [String]?,
         isStopPending: Bool
     ) -> String {
-        if !snapshot.state.isActive { return terminalLabel(for: snapshot.state) }
-        if isStopPending { return String(localized: "Stopping…") }
-        if let first = effectivePhrases?.first, !first.isEmpty { return first }
-        if let line = effectiveStatusLine, !line.isEmpty { return line }
-        return fallbackActiveLabel(for: snapshot.state)
+        previewStatusCandidates(
+            snapshot: snapshot,
+            effectiveStatusLine: effectiveStatusLine,
+            effectivePhrases: effectivePhrases,
+            isStopPending: isStopPending
+        ).first ?? fallbackActiveLabel(for: snapshot.state)
     }
 
     private static func fallbackActiveLabel(for state: AssistantTaskState) -> String {
@@ -679,18 +701,20 @@ struct AssistantTaskBubbleRow<Meta: View>: View {
         if let snapshot = state.snapshot {
             let isStopPending = AssistantTaskStore.shared.isStopPending(
                 accountId: actions.accountId, messageId: message.id)
-            let showStop = snapshot.state.isActive && snapshot.canStop && !isStopPending
-            let statusPreview = AssistantTaskCardUIView.previewStatusText(
+            let showStop = snapshot.state.isActive && snapshot.canStop && !isStopPending && actions.canSend()
+            let statusCandidates = AssistantTaskCardUIView.previewStatusCandidates(
                 snapshot: snapshot,
                 effectiveStatusLine: state.effectiveStatusLine,
                 effectivePhrases: state.effectivePhrases,
                 isStopPending: isStopPending
             )
+            let statusPreview = statusCandidates.first ?? ""
             let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
             let maxInnerWidth = max(200, min(maxWidth, 318) - 4)
             let size = AssistantTaskCardUIView.preferredContentSize(
                 title: snapshot.title,
                 statusText: statusPreview,
+                statusCandidates: statusCandidates,
                 maxWidth: maxInnerWidth,
                 showsStop: showStop,
                 showsMeta: showsMeta,
@@ -711,6 +735,7 @@ struct AssistantTaskBubbleRow<Meta: View>: View {
                         dangerColor: .systemRed
                     ),
                     onStop: {
+                        guard actions.canSend() else { return }
                         Task {
                             await AssistantTaskStore.shared.requestStop(
                                 accountId: actions.accountId, messageId: message.id)

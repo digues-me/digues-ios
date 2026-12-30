@@ -19,7 +19,7 @@ extension View {
                     title: String(localized: "Compare Message Keys"),
                     message: String(
                         localized:
-                            "Ask your contact to open Compare Message Keys. Compare the emojis in order in person or over a separate trusted channel."
+                            "Ask your contact to open Encryption. Compare the emojis in order in person or over a separate trusted channel."
                     ),
                     layout: .automatic,
                     actions: [DiguesAlertAction("Close", id: "close")],

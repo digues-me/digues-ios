@@ -243,7 +243,8 @@ private struct ChatScreenContent: View {
             .task(id: typingSignalKey) {
                 typingBubble.update(
                     presence: activePresence,
-                    latestIncomingMessageId: store.messages.last(where: { !$0.isOutgoing })?.id)
+                    latestIncomingMessageId: latestIncomingMessageId,
+                    isHistoryLoaded: store.hasLoadedHistory)
             }
             .overlay { historyEdgeEffects(insets: geometry.safeAreaInsets, extraTop: extraTop) }
             // The expanded sticker panel covers the chat; only the wallpaper stays behind the status bar. Not 0: a

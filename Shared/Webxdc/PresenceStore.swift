@@ -667,6 +667,14 @@ import Observation
         let entry = ActiveSessionEntry(presence: active, order: nextActiveOrder)
         var sessions = activeBySession[chatKey] ?? [:]
         sessions[sid] = entry
+        if sessions.count > PresenceFrameReducer.maxTrackedSids,
+            let oldest = sessions.min(by: { $0.value.order < $1.value.order })?.key, oldest != sid
+        {
+            sessions.removeValue(forKey: oldest)
+            let evictedKey = PeerSessionKey(chatKey: chatKey, sid: oldest)
+            expiryTasks.removeValue(forKey: evictedKey)?.cancel()
+            idleHysteresisTasks.removeValue(forKey: evictedKey)?.cancel()
+        }
         activeBySession[chatKey] = sessions
         recomputeActive(chatKey: chatKey)
 
@@ -925,6 +933,14 @@ import Observation
             return
         }
         var sids = onlineSidsByChat[chatKey] ?? []
+        if !sids.contains(sid), sids.count >= PresenceFrameReducer.maxTrackedSids, let evicted = sids.first {
+            sids.remove(evicted)
+            let evictedKey = PeerSessionKey(chatKey: chatKey, sid: evicted)
+            onlineExpiryTasks.removeValue(forKey: evictedKey)?.cancel()
+            expiryTasks.removeValue(forKey: evictedKey)?.cancel()
+            idleHysteresisTasks.removeValue(forKey: evictedKey)?.cancel()
+            removeActiveSession(chatKey: chatKey, sid: evicted)
+        }
         sids.insert(sid)
         onlineSidsByChat[chatKey] = sids
         recomputeOnline(chatKey: chatKey)

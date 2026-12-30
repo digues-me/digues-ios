@@ -233,6 +233,7 @@ final class ChatStore {
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(.askV1) = resolution {
                 return AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
+                    && !AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
             }
             return false
         }
@@ -251,6 +252,7 @@ final class ChatStore {
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(.assistantTaskV1) = resolution {
                 return AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
+                    && !AssistantTaskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
             }
             return false
         }

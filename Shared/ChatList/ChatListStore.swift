@@ -555,7 +555,6 @@ final class ChatListStore {
 
         var provisional: [Int: SilentFallback] = [:]
         var silentFreshCounts: [Int: Int] = [:]
-        let freshByChat = Dictionary(chats.map { ($0.id, $0.freshMessageCounter) }, uniquingKeysWith: { _, last in last })
         if !missing.isEmpty {
             let uniqueMissing = Array(Set(missing))
             // A failed read leaves those previews as core gave them without caching the failure.
@@ -590,17 +589,8 @@ final class ChatListStore {
                             if resolved.freshSilentCount > 0 {
                                 silentFreshCounts[message.chatId, default: 0] += resolved.freshSilentCount
                             }
-                            // Only call markseen_msgs on verified archives when no real unread messages remain, so
-                            // core's MsgsNoticed event never wipes delivered notifications for genuine unread messages.
-                            let chatFresh = freshByChat[message.chatId] ?? 0
-                            let hasOnlySilentUnread = chatFresh <= resolved.freshSilentCount
-                            var markedSeen = false
-                            if hasOnlySilentUnread, !resolved.verifiedUnseenSilentIds.isEmpty {
-                                let uniqueIds = Array(Set(resolved.verifiedUnseenSilentIds))
-                                if (try? await client.markseenMsgs(accountId: accountId, messageIds: uniqueIds)) != nil {
-                                    markedSeen = true
-                                }
-                            }
+                            // Keep badge suppression display-only here: calling markseen_msgs from the chat list
+                            // would send read receipts without viewing the chat and fire MsgsNoticed.
                             let storedFallback = SilentFallback(
                                 summaryText1: resolved.fallback.summaryText1,
                                 summaryText2: resolved.fallback.summaryText2,
@@ -608,7 +598,7 @@ final class ChatListStore {
                                 lastUpdated: resolved.fallback.lastUpdated,
                                 mediaPreview: resolved.fallback.mediaPreview,
                                 isAnchorOnly: resolved.fallback.isAnchorOnly,
-                                unacknowledgedFreshCount: markedSeen ? 0 : resolved.freshSilentCount)
+                                unacknowledgedFreshCount: resolved.freshSilentCount)
                             if message.isPendingWebxdcPreMessage {
                                 // Pending pre-message: keep provisional so completion re-evaluates the real archive.
                                 provisional[msgId] = storedFallback

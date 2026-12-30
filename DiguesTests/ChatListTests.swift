@@ -814,7 +814,7 @@ struct ChatListSilentNativeSummaryTests {
         #expect(byId[1]?.summaryText2 == "Hello from bot")
         #expect(byId[1]?.lastUpdated == 1000)
         #expect(byId[1]?.freshMessageCounter == 1)
-        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview, no timestamp, no unread badge, marked seen.
+        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview, no timestamp, no unread badge, no read receipt sent.
         #expect(byId[2]?.summaryText2 == "")
         #expect(byId[2]?.lastUpdated == nil)
         #expect(byId[2]?.freshMessageCounter == 0)
@@ -822,12 +822,11 @@ struct ChatListSilentNativeSummaryTests {
         #expect(byId[3]?.summaryText2 == "📱 Bot Avatar")
         #expect(byId[3]?.lastUpdated == 2500)
         #expect(byId[3]?.freshMessageCounter == 1)
-        // Chat 4 (bot): pending Webxdc pre-message with "Bot Avatar" after a seen message clears badge locally
-        // while deferring markseen_msgs until archive verification.
+        // Chat 4 (bot): pending Webxdc pre-message with "Bot Avatar" after a seen message clears badge locally.
         #expect(byId[4]?.summaryText2 == "bon dia Marc!")
         #expect(byId[4]?.lastUpdated == 1000)
         #expect(byId[4]?.freshMessageCounter == 0)
-        #expect(core.markedSeen == [201])
+        #expect(core.markedSeen.isEmpty)
         #expect(store.rows.compactMap(\.chat?.id).first == 3)
     }
 }
