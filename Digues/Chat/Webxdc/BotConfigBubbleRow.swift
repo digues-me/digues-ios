@@ -120,6 +120,7 @@ struct BotConfigHeaderButton: View {
 
 enum BotConfigTab: String, CaseIterable, Identifiable {
     case identity
+    case computer
     case routines
     case permissions
     case settings
@@ -129,6 +130,7 @@ enum BotConfigTab: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .identity: "sparkles"
+        case .computer: "desktopcomputer"
         case .routines: "clock.arrow.circlepath"
         case .permissions: "checkmark.shield"
         case .settings: "gearshape"
@@ -138,6 +140,7 @@ enum BotConfigTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .identity: String(localized: "Identity")
+        case .computer: String(localized: "Computer")
         case .routines: String(localized: "Routines")
         case .permissions: String(localized: "Permissions")
         case .settings: String(localized: "Settings")
@@ -183,6 +186,9 @@ struct BotConfigSheet: View {
     @State private var pendingRevoke: PendingRevokePermission?
     @State private var copiedCommandId: String?
     @State private var copyClearTask: Task<Void, Never>?
+    @State private var launchingTarget: ScreenTargetKind?
+    @State private var launchedScreenMsgId: Int?
+    @State private var launchError: String?
 
     init(
         chat: ChatInfo?,
@@ -398,6 +404,8 @@ struct BotConfigSheet: View {
                     switch selectedTab {
                     case .identity:
                         identitySection(snapshot: snapshot, messageId: messageId)
+                    case .computer:
+                        computerSection()
                     case .routines:
                         routinesSection(snapshot: snapshot, messageId: messageId)
                     case .permissions:
@@ -430,6 +438,117 @@ struct BotConfigSheet: View {
         } message: { _ in
             Text(String(localized: "Next time, the bot will ask for approval again."))
         }
+        #if os(iOS)
+            .fullScreenCover(
+                isPresented: Binding(
+                    get: { launchedScreenMsgId != nil },
+                    set: { if !$0 { launchedScreenMsgId = nil } }
+                )
+            ) {
+                if let msgId = launchedScreenMsgId {
+                    ScreenViewerPresenter(
+                        accountId: accountId,
+                        messageId: msgId,
+                        initialMode: .control,
+                        onDismiss: { launchedScreenMsgId = nil }
+                    )
+                    .ignoresSafeArea()
+                }
+            }
+        #endif
+    }
+
+    @ViewBuilder
+    private func computerSection() -> some View {
+        VStack(spacing: 12) {
+            computerActionCard(
+                icon: "desktopcomputer",
+                title: String(localized: "Bot desktop"),
+                subtitle: String(localized: "View or control the bot's virtual desktop"),
+                buttonTitle: launchingTarget == .desktop
+                    ? String(localized: "Opening desktop…")
+                    : String(localized: "Open desktop"),
+                targetKind: .desktop,
+                command: "/desktop"
+            )
+            computerActionCard(
+                icon: "globe",
+                title: String(localized: "Live browser"),
+                subtitle: String(localized: "Watch or take control of the bot's browser"),
+                buttonTitle: launchingTarget == .browserTab
+                    ? String(localized: "Opening browser…")
+                    : String(localized: "Open browser"),
+                targetKind: .browserTab,
+                command: "/browser"
+            )
+            if let launchError {
+                Text(launchError)
+                    .font(DiguesTypography.listSectionFooter)
+                    .foregroundStyle(.red)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 4)
+            }
+        }
+    }
+
+    private func computerActionCard(
+        icon: String,
+        title: String,
+        subtitle: String,
+        buttonTitle: String,
+        targetKind: ScreenTargetKind,
+        command: String
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(theme.list.primaryText)
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(theme.list.secondaryText)
+                }
+                Spacer(minLength: 0)
+            }
+            Button {
+                guard launchingTarget == nil else { return }
+                launchingTarget = targetKind
+                launchError = nil
+                Task {
+                    let msgId = await ScreenStore.shared.requestSession(
+                        command: command,
+                        targetKind: targetKind,
+                        accountId: accountId,
+                        chatId: chatId
+                    )
+                    launchingTarget = nil
+                    if let msgId {
+                        launchedScreenMsgId = msgId
+                    } else {
+                        launchError = String(localized: "The bot did not respond with a screen session.")
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    if launchingTarget == targetKind {
+                        ProgressView().tint(.white)
+                    }
+                    Text(buttonTitle)
+                        .font(.subheadline.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity, minHeight: 42)
+                .foregroundStyle(.white)
+                .background(theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(launchingTarget != nil)
+        }
+        .padding(16)
+        .background(theme.list.blockCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     @ViewBuilder

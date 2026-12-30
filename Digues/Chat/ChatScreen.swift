@@ -159,6 +159,7 @@ private struct ChatScreenContent: View {
         AskStore.shared.attach(client: session.client, events: session.events)
         BotConfigStore.shared.attach(client: session.client, events: session.events)
         AssistantTaskStore.shared.attach(client: session.client, events: session.events)
+        ScreenStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
@@ -1522,6 +1523,7 @@ private struct ChatScreenContent: View {
             AskStore.shared.attach(client: client, events: session.events)
             BotConfigStore.shared.attach(client: client, events: session.events)
             AssistantTaskStore.shared.attach(client: client, events: session.events)
+            ScreenStore.shared.attach(client: client, events: session.events)
             PresenceStore.shared.attach(client: client, events: session.events)
         }
         syncWebxdcNativeBotChannels()

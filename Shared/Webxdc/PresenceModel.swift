@@ -5,6 +5,7 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
     nonisolated static let headerBytes = 21
     nonisolated static let maxBytes = 128_000
     nonisolated static let controlType: UInt8 = 0x01
+    nonisolated static let jpegType: UInt8 = 0x04
 
     let type: UInt8
     let sid: String
@@ -25,9 +26,19 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
     }
 
     nonisolated static func decodeControl(_ data: Data) -> WebxdcRealtimeFrame? {
+        guard let frame = decodeAny(data), frame.type == controlType else { return nil }
+        return frame
+    }
+
+    nonisolated static func decodeJpeg(_ data: Data) -> WebxdcRealtimeFrame? {
+        guard let frame = decodeAny(data), frame.type == jpegType, !frame.body.isEmpty else { return nil }
+        return frame
+    }
+
+    nonisolated static func decodeAny(_ data: Data) -> WebxdcRealtimeFrame? {
         guard data.count >= headerBytes, data.count <= maxBytes else { return nil }
         let start = data.startIndex
-        guard data[start] == controlType else { return nil }
+        let type = data[start]
 
         let sidSlice = data[start + 1..<start + 17]
         let sid = sidSlice.map { String(format: "%02x", $0) }.joined()
@@ -37,7 +48,7 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
             | (UInt32(data[start + 19]) << 8)
             | UInt32(data[start + 20])
         let body = Data(data[start + headerBytes..<data.endIndex])
-        return WebxdcRealtimeFrame(type: controlType, sid: sid, seq: seq, body: body)
+        return WebxdcRealtimeFrame(type: type, sid: sid, seq: seq, body: body)
     }
 
     private nonisolated static func decodeHex(_ hex: String) -> Data? {

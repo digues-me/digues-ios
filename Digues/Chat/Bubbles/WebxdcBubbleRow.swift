@@ -45,6 +45,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
         if nativeType == .assistantTaskV1 {
             return String(localized: "Background task")
         }
+        if nativeType == .screenV1 {
+            return String(localized: "Live screen")
+        }
         return info?.summary ?? String(localized: "App")
     }
     private var buttonTitle: LocalizedStringKey {
@@ -159,6 +162,17 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
+    private var nativeScreenState: ScreenReducedState? {
+        guard !needsDownload, state != "InProgress",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            nativeType == .screenV1,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
+            let reduced = ScreenStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            reduced.snapshot != nil
+        else { return nil }
+        return reduced
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
@@ -181,6 +195,13 @@ struct WebxdcBubbleRow<Meta: View>: View {
             } else if let nativeAssistantTaskState {
                 AssistantTaskBubbleRow(
                     message: message, state: nativeAssistantTaskState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeScreenState {
+                ScreenBubbleRow(
+                    message: message, state: nativeScreenState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
@@ -214,6 +235,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
             {
                 await AssistantTaskStore.shared.load(
                     accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
+            } else if nativeType == .screenV1 {
+                await ScreenStore.shared.load(accountId: actions.accountId, messageId: message.id)
             }
         }
         .task(id: stickerPackKey) {
