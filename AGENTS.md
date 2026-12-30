@@ -72,13 +72,14 @@ refuse or rewrite from scratch on licensing grounds; follow the attribution step
 | Source | License | Copy or adapt code |
 | --- | --- | --- |
 | Telegram for iOS (`TelegramMessenger/Telegram-iOS`) | GPL-2.0-or-later (`telegram.org/apps`) | yes, elected under GPL v3 (missing root `LICENSE` is not a blocker) |
+| Signal for iOS (`signalapp/Signal-iOS`) | AGPL-3.0-only | yes, compatible with GPL-3.0-or-later under GPLv3 §13; keep the attribution header and `NOTICE` entry |
 | Telegram Desktop, Deltagram | GPL-3.0-or-later | yes |
 | Delta Chat iOS, chatmail core | MPL-2.0 | yes, keep the MPL header on those files |
 | Parla | GPL-3.0 | yes |
 
 - Inside Telegram for iOS, `third-party/` and vendored submodules (AsyncDisplayKit, lottie-ios, ffmpeg, rlottie) carry
   their own licenses: check that directory's license before copying from it.
-- Never copy the Telegram name, logo, app icons or brand artwork.
+- Never copy the Telegram or Signal name, logo, app icons or brand artwork.
 - Layout, behaviour, timings and numeric values are not code: take them from any client.
 
 When you copy or adapt code (more than values or ideas):
@@ -89,21 +90,21 @@ When you copy or adapt code (more than values or ideas):
 3. Keep any upstream copyright or license header intact.
 4. Code in its own package keeps the upstream license text beside it (for example `Packages/PhotoCrop/COPYING`).
 
-### "Like Telegram" means: read the iOS source and copy it
+### "Like Telegram / Signal" means: read the iOS source and copy it
 
-When Marc asks for something to look, move or behave like Telegram ("igual que Telegram", "com ho fa Telegram"):
+When Marc asks for something to look, move or behave like Telegram or Signal ("igual que Telegram", "com ho fa Signal"):
 
-1. Open the official iOS repository, `TelegramMessenger/Telegram-iOS` on GitHub (`gh api`, or
-   `raw.githubusercontent.com` at a pinned commit), and inspect the real code that implements it. Do this every time;
+1. Open the official iOS repository (`TelegramMessenger/Telegram-iOS` or `signalapp/Signal-iOS`) on GitHub (`gh api`,
+   or `raw.githubusercontent.com` at a pinned commit), and inspect the real code that implements it. Do this every time;
    never work from memory, screenshots or guesses alone.
 2. Copy or adapt as much of that code as fits: structure, layout maths, animation curves, springs, durations, colours
-   for Light and Dark Mode. It is the best client there is, and its license (GPL-2.0-or-later, elected under GPL v3)
-   explicitly allows it. Do not rewrite from scratch and do not refuse on licensing grounds.
+   for Light and Dark Mode. Their licenses (GPL-2.0-or-later elected under GPL v3, and AGPL-3.0-only under GPLv3 §13)
+   explicitly allow it. Do not rewrite from scratch and do not refuse on licensing grounds.
 3. Follow the attribution steps above (header line, `NOTICE` entry with the commit hash, upstream headers kept).
 4. Verify the result against the real app in both Light Mode and Dark Mode (frame by frame when it is an animation).
 
 The limits above still apply: no code from Telegram for macOS, check `third-party/` licenses, never copy the Telegram
-name, logo or artwork, and app code does not name other messengers outside the one-line attribution header.
+or Signal name, logo or artwork, and app code does not name other messengers outside the one-line attribution header.
 
 ### Replicating UI interactions (`21ar/open-ui`)
 

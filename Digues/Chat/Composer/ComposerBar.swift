@@ -508,10 +508,10 @@ struct ComposerBar: View {
                 .overlay(alignment: .bottomTrailing) {
                     RecordingMicrophone(recording: recording, keyboardPresented: keyboardPresented, send: sendVoice)
                         .opacity(hideOuterMic ? 0 : 1)
+                        .scaleEffect(hideOuterMic ? 0.1 : 1)
                         .animation(
                             reduceMotion ? nil : DiguesMotion.composerControls, value: hideOuterMic
                         )
-                        .scaleEffect(dictationActive || showSend ? 0.1 : 1)
                         .allowsHitTesting(!hideOuterMic)
                         .accessibilityHidden(hideOuterMic)
                 }
@@ -907,7 +907,7 @@ struct ComposerBar: View {
         // Only a loaded preview with a picture goes along; one still loading isn't waited for.
         let preview = effectiveSendsLinkPreviews && !isEdit && !hidesLinkPreview && linkPreviewURL == typedURL ? linkPreview : nil
         if isEdit { sendingText = true }
-        // Clear inline immediately (Signal style): Send shrinks, pill morphs, and the list inserts natively.
+        // Clear inline immediately: Send shrinks, pill morphs, and the list inserts natively.
         // shortcut: if the user leaves the chat before a rare core send failure, the cleared draft isn't saved.
         if !isEdit {
             if !reduceMotion {

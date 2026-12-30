@@ -1,3 +1,4 @@
+// Adapted from Signal-iOS (AGPL-3.0-only), see NOTICE
 import Chatmail
 import SwiftUI
 import UIKit
@@ -66,9 +67,9 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView bar: ComposerInputBarView, context: Context) -> CGSize? {
         guard let width = proposal.width, width > 0 else { return nil }
-        let height = bar.fittingHeight(forWidth: width)
-        context.coordinator.lastMeasuredHeight = bar.currentTextHeight
-        return CGSize(width: width, height: height)
+        let cardWidth = bar.cardWidth(forTotalWidth: width)
+        context.coordinator.lastMeasuredHeight = bar.measureTextHeight(forCardWidth: cardWidth)
+        return CGSize(width: width, height: bar.fittingHeight(forWidth: width))
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
@@ -108,11 +109,14 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
                 input.restyle()
                 input.updatePlaceholderVisibility()
             }
-            let newHeight = bar?.measureAndApplyTextHeight(animated: !parent.reduceMotion) ?? lastMeasuredHeight
+            let newHeight = bar?.measureTextHeight() ?? lastMeasuredHeight
             let heightChanged = lastMeasuredHeight > 0 && abs(newHeight - lastMeasuredHeight) > 0.5
             lastMeasuredHeight = newHeight
             let animates =
                 heightChanged && !UIAccessibility.isReduceMotionEnabled && PowerSaving.shared.allows(.interfaceEffects)
+            if heightChanged {
+                bar?.scheduleTextHeightUpdate(animated: animates)
+            }
             if animates {
                 let curve = HistoryInsetCurve.spring(duration: DiguesMotion.composerHeightResponse)
                 dock?.animateNextHeight(curve)
@@ -292,11 +296,13 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
     private var cardLeadingConstraint: NSLayoutConstraint!
     private var cardTrailingConstraint: NSLayoutConstraint!
     private var inputRowMinHeightConstraint: NSLayoutConstraint!
+    private var clearButtonBottomConstraint: NSLayoutConstraint!
 
     // State tracking
     private var configured = false
     private var currentGlassTint: Color??
     private var currentCardRadius: CGFloat = 0
+    private var currentRowLift: CGFloat = 0
     private var currentCardLeadingHidden: Bool?
     private var currentExternalTrailing: Bool?
     private var currentIsEditing = false
@@ -309,9 +315,10 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
     private var currentCameraShown = false
     private var currentDictationShown = false
     private var currentClearShown = false
-    private var controlsAnimator: UIViewPropertyAnimator?
     private var controlsGeneration = 0
     private(set) var currentTextHeight: CGFloat = DiguesMetrics.Composer.rowHeight
+    private var pendingTextHeightAnimated: Bool?
+    private var lastMeasuredTextWidth: CGFloat = 0
 
     private var onAttach: () -> Void = {}
     private var onCancelAccessory: () -> Void = {}
@@ -340,12 +347,30 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
         textView.addGestureRecognizer(tap)
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let width =
+            textView.bounds.width > 0
+            ? textView.bounds.width
+            : cardWidth(forTotalWidth: bounds.width)
+        if let animated = pendingTextHeightAnimated {
+            pendingTextHeightAnimated = nil
+            if width > 0 { lastMeasuredTextWidth = width }
+            applyTextHeight(measureTextHeight(forCardWidth: width), animated: animated)
+        } else if width > 0, abs(width - lastMeasuredTextWidth) > 0.5 {
+            lastMeasuredTextWidth = width
+            applyTextHeight(measureTextHeight(forCardWidth: width), animated: false)
+        }
+    }
+
     private func setupHierarchy() {
         backgroundColor = .clear
+        clipsToBounds = false
+        glassContainer.clipsToBounds = false
         glassContainer.translatesAutoresizingMaskIntoConstraints = false
         addSubview(glassContainer)
         NSLayoutConstraint.activate([
-            glassContainer.topAnchor.constraint(equalTo: topAnchor),
+            glassContainer.topAnchor.constraint(equalTo: topAnchor, constant: -300),
             glassContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
             glassContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
             glassContainer.bottomAnchor.constraint(equalTo: bottomAnchor),
@@ -457,8 +482,8 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             equalTo: containerContent.leadingAnchor, constant: Self.buttonSize + Self.elementGap)
         cardTrailingConstraint = cardGlassView.trailingAnchor.constraint(equalTo: containerContent.trailingAnchor)
 
+        clearButtonBottomConstraint = clearButton.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor)
         NSLayoutConstraint.activate([
-            cardGlassView.topAnchor.constraint(equalTo: containerContent.topAnchor),
             cardGlassView.bottomAnchor.constraint(equalTo: containerContent.bottomAnchor),
             cardLeadingConstraint,
             cardTrailingConstraint,
@@ -501,7 +526,7 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             clearButton.widthAnchor.constraint(equalToConstant: ComposerIconButton.size.width),
             clearButton.heightAnchor.constraint(equalToConstant: ComposerIconButton.size.height),
             clearButton.trailingAnchor.constraint(equalTo: inputRow.trailingAnchor),
-            clearButton.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor),
+            clearButtonBottomConstraint,
         ])
     }
 
@@ -524,6 +549,10 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
         let font = ComposerTextView.font(props.dynamicTypeSize)
         let rowHeight = ComposerTextView.singleLineHeight(font)
         let cardRadius = floor(rowHeight / 2)
+        let rowLift = max(0, (rowHeight - Self.buttonSize) / 2)
+        let rowLiftChanged = abs(rowLift - currentRowLift) > 0.5
+        currentRowLift = rowLift
+        clearButtonBottomConstraint.constant = -rowLift
         inputRowMinHeightConstraint.constant = rowHeight
 
         // Interactive Liquid Glass on the central card (only rebuild effect when tint changes)
@@ -637,12 +666,13 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
 
         let textColor = UIColor(props.theme.composer.inputText)
         let tint = UIColor(props.theme.accent)
-        if textView.text != props.text || textView.markupColor != textColor || textView.baseFont != font
+        let programmaticTextOrFontChanged = textView.text != props.text || textView.baseFont != font
+        if programmaticTextOrFontChanged || textView.markupColor != textColor
             || textView.inlineSearch != props.inlineSearch || textView.accentColor != tint || textView.mentions != props.mentions
         {
             coordinator.isUpdating = true
             defer { coordinator.isUpdating = false }
-            if textView.text != props.text || textView.baseFont != font {
+            if programmaticTextOrFontChanged {
                 textView.baseFont = font
                 textView.font = font
                 textView.typingAttributes = ComposerTextView.attributes(font)
@@ -698,8 +728,27 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             }
         }
 
-        // Measure text height BEFORE animating controls (Signal pattern: prevents stale inset on clear)
-        _ = measureAndApplyTextHeight(animated: false)
+        // Measure text height at the target card width before animating controls so programmatic changes
+        // (clear-on-send, edit mode, width transitions) stay synchronized with the card and history.
+        let targetWidth = cardWidth(
+            forTotalWidth: bounds.width,
+            panelActive: props.panelActive,
+            externalTrailing: props.externalTrailingSlot)
+        let measured = measureTextHeight(forCardWidth: targetWidth)
+        if programmaticTextOrFontChanged {
+            pendingTextHeightAnimated = nil
+            if animated {
+                scheduleTextHeightUpdate(animated: true)
+            } else {
+                applyTextHeight(measured, animated: false)
+            }
+        } else if pendingTextHeightAnimated == nil, abs(measured - currentTextHeight) > 0.5 {
+            if animated {
+                scheduleTextHeightUpdate(animated: true)
+            } else {
+                applyTextHeight(measured, animated: false)
+            }
+        }
 
         // Accessories (pre-laid out clipped wrappers, zero LateFadeIn)
         updateAccessories(
@@ -725,27 +774,56 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             showCamera: props.showCameraButton && !props.panelActive,
             showDictation: props.showDictationButton && !props.panelActive,
             showClear: props.showClearButton && !props.panelActive,
-            paddingChanged: paddingChanged,
+            paddingChanged: paddingChanged || rowLiftChanged,
             animated: animated)
 
         configured = true
     }
 
-    @discardableResult
-    func measureAndApplyTextHeight(animated: Bool) -> CGFloat {
-        let width = textView.bounds.width > 0 ? textView.bounds.width : max(120, bounds.width - Self.buttonSize - Self.elementGap)
-        let fitting = textView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height
+    func cardWidth(
+        forTotalWidth width: CGFloat,
+        panelActive: Bool? = nil,
+        externalTrailing: Bool? = nil
+    ) -> CGFloat {
+        let isPanelActive = panelActive ?? currentPanelActive
+        let hasExternalTrailing = externalTrailing ?? (currentExternalTrailing == true)
+        let horizontalOverhead: CGFloat =
+            (isPanelActive ? 0 : Self.buttonSize + Self.elementGap)
+            + (hasExternalTrailing ? Self.buttonSize + Self.elementGap : 0)
+        return max(80, width - horizontalOverhead)
+    }
+
+    func measureTextHeight(forCardWidth width: CGFloat? = nil) -> CGFloat {
+        let resolvedWidth: CGFloat =
+            if let width, width > 0 {
+                width
+            } else if textView.bounds.width > 0 {
+                textView.bounds.width
+            } else {
+                cardWidth(forTotalWidth: bounds.width)
+            }
+        let fitting = textView.sizeThatFits(CGSize(width: resolvedWidth, height: .greatestFiniteMagnitude)).height
         let font = textView.baseFont
-        let newHeight = max(
+        return max(
             ComposerTextView.singleLineHeight(font),
             min(ceil(fitting), ceil(ComposerTextView.maxHeight(font))))
-        guard abs(newHeight - currentTextHeight) > 0.5 else { return currentTextHeight }
+    }
+
+    func scheduleTextHeightUpdate(animated: Bool) {
+        pendingTextHeightAnimated = animated
+        setNeedsLayout()
+    }
+
+    private func applyTextHeight(_ newHeight: CGFloat, animated: Bool) {
+        guard abs(newHeight - currentTextHeight) > 0.5 else { return }
         currentTextHeight = newHeight
         textViewHeightConstraint.constant = newHeight
         if animated, window != nil {
-            let timing = UISpringTimingParameters(
-                dampingRatio: DiguesMotion.composerHeightDamping, initialVelocity: .zero)
-            let animator = UIViewPropertyAnimator(duration: DiguesMotion.composerHeightResponse, timingParameters: timing)
+            let animator = UIViewPropertyAnimator.composerSpring(
+                duration: DiguesMotion.composerHeightResponse,
+                damping: DiguesMotion.composerHeightDamping,
+                response: DiguesMotion.composerHeightResponse
+            )
             animator.addAnimations {
                 self.invalidateIntrinsicContentSize()
                 self.layoutIfNeeded()
@@ -753,20 +831,13 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             animator.startAnimation()
         } else {
             invalidateIntrinsicContentSize()
+            if window != nil { layoutIfNeeded() }
         }
-        return newHeight
     }
 
     func fittingHeight(forWidth width: CGFloat) -> CGFloat {
-        let horizontalOverhead: CGFloat =
-            (currentPanelActive ? 0 : Self.buttonSize + Self.elementGap)
-            + (currentExternalTrailing == true ? Self.buttonSize + Self.elementGap : 0)
-        let cardWidth = max(80, width - horizontalOverhead)
-        let textFitting = textView.sizeThatFits(CGSize(width: cardWidth, height: .greatestFiniteMagnitude)).height
-        let font = textView.baseFont
-        let textH = max(
-            ComposerTextView.singleLineHeight(font),
-            min(ceil(textFitting), ceil(ComposerTextView.maxHeight(font))))
+        let cardWidth = cardWidth(forTotalWidth: width)
+        let textH = measureTextHeight(forCardWidth: cardWidth)
 
         var accessoryH: CGFloat = 0
         if isEditShown, let editHeaderView {
@@ -786,21 +857,40 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
                 ).height
         }
         if currentLinkURL != nil {
-            accessoryH += LinkAccessoryView.fixedHeight
+            if let linkPreviewView {
+                let measured =
+                    linkPreviewView.systemLayoutSizeFitting(
+                        CGSize(width: cardWidth, height: UIView.layoutFittingCompressedSize.height),
+                        withHorizontalFittingPriority: .required,
+                        verticalFittingPriority: .fittingSizeLevel
+                    ).height
+                accessoryH += max(LinkAccessoryView.fixedHeight, measured)
+            } else {
+                accessoryH += LinkAccessoryView.fixedHeight
+            }
         }
         return max(Self.buttonSize, textH + accessoryH)
     }
 
-    private func attachAttachBoxIfNeeded() {
+    private func attachAttachBoxIfNeeded(animated: Bool = false) {
         let containerContent = glassContainer.contentView
         guard attachBox.superview == nil else { return }
-        containerContent.insertSubview(attachBox, belowSubview: cardGlassView)
-        NSLayoutConstraint.activate([
-            attachBox.widthAnchor.constraint(equalToConstant: Self.buttonSize),
-            attachBox.heightAnchor.constraint(equalToConstant: Self.buttonSize),
-            attachBox.leadingAnchor.constraint(equalTo: containerContent.leadingAnchor),
-            attachBox.bottomAnchor.constraint(equalTo: containerContent.bottomAnchor),
-        ])
+        UIView.performWithoutAnimation {
+            if animated {
+                attachBox.alpha = 0
+                attachBox.transform = CGAffineTransform(scaleX: 0.1, y: 0.1)
+            }
+            containerContent.insertSubview(attachBox, belowSubview: cardGlassView)
+            NSLayoutConstraint.activate([
+                attachBox.widthAnchor.constraint(equalToConstant: Self.buttonSize),
+                attachBox.heightAnchor.constraint(equalToConstant: Self.buttonSize),
+                attachBox.leadingAnchor.constraint(equalTo: containerContent.leadingAnchor),
+                attachBox.bottomAnchor.constraint(equalTo: containerContent.bottomAnchor),
+            ])
+            if animated, window != nil {
+                layoutIfNeeded()
+            }
+        }
     }
 
     private func layoutInlineButtons(showEmoji: Bool, showCamera: Bool, showDictation: Bool, animated: Bool) {
@@ -823,7 +913,8 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
                     button.isUserInteractionEnabled = true
                     inlineButtonConstraints.append(
                         button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: trailingGap))
-                    inlineButtonConstraints.append(button.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor))
+                    inlineButtonConstraints.append(
+                        button.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor, constant: -currentRowLift))
                     trailingAnchor = button.leadingAnchor
                     trailingGap = 0
                 } else if button.superview === inputRow {
@@ -853,7 +944,8 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             let present = shown || button.superview === inputRow
             guard present else { continue }
             inlineButtonConstraints.append(button.trailingAnchor.constraint(equalTo: trailingAnchor, constant: trailingGap))
-            inlineButtonConstraints.append(button.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor))
+            inlineButtonConstraints.append(
+                button.bottomAnchor.constraint(equalTo: inputRow.bottomAnchor, constant: -currentRowLift))
             if shown {
                 trailingAnchor = button.leadingAnchor
                 trailingGap = 0
@@ -866,7 +958,7 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
         }
     }
 
-    // MARK: Single-Animator Coordinated Controls (Signal Pattern)
+    // MARK: Single-Animator Coordinated Controls
 
     private func applyControlsState(
         isEditing: Bool,
@@ -912,23 +1004,21 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             return
         }
 
-        let interrupted = controlsAnimator != nil
-        controlsAnimator?.stopAnimation(true)
-        controlsAnimator = nil
         controlsGeneration += 1
         let generation = controlsGeneration
 
         let animator: UIViewPropertyAnimator? =
             animated
-            ? UIViewPropertyAnimator(
+            ? UIViewPropertyAnimator.composerSpring(
                 duration: DiguesMotion.composerControlsResponse,
-                timingParameters: UISpringTimingParameters(
-                    dampingRatio: DiguesMotion.composerControlsDamping, initialVelocity: .zero))
+                damping: DiguesMotion.composerControlsDamping,
+                response: DiguesMotion.composerControlsResponse
+            )
             : nil
 
         // Leading attach button (+ <-> x rotation, hide when recording/dictating)
         if !panelActive {
-            attachAttachBoxIfNeeded()
+            attachAttachBoxIfNeeded(animated: animator != nil)
         }
         let attachTransform: CGAffineTransform =
             panelActive
@@ -961,7 +1051,7 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             self.cardLeadingConstraint.constant = panelActive ? 0 : Self.buttonSize + Self.elementGap
             self.cardTrailingConstraint.constant = externalTrailingSlot ? -(Self.buttonSize + Self.elementGap) : 0
 
-            if needsLayout || interrupted {
+            if needsLayout {
                 self.setNeedsLayout()
                 self.layoutIfNeeded()
             }
@@ -987,11 +1077,9 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
         currentClearShown = showClear
 
         if let animator {
-            controlsAnimator = animator
             animator.addAnimations(updateViews)
             animator.addCompletion { [weak self] _ in
                 guard let self, self.controlsGeneration == generation else { return }
-                self.controlsAnimator = nil
                 if !self.currentSendShown {
                     self.sendButton.isEnabled = self.currentSendEnabled
                 }
@@ -1062,10 +1150,11 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
     }
 
     private func accessoryAnimator() -> UIViewPropertyAnimator {
-        UIViewPropertyAnimator(
+        UIViewPropertyAnimator.composerSpring(
             duration: DiguesMotion.composerAccessoryResponse,
-            timingParameters: UISpringTimingParameters(
-                dampingRatio: DiguesMotion.composerAccessoryDamping, initialVelocity: .zero))
+            damping: DiguesMotion.composerAccessoryDamping,
+            response: DiguesMotion.composerAccessoryResponse
+        )
     }
 
     private func updateEditAccessory(
@@ -1210,6 +1299,7 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
                     v.translatesAutoresizingMaskIntoConstraints = false
                     linkWrapper.addSubview(v)
                     NSLayoutConstraint.activate([
+                        v.bottomAnchor.constraint(equalTo: linkWrapper.bottomAnchor),
                         v.leadingAnchor.constraint(equalTo: linkWrapper.leadingAnchor),
                         v.trailingAnchor.constraint(equalTo: linkWrapper.trailingAnchor),
                     ])
@@ -1224,19 +1314,15 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             currentLinkURL = url
             UIView.performWithoutAnimation {
                 NSLayoutConstraint.deactivate(linkConstraints)
-                linkConstraints = [
-                    view.topAnchor.constraint(equalTo: linkWrapper.topAnchor),
-                    view.topAnchor.constraint(equalTo: linkWrapper.bottomAnchor),
-                ]
+                linkConstraints = [linkWrapper.heightAnchor.constraint(equalToConstant: 0)]
                 NSLayoutConstraint.activate(linkConstraints)
                 linkWrapper.layoutIfNeeded()
+                if animated { view.alpha = 0 }
             }
             let expand = {
+                view.alpha = 1
                 NSLayoutConstraint.deactivate(self.linkConstraints)
-                self.linkConstraints = [
-                    view.topAnchor.constraint(equalTo: self.linkWrapper.topAnchor),
-                    view.bottomAnchor.constraint(equalTo: self.linkWrapper.bottomAnchor),
-                ]
+                self.linkConstraints = [view.topAnchor.constraint(equalTo: self.linkWrapper.topAnchor)]
                 NSLayoutConstraint.activate(self.linkConstraints)
                 self.layoutIfNeeded()
             }
@@ -1251,11 +1337,9 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             guard currentLinkURL != nil, let view = linkPreviewView else { return }
             currentLinkURL = nil
             let collapse = {
+                view.alpha = 0
                 NSLayoutConstraint.deactivate(self.linkConstraints)
-                self.linkConstraints = [
-                    view.topAnchor.constraint(equalTo: self.linkWrapper.topAnchor),
-                    view.topAnchor.constraint(equalTo: self.linkWrapper.bottomAnchor),
-                ]
+                self.linkConstraints = [self.linkWrapper.heightAnchor.constraint(equalToConstant: 0)]
                 NSLayoutConstraint.activate(self.linkConstraints)
                 self.layoutIfNeeded()
             }
@@ -1505,15 +1589,16 @@ private final class LinkAccessoryView: UIView {
         addSubview(closeButton)
 
         NSLayoutConstraint.activate([
-            heightAnchor.constraint(equalToConstant: Self.fixedHeight),
+            heightAnchor.constraint(greaterThanOrEqualToConstant: Self.fixedHeight),
 
             bar.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
             bar.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            bar.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
             bar.widthAnchor.constraint(equalToConstant: 2),
-            bar.heightAnchor.constraint(equalToConstant: 38),
 
             textStack.leadingAnchor.constraint(equalTo: bar.trailingAnchor, constant: 8),
             textStack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            textStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -8),
             textStack.trailingAnchor.constraint(lessThanOrEqualTo: thumbnail.leadingAnchor, constant: -6),
 
             thumbnail.topAnchor.constraint(equalTo: topAnchor, constant: 8),
@@ -1558,5 +1643,26 @@ private final class LinkAccessoryView: UIView {
             thumbnail.image = nil
             thumbnail.isHidden = true
         }
+    }
+}
+
+private extension UIViewPropertyAnimator {
+    static func composerSpring(
+        duration: TimeInterval,
+        damping: CGFloat,
+        response: CGFloat,
+        initialVelocity: CGVector = .zero
+    ) -> UIViewPropertyAnimator {
+        let stiffness = pow(2 * .pi / response, 2)
+        let dampingCoeff = 4 * .pi * damping / response
+        let timing = UISpringTimingParameters(
+            mass: 1,
+            stiffness: stiffness,
+            damping: dampingCoeff,
+            initialVelocity: initialVelocity
+        )
+        let animator = UIViewPropertyAnimator(duration: duration, timingParameters: timing)
+        animator.isUserInteractionEnabled = true
+        return animator
     }
 }

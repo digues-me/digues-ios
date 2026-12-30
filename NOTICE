@@ -151,3 +151,13 @@ See LICENSE for the full license text.
 - Upstream path: `src/message_key_comparison.vala`
 - Upstream license: GPL-3.0
 - Local changes (2026-12-14): ported OpenPGP fingerprint parsing and SHA-256 emoji code generation to Swift using CryptoKit and NSRegularExpression.
+
+### ComposerInputBar (`Digues/Chat/Composer/ComposerInputBar.swift`)
+
+- Upstream: Signal for iOS (https://github.com/signalapp/Signal-iOS)
+- Revision: 8bbac7867195482f5f91d51aa5f2d93d323adeda
+- Upstream paths:
+  - `Signal/ConversationView/ConversationInputToolbar.swift`
+  - `SignalUI/UIKitExtensions/UIKit+Animations.swift`
+- Upstream license: AGPL-3.0-only
+- Local changes (2026-12-30): adapted the mass-stiffness-damping `UIViewPropertyAnimator` spring initializer, single-animator control visibility transitions, bottom-anchored multiline height animation, and clipped accessory reveal onto Digues's composer bar.
