@@ -307,42 +307,6 @@ final class ChatStore {
         return lower.hasSuffix(".task.xdc")
     }
 
-    /// True while an incoming 1:1 bot `.form.xdc` card is still waiting for its opening snapshot (`seq: 1`).
-    private static func isPendingNativeForm(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
-    ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure"
-        else { return false }
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.formV1) = resolution {
-                return FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            }
-            return false
-        }
-        guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".form.xdc")
-    }
-
-    /// True while an incoming 1:1 bot `.terminal.xdc` card is still waiting for its opening snapshot (`seq: 1`).
-    private static func isPendingNativeTerminal(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
-    ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure"
-        else { return false }
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.terminalV1) = resolution {
-                return TerminalStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !TerminalStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            }
-            return false
-        }
-        guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".terminal.xdc")
-    }
-
     private static func isSilentNativeWebxdc(
         _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool, pendingWebxdcIds: Set<Int>
     ) -> Bool {
@@ -419,10 +383,6 @@ final class ChatStore {
                 || Self.isPendingNativeForm(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
                 || Self.isPendingNativeAssistantTask(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
-                || Self.isPendingNativeForm(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
-                || Self.isPendingNativeTerminal(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
