@@ -146,7 +146,6 @@ final class AppModel {
             PollStore.shared.attach(client: session.client, events: events)
             AskStore.shared.attach(client: session.client, events: events)
             SecretStore.shared.attach(client: session.client, events: events)
-            ScreenStore.shared.attach(client: session.client, events: events)
             FormStore.shared.attach(client: session.client, events: events)
             TerminalStore.shared.attach(client: session.client, events: events)
             BotConfigStore.shared.attach(client: session.client, events: events)

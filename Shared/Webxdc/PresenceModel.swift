@@ -7,7 +7,6 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
     nonisolated static let controlType: UInt8 = 0x01
     nonisolated static let terminalOutputType: UInt8 = 0x02
     nonisolated static let terminalInputType: UInt8 = 0x03
-    nonisolated static let jpegType: UInt8 = 0x04
 
     let type: UInt8
     let sid: String
@@ -48,11 +47,6 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
 
     nonisolated static func decodeTerminalInput(_ data: Data) -> WebxdcRealtimeFrame? {
         guard let frame = decodeAny(data), frame.type == terminalInputType, !frame.body.isEmpty else { return nil }
-        return frame
-    }
-
-    nonisolated static func decodeJpeg(_ data: Data) -> WebxdcRealtimeFrame? {
-        guard let frame = decodeAny(data), frame.type == jpegType, !frame.body.isEmpty else { return nil }
         return frame
     }
 

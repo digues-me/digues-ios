@@ -41,7 +41,6 @@ final class ProfileScreens {
         PollStore.shared.forget(accountId: accountId)
         AskStore.shared.forget(accountId: accountId)
         SecretStore.shared.forget(accountId: accountId)
-        ScreenStore.shared.forget(accountId: accountId)
         BotConfigStore.shared.forget(accountId: accountId)
         AssistantTaskStore.shared.forget(accountId: accountId)
         PresenceStore.shared.forget(accountId: accountId)

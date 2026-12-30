@@ -48,9 +48,6 @@ struct WebxdcBubbleRow<Meta: View>: View {
         if nativeType == .secretV1 {
             return String(localized: "Secret request")
         }
-        if nativeType == .screenV1 {
-            return String(localized: "Live screen")
-        }
         return info?.summary ?? String(localized: "App")
     }
     private var buttonTitle: LocalizedStringKey {
@@ -176,17 +173,6 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
-    private var nativeScreenState: ScreenReducedState? {
-        guard !needsDownload, state != "InProgress",
-            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
-            nativeType == .screenV1,
-            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext),
-            let reduced = ScreenStore.shared.state(accountId: actions.accountId, messageId: message.id),
-            reduced.snapshot != nil
-        else { return nil }
-        return reduced
-    }
-
     private var nativeFormState: FormReducedState? {
         guard !needsDownload, state != "InProgress",
             let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
@@ -242,13 +228,6 @@ struct WebxdcBubbleRow<Meta: View>: View {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeScreenState {
-                ScreenBubbleRow(
-                    message: message, state: nativeScreenState, maxWidth: maxWidth, showsMeta: showsMeta
-                ) {
-                    meta
-                }
-                .id(message.id)
             } else if let nativeFormState {
                 FormBubbleRow(
                     message: message, state: nativeFormState, maxWidth: maxWidth, showsMeta: showsMeta
@@ -296,8 +275,6 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 WebxdcNativeTrust.allows(.secretV1, in: nativeTrustContext)
             {
                 await SecretStore.shared.load(accountId: actions.accountId, messageId: message.id)
-            } else if nativeType == .screenV1 {
-                await ScreenStore.shared.load(accountId: actions.accountId, messageId: message.id)
             } else if nativeType == .formV1,
                 WebxdcNativeTrust.allows(.formV1, in: nativeTrustContext)
             {
