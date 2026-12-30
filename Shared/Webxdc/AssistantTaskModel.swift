@@ -200,9 +200,11 @@ enum AssistantTaskModel {
         return AssistantTaskTick(seq: seq, statusLine: statusLine, phrases: phrases, progress: progress)
     }
 
-    nonisolated static func reduce(_ updates: [[String: Any]]) -> AssistantTaskReducedState {
-        var snapshot: AssistantTaskSnapshot?
-        var stopRequested = false
+    nonisolated static func reduce(
+        _ updates: [[String: Any]], initial: AssistantTaskReducedState? = nil
+    ) -> AssistantTaskReducedState {
+        var snapshot: AssistantTaskSnapshot? = initial?.snapshot
+        var stopRequested = initial?.stopRequested ?? false
 
         for item in updates {
             let payload = (item["payload"] as? [String: Any]) ?? item
@@ -231,6 +233,16 @@ enum AssistantTaskModel {
             livePhrases: nil,
             liveProgress: nil
         )
+    }
+
+    nonisolated static func maxSerial(in updates: [[String: Any]], startingFrom baseline: Int = 0) -> Int {
+        var best = baseline
+        for item in updates {
+            if let serial = intValue(item["serial"]), serial > best {
+                best = serial
+            }
+        }
+        return best
     }
 
     nonisolated static func applyTick(

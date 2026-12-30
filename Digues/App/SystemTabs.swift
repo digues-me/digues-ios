@@ -757,10 +757,17 @@ final class SplitRoot: UIViewController {
                 return false
             }
         }
-        let store = await ChatPreload.load(session.client, accountId: accountId, chatId: id, including: messageId)
-        guard !Task.isCancelled, case .ready(let activeAccount) = model.phase, activeAccount == accountId else { return false }
-        if isLocked || ChatLockPreferences.isLocked(accountId: accountId, chatId: id) {
+        ChatSnapshotCache.shared.attach(events: session.events)
+        let lockedNow = isLocked || ChatLockPreferences.isLocked(accountId: accountId, chatId: id)
+        if lockedNow {
+            ChatSnapshotCache.shared.invalidate(accountId: accountId, chatId: id)
             guard model.scenePhase != .background else { return false }
+        }
+        let store = await ChatPreload.open(
+            session.client, accountId: accountId, chatId: id, including: messageId,
+            seed: seed, cachesSnapshot: !lockedNow)
+        guard !Task.isCancelled, case .ready(let activeAccount) = model.phase, activeAccount == accountId else { return false }
+        if lockedNow {
             store.opensUnderUnlockPrompt = isLocked
             PrivacyCover.markLockedChatOpen(accountId: accountId, chatId: id)
         }

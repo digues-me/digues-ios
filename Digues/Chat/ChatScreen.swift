@@ -158,12 +158,6 @@ private struct ChatScreenContent: View {
         _jumpTarget = State(initialValue: initialMessageId)
         _composerMode = State(initialValue: store.draftReply.map(ComposerMode.reply))
         _bots = State(initialValue: store.members.filter(\.isBot))
-        // Needed on frame 0 so `sizeForItemAt` reserves webxdc icon slots and native cards before `bindActions()` runs.
-        AskStore.shared.attach(client: session.client, events: session.events)
-        SecretStore.shared.attach(client: session.client, events: session.events)
-        FormStore.shared.attach(client: session.client, events: session.events)
-        BotConfigStore.shared.attach(client: session.client, events: session.events)
-        AssistantTaskStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
@@ -551,7 +545,7 @@ private struct ChatScreenContent: View {
             jumpTarget: $jumpTarget,
             currentSearch: { search },
             onContactsChanged: {
-                guard !bots.isEmpty else { return }
+                guard !bots.isEmpty || store.peer?.isBot == true || store.members.contains(where: \.isBot) else { return }
                 botsReloadTask?.cancel()
                 botsReloadTask = Task { await loadBots() }
             },
@@ -1123,17 +1117,39 @@ private struct ChatScreenContent: View {
                         }
                     }
                 }
-                .task { locations.reload() }
+                .onChange(of: store.peer?.id) { syncHumanLiveStatus() }
+                .onChange(of: store.chat?.canSend) { syncHumanLiveStatus() }
+                .task {
+                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                    locations.reload()
+                }
                 .task(id: photoRequest) { await onPreparePhoto(photoRequest) }
                 .task {
-                    // A chat that arrived loaded (ChatPreload) reloads after the push: re-rendering it mid-push holds the
-                    // main thread and the bar morph waits. The reload still catches earlier events and marks it noticed.
-                    if store.chat != nil {
+                    // Wait until the push settles, then run one catch-up reload to cover events that arrived between
+                    // `get_message_ids` and `.coreEvents` registration (unchanged reloads are no-ops).
+                    if store.chat != nil || store.isLoading {
                         do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
                     }
                     store.reload()
                 }
                 .onDisappear { onDisappearCleanup() }
+        }
+
+        private func syncHumanLiveStatus() {
+            guard appeared,
+                store.chat?.chatType == "Single",
+                store.chat?.isContactRequest != true,
+                store.chat?.canSend == true,
+                let peer = store.peer,
+                !peer.isBot
+            else { return }
+            PresenceStore.shared.syncHumanChat(
+                accountId: store.accountId,
+                chatId: store.chatId,
+                isBot: false,
+                isGroup: false,
+                isAccepted: true
+            )
         }
     }
 
@@ -1329,33 +1345,25 @@ private struct ChatScreenContent: View {
     private func syncWebxdcNativeBotChannels() {
         let isSingle = store.chat?.chatType == "Single"
         let isAccepted = store.chat?.isContactRequest != true && store.chat?.canSend == true
-        guard isSingle, isAccepted else { return }
-        if store.peer?.isBot == true {
-            PresenceStore.shared.syncBotChat(
-                accountId: store.accountId,
-                chatId: store.chatId,
-                isBot: true,
-                isGroup: false
-            )
-            PresenceStore.shared.downloadPendingNativeApps(
-                accountId: store.accountId,
-                chatId: store.chatId,
-                messageIds: store.pendingWebxdcIds
-            )
-            let messages = store.messages
-            let accountId = store.accountId
-            let chatId = store.chatId
-            Task {
-                _ = await BotConfigStore.shared.discoverLatest(in: messages, accountId: accountId, chatId: chatId)
-            }
-        } else if store.peer != nil {
-            PresenceStore.shared.syncHumanChat(
-                accountId: store.accountId,
-                chatId: store.chatId,
-                isBot: false,
-                isGroup: false,
-                isAccepted: true
-            )
+        guard isSingle, isAccepted, store.peer?.isBot == true else { return }
+        BotProfileIndex.shared.markBotChat(accountId: store.accountId, chatId: store.chatId)
+        BotRuntimeRegistry.shared.ensureRuntime(accountId: store.accountId, client: session.client)
+        PresenceStore.shared.syncBotChat(
+            accountId: store.accountId,
+            chatId: store.chatId,
+            isBot: true,
+            isGroup: false
+        )
+        PresenceStore.shared.downloadPendingNativeApps(
+            accountId: store.accountId,
+            chatId: store.chatId,
+            messageIds: store.pendingWebxdcIds
+        )
+        let messages = store.messages
+        let accountId = store.accountId
+        let chatId = store.chatId
+        Task {
+            _ = await BotConfigStore.shared.discoverLatest(in: messages, accountId: accountId, chatId: chatId)
         }
     }
 
@@ -1607,12 +1615,13 @@ private struct ChatScreenContent: View {
         if let session = model.session, let client = model.client {
             WebxdcStore.shared.attach(client: client, events: session.events)
             PollStore.shared.attach(client: client, events: session.events)
-            AskStore.shared.attach(client: client, events: session.events)
-            SecretStore.shared.attach(client: client, events: session.events)
-            FormStore.shared.attach(client: client, events: session.events)
-            BotConfigStore.shared.attach(client: client, events: session.events)
-            AssistantTaskStore.shared.attach(client: client, events: session.events)
+            BotRuntimeRegistry.shared.attach(client: client, events: session.events)
             PresenceStore.shared.attach(client: client, events: session.events)
+            if store.isOneToOneBotChat || !bots.isEmpty
+                || BotProfileIndex.shared.isKnownBotChat(accountId: store.accountId, chatId: store.chatId)
+            {
+                BotRuntimeRegistry.shared.ensureRuntime(accountId: store.accountId, client: client)
+            }
         }
         syncWebxdcNativeBotChannels()
         let webxdcDock = model.screens.webxdcDock

@@ -16,6 +16,7 @@ import Observation
     @ObservationIgnored private var accessOrder: [WebxdcStore.Key] = []
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var overflowRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
@@ -23,6 +24,10 @@ import Observation
     @ObservationIgnored private var token: UUID?
 
     init() {}
+
+    func bind(client: any CoreClient) {
+        self.client = client
+    }
 
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
@@ -189,12 +194,24 @@ import Observation
         return true
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
+        if event.kind == .overflow {
+            let keys = Array(Set(states.keys).union(loads.keys))
+            guard !keys.isEmpty else { return }
+            overflowRefreshTask?.cancel()
+            overflowRefreshTask = Task { [weak self] in
+                for key in keys {
+                    guard let self, !Task.isCancelled else { return }
+                    await self.load(accountId: key.accountId, messageId: key.messageId)
+                }
+            }
+            return
+        }
         guard event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged,
             let msgId = event.msgId, msgId > 0
         else { return }
         let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
-        guard states[key] != nil else { return }
+        guard loads[key] != nil || states[key] != nil else { return }
         Task { [weak self] in
             await self?.load(accountId: event.contextId, messageId: msgId)
         }

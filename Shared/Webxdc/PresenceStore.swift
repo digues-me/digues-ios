@@ -76,6 +76,7 @@ import Observation
     @ObservationIgnored private var joinedHumanChats: Set<ChatKey> = []
     @ObservationIgnored private var bindingsByMessage: [WebxdcStore.Key: ChannelBinding] = [:]
     @ObservationIgnored private var anchorMsgIdByChat: [ChatKey: Int] = [:]
+    @ObservationIgnored private var lastScannedBotMediaId: [ChatKey: Int] = [:]
     @ObservationIgnored private var advertisedAtByMessage: [WebxdcStore.Key: Date] = [:]
     @ObservationIgnored private var secondAdvertiseTasks: [WebxdcStore.Key: Task<Void, Never>] = [:]
     @ObservationIgnored private var lastFrameAtByChat: [ChatKey: Date] = [:]
@@ -167,6 +168,7 @@ import Observation
         joinedHumanChats = joinedHumanChats.filter { $0.accountId != accountId }
         bindingsByMessage = bindingsByMessage.filter { $0.key.accountId != accountId }
         anchorMsgIdByChat = anchorMsgIdByChat.filter { $0.key.accountId != accountId }
+        lastScannedBotMediaId = lastScannedBotMediaId.filter { $0.key.accountId != accountId }
         advertisedAtByMessage = advertisedAtByMessage.filter { $0.key.accountId != accountId }
         lastFrameAtByChat = lastFrameAtByChat.filter { $0.key.accountId != accountId }
         selfTagByAccount.removeValue(forKey: accountId)
@@ -215,11 +217,22 @@ import Observation
                 self.activeChatIds.contains(chatKey)
             else { return }
 
-            // Scan newest-first in batches so an old dedicated `.presence.xdc` anchor is never lost behind ask cards.
+            let newestMediaId = mediaIds.last
+            if let newestMediaId, self.lastScannedBotMediaId[chatKey] == newestMediaId {
+                if let knownAnchor = self.anchorMsgIdByChat[chatKey] {
+                    await self.bindAndAdvertise(
+                        chatKey: chatKey, messageId: knownAnchor, isBot: isBot, isGroup: isGroup, force: false)
+                }
+                return
+            }
+
+            // Scan newest-first in batches so an old dedicated `.presence.xdc` anchor or `.avatar.xdc` pack is never
+            // lost behind ask/task cards. Only cache `lastScannedBotMediaId` when every scanned item was downloaded.
             let orderedIds = Array(mediaIds.reversed())
-            var presenceAnchorId: Int?
+            var presenceAnchorId: Int? = self.anchorMsgIdByChat[chatKey]
             var avatarCandidates: [ChatMessage] = []
             var foundAnyNative = false
+            var sawUndownloaded = false
 
             var offset = 0
             while offset < orderedIds.count && (presenceAnchorId == nil || avatarCandidates.isEmpty) {
@@ -232,6 +245,10 @@ import Observation
 
                 for id in batch {
                     guard case .message(let message) = byId[id], !message.isOutgoing else { continue }
+                    if (message.downloadState ?? "Done") != "Done" || message.file == nil {
+                        sawUndownloaded = true
+                        continue
+                    }
                     let resolved = await WebxdcNativeStore.shared.load(
                         accountId: accountId, messageId: message.id, file: message.file)
                     guard self.activeChatIds.contains(chatKey) else { return }
@@ -243,6 +260,9 @@ import Observation
                         avatarCandidates.append(message)
                     }
                 }
+            }
+            if let newestMediaId, !sawUndownloaded {
+                self.lastScannedBotMediaId[chatKey] = newestMediaId
             }
 
             if foundAnyNative {

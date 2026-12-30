@@ -742,6 +742,13 @@ struct ComposerBar: View {
                 }
                 .onChange(of: panelShown) {
                     publishPanelActivity()
+                    if panelShown, chatStickers.isEmpty {
+                        Task {
+                            await StickerLibrary.shared.reload().value
+                            await StickerLibrary.shared.warmPanel()
+                            chatStickers = await onLoadChatStickers()
+                        }
+                    }
                     guard !panelShown, panelLift > 0 else { return }
                     onExpandPanel(false)
                 }
@@ -752,13 +759,15 @@ struct ComposerBar: View {
                 // On the same slide as the collapse button: the room slides away under it.
                 .onChange(of: focused && keyboard == .panel) { _, open in if !open { onHoldKeyboardRoom(false, focused) } }
                 .onAppear { appeared = true }
-                // The panel's first screen of stickers is decoded before it opens, so it never shows empty cells.
+                // Defer sticker panel warmup until after the chat push animation settles so it never competes with first paint.
                 .task {
+                    do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
                     await StickerLibrary.shared.reload().value
                     await StickerLibrary.shared.warmPanel()
+                    if chatStickers.isEmpty {
+                        chatStickers = await onLoadChatStickers()
+                    }
                 }
-                // Loaded with the chat, so the panel has them in its first frame.
-                .task { chatStickers = await onLoadChatStickers() }
                 .sheet(isPresented: $showsStickerSettings) {
                     NavigationStack { StickerSettingsView(isSheet: true) }
                 }
