@@ -252,6 +252,89 @@ struct ChatListTests {
         #expect(ordered.map(\.id) == ["archive", "chat-3", "chat-2", "chat-1", "chat-4"])
     }
 
+    @Test func reconciledPinnedOrderAndMergingBehavior() {
+        #expect(ChatListStore.reconciledPinnedOrder([], pinned: [10, 20]) == [10, 20])
+        #expect(ChatListStore.reconciledPinnedOrder([20, 99, 10], pinned: [30, 10, 20]) == [30, 20, 10])
+        #expect(ChatListStore.reconciledPinnedOrder([10, 20], pinned: [20, 10]) == [10, 20])
+        #expect(ChatListStore.reconciledPinnedOrder([10, 20, 30], pinned: [10, 30], retaining: [20]) == [10, 20, 30])
+        #expect(ChatListStore.reconciledPinnedOrder([10, 30], pinned: [20, 10, 30], retaining: [20]) == [10, 30])
+        #expect(ChatListStore.merging([30, 10], into: [10, 20, 30, 40]) == [30, 20, 10, 40])
+        #expect(ChatListStore.merging([30, 10, 20], into: [10, 20, 30]) == [30, 10, 20])
+        #expect(ChatListStore.merging([50, 20], into: [10, 20]) == [50, 10, 20])
+    }
+
+    @Test func folderFilteringPreservesPinnedOrderAndSortsUnpinnedByRecency() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "DiguesPinnedFolder-\(UUID().uuidString)")
+        let suite = "DiguesPinnedFolder-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: dir)
+        }
+        let folders = ChatFolderStore(accountId: 91, defaults: defaults, localDirectory: dir, cloudDirectoryProvider: { nil })
+        let folder = ChatFolder(title: "All", includeCategories: [.contacts])
+        folders.create(folder)
+
+        let rows: [ChatListStore.Row] = [
+            try chat(1, pinned: true, updated: 100),
+            try chat(2, pinned: true, updated: 500),
+            try chat(3, pinned: false, updated: 200),
+        ]
+        guard case .chat(let archivedItem) = try chat(4, pinned: false, updated: 400, archived: true) else {
+            Issue.record("Expected chat row")
+            return
+        }
+        let filtered = folders.filteredRows(from: rows, archivedChats: [archivedItem], for: .folder(folder.id))
+        #expect(filtered.compactMap { $0.chat?.id } == [1, 2, 4, 3])
+    }
+
+    @Test func pinnedChatsKeepPositionOnNewMessagesAndArchivedStorePreservesOrder() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "DiguesPinnedOrder-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let session = try CoreSession(directory: dir)
+        let client = session.client
+        let account = try await client.addAccount()
+        defer { ChatListStore.forget(accountId: account, in: .standard) }
+        ChatListStore.forget(accountId: account, in: .standard)
+        _ = try await client.request("add_pseudo_transport", [account, "user@example.invalid"], as: CoreNull.self)
+        let first = try await client.request("create_group_chat", [account, "First", true], as: Int.self)
+        let second = try await client.request("create_group_chat", [account, "Second", true], as: Int.self)
+        _ = try await client.miscSendTextMessage(accountId: account, chatId: second, text: "Older")
+        _ = try await client.miscSendTextMessage(accountId: account, chatId: first, text: "Newer")
+        _ = try await client.request("set_chat_visibility", [account, first, "Pinned"], as: CoreNull.self)
+        _ = try await client.request("set_chat_visibility", [account, second, "Pinned"], as: CoreNull.self)
+
+        let store = ChatListStore(client: client, accountId: account)
+        await store.load()
+        let initialPinned = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
+        #expect(initialPinned.count == 2)
+
+        let lower = try #require(initialPinned.last)
+        _ = try await client.miscSendTextMessage(accountId: account, chatId: lower, text: "Bump")
+        let rawCoreEntries = try await client.getChatlistEntries(accountId: account, listFlags: nil)
+        let rawCorePinned = rawCoreEntries.filter { initialPinned.contains($0) }
+        #expect(rawCorePinned != initialPinned)
+        await store.load()
+        let afterBump = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
+        #expect(afterBump == initialPinned)
+
+        let third = try await client.request("create_group_chat", [account, "Third", true], as: Int.self)
+        _ = try await client.miscSendTextMessage(accountId: account, chatId: third, text: "Third")
+        await store.load()
+        let thirdItem = try #require(store.rows.compactMap(\.chat).first { $0.id == third })
+        store.setPinned(thirdItem, true)
+        let afterThirdPin = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
+        #expect(afterThirdPin == [third] + initialPinned)
+        store.reorderPinned([initialPinned[1], third])
+        let afterSubsetReorder = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
+        #expect(afterSubsetReorder == [initialPinned[1], initialPinned[0], third])
+
+        let archivedStore = ChatListStore(client: client, accountId: account, archived: true)
+        await archivedStore.load()
+        let saved = UserDefaults.standard.array(forKey: ChatListStore.pinnedOrderKey(account)) as? [Int]
+        #expect(saved == [initialPinned[1], initialPinned[0], third])
+    }
+
     @Test func dateFormatTodayWeekYear() {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC")!
