@@ -85,6 +85,9 @@ private struct ChatScreenContent: View {
     @State private var stickerToastDismissal: Task<Void, Never>?
     @State private var forwardToast: ForwardToast?
     @State private var forwardToastDismissal: Task<Void, Never>?
+    @State private var actionToast: ChatActionToast?
+    @State private var actionToastDismissal: Task<Void, Never>?
+    @State private var copyFileTask: Task<Void, Never>?
     @State private var stickerInstallTasks: [Int: (id: UUID, task: Task<Void, Never>)] = [:]
     /// The newest message when an app opened, so closing it shows what arrived meanwhile (a pack the app asked for).
     @State private var newestAtAppOpen: Int?
@@ -291,6 +294,7 @@ private struct ChatScreenContent: View {
                     tabRouter: tabRouter,
                     forwardToast: forwardToast,
                     stickerToast: stickerToast,
+                    actionToast: actionToast,
                     searchSideInset: searchSideInset,
                     reduceMotion: reduceMotion,
                     onOpenInfo: { openInfo(fromAvatar: $0) },
@@ -305,6 +309,7 @@ private struct ChatScreenContent: View {
                         }
                     },
                     onDismissStickerToast: dismissStickerToast,
+                    onDismissActionToast: dismissActionToast,
                     searchField: searchField
                 )
             }
@@ -569,6 +574,11 @@ private struct ChatScreenContent: View {
                 forwardToastDismissal?.cancel()
                 forwardToastDismissal = nil
                 forwardToast = nil
+                actionToastDismissal?.cancel()
+                actionToastDismissal = nil
+                actionToast = nil
+                copyFileTask?.cancel()
+                copyFileTask = nil
                 PresenceStore.shared.leave(accountId: store.accountId, chatId: store.chatId)
                 typingBubble.reset()
                 for entry in stickerInstallTasks.values { entry.task.cancel() }
@@ -913,6 +923,7 @@ private struct ChatScreenContent: View {
         let tabRouter: TabRouter?
         let forwardToast: ForwardToast?
         let stickerToast: StickerPackToast?
+        let actionToast: ChatActionToast?
         let searchSideInset: CGFloat
         let reduceMotion: Bool
         let onOpenInfo: (Bool) -> Void
@@ -921,6 +932,7 @@ private struct ChatScreenContent: View {
         let onSendSuggestedSticker: (Sticker) -> Void
         let onOpenForwardToast: (ForwardToast) -> Void
         let onDismissStickerToast: () -> Void
+        let onDismissActionToast: () -> Void
         @ViewBuilder let searchField: (ChatSearch) -> SearchField
 
         var body: some View {
@@ -974,6 +986,10 @@ private struct ChatScreenContent: View {
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     } else if let toast = stickerToast {
                         StickerPackToastView(toast: toast) { onDismissStickerToast() }
+                            .id(toast.id)
+                            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    } else if let toast = actionToast {
+                        ChatActionToastView(toast: toast) { onDismissActionToast() }
                             .id(toast.id)
                             .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                     }
@@ -1124,6 +1140,12 @@ private struct ChatScreenContent: View {
         stickerToastDismissal?.cancel()
         stickerToastDismissal = nil
         withAnimation(DiguesMotion.standardSpring) { stickerToast = nil }
+    }
+
+    private func dismissActionToast() {
+        actionToastDismissal?.cancel()
+        actionToastDismissal = nil
+        withAnimation(DiguesMotion.standardSpring) { actionToast = nil }
     }
 
     private func showForwardToast(_ toast: ForwardToast) {
@@ -1429,9 +1451,73 @@ private struct ChatScreenContent: View {
                 selected.wrappedValue = [message.id]
             }
         }
+        let actionAppearedBinding = $appeared
+        let actionToastBinding = $actionToast
+        let actionToastDismissalBinding = $actionToastDismissal
+        let actionStickerToastBinding = $stickerToast
+        let actionStickerToastDismissalBinding = $stickerToastDismissal
+        let actionForwardToastBinding = $forwardToast
+        let actionForwardToastDismissalBinding = $forwardToastDismissal
+        let showActionToast: (ChatActionToast, Bool) -> Void = { toast, isError in
+            guard actionAppearedBinding.wrappedValue else { return }
+            if isError { DiguesHaptics.error() } else { DiguesHaptics.success() }
+            actionStickerToastDismissalBinding.wrappedValue?.cancel()
+            actionStickerToastDismissalBinding.wrappedValue = nil
+            actionForwardToastDismissalBinding.wrappedValue?.cancel()
+            actionForwardToastDismissalBinding.wrappedValue = nil
+            actionToastDismissalBinding.wrappedValue?.cancel()
+            withAnimation(DiguesMotion.standardSpring) {
+                actionStickerToastBinding.wrappedValue = nil
+                actionForwardToastBinding.wrappedValue = nil
+                actionToastBinding.wrappedValue = toast
+            }
+            actionToastDismissalBinding.wrappedValue = Task {
+                do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+                if actionAppearedBinding.wrappedValue {
+                    UIAccessibility.post(notification: .announcement, argument: toast.announcement)
+                }
+                do { try await Task.sleep(for: .milliseconds(2100)) } catch { return }
+                withAnimation(DiguesMotion.standardSpring) {
+                    if actionToastBinding.wrappedValue?.id == toast.id {
+                        actionToastBinding.wrappedValue = nil
+                    }
+                }
+            }
+        }
+        let copyFileTaskBinding = $copyFileTask
         actions.copy = { message in
+            copyFileTaskBinding.wrappedValue?.cancel()
+            copyFileTaskBinding.wrappedValue = nil
             let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
             MessageMarkup.copy(PastedLinkCleaner.cleanedReceived(message, enabled: cleans) ?? message.text)
+            showActionToast(ChatActionToast(kind: .copiedText), false)
+        }
+        actions.copyFile = { message in
+            copyFileTaskBinding.wrappedValue?.cancel()
+            copyFileTaskBinding.wrappedValue = Task {
+                guard await MessageCopy.copyFile(message), !Task.isCancelled else { return }
+                let isImage = ["Image", "Gif", "Sticker"].contains(message.viewType)
+                showActionToast(ChatActionToast(kind: isImage ? .copiedImage : .copiedFile), false)
+            }
+        }
+        actions.saveAttachment = { message in
+            Task {
+                switch MessageSave.destination(for: message) {
+                case .photos:
+                    switch await MessageSave.saveToPhotos(message) {
+                    case .saved:
+                        showActionToast(ChatActionToast(kind: .savedToPhotos), false)
+                    case .permissionDenied:
+                        showActionToast(ChatActionToast(kind: .photosAccessDenied), true)
+                    case .failed:
+                        showActionToast(ChatActionToast(kind: .saveFailed), true)
+                    }
+                case .files:
+                    if !(await MessageSave.saveToFiles(message)) {
+                        showActionToast(ChatActionToast(kind: .saveFailed), true)
+                    }
+                }
+            }
         }
         let showingOriginal = $showingOriginal
         actions.showOriginal = {

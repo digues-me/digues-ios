@@ -167,8 +167,35 @@ final class HistoryMessageMenu: UIViewController {
                 actions.openOriginal(message)
             }
         }
-        if !message.text.isEmpty {
+        let webxdcInfo =
+            message.viewType == "Webxdc"
+            ? WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id) : nil
+        let isPoll = webxdcInfo.map(PollSchema.isDiguesPoll) ?? false
+        let nativeWebxdcType =
+            message.viewType == "Webxdc"
+            ? WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) : nil
+        let isNativeAskCard = !message.isOutgoing && actions.isOneToOneBotChat() && nativeWebxdcType == .askV1
+        let hasText = !message.text.isEmpty
+        let hasCopyableFile = MessageCopy.canCopyFile(
+            message, isPoll: isPoll, isNativeCard: nativeWebxdcType != nil)
+        if hasText {
             addRow(String(localized: "Copy"), icon: "doc.on.doc") { [actions, message] in actions.copy(message) }
+            if hasCopyableFile {
+                addRow(MessageCopy.fileCopyLabel(for: message), icon: "doc.on.doc") { [actions, message] in
+                    actions.copyFile(message)
+                }
+            }
+        } else if hasCopyableFile {
+            addRow(String(localized: "Copy"), icon: "doc.on.doc") { [actions, message] in actions.copyFile(message) }
+        }
+        if hasCopyableFile {
+            let isPhotos = MessageSave.destination(for: message) == .photos
+            addRow(
+                isPhotos ? String(localized: "Save to Photos") : String(localized: "Save to Files"),
+                icon: isPhotos ? "square.and.arrow.down" : "folder"
+            ) { [actions, message] in
+                actions.saveAttachment(message)
+            }
         }
         if let selectableText = MessageTextSelection.fullSelectableText(for: message, fallbackBlocks: textBlocks) {
             addRow(
@@ -220,9 +247,7 @@ final class HistoryMessageMenu: UIViewController {
                 icon: saved ? "bookmark.slash" : "bookmark"
             ) { [actions, message] in actions.toggleSave(message) }
         }
-        if message.viewType == "Webxdc",
-            let info = WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id),
-            PollSchema.isDiguesPoll(info),
+        if let info = webxdcInfo, isPoll,
             let pollState = PollStore.shared.state(accountId: actions.accountId, messageId: message.id)
         {
             let voterId = PollStore.shared.voterId(
@@ -247,15 +272,10 @@ final class HistoryMessageMenu: UIViewController {
             addRow(String(localized: "Open as App"), icon: "app") { [actions, message] in actions.openWebxdc(message) }
         }
         // A pack, sticker catalog, or native webxdc card opens natively; its webxdc app stays reachable here.
-        let isNativeAskCard =
-            !message.isOutgoing && actions.isOneToOneBotChat()
-            && WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .askV1
         if message.viewType == "Webxdc", (message.downloadState ?? "Done") == "Done",
             isNativeAskCard
                 || StickerPackInstall.isPack(message.fileName)
-                || StickerCatalogStore.isCandidate(
-                    fileName: message.fileName,
-                    infoName: WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)?.name)
+                || StickerCatalogStore.isCandidate(fileName: message.fileName, infoName: webxdcInfo?.name)
         {
             addRow(String(localized: "Open as App"), icon: "app") { [actions, message] in actions.openWebxdc(message) }
         }

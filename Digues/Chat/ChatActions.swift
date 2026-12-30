@@ -25,6 +25,8 @@ import SwiftUI
     var edit: (ChatMessage) -> Void = { _ in }
     var forward: (ChatMessage) -> Void = { _ in }
     var copy: (ChatMessage) -> Void = { _ in }
+    var copyFile: (ChatMessage) -> Void = { _ in }
+    var saveAttachment: (ChatMessage) -> Void = { _ in }
     /// Shows a received message as it arrived, before its links were cleaned.
     var showOriginal: (ChatMessage) -> Void = { _ in }
     var deleteForMe: (ChatMessage) -> Void = { _ in }
