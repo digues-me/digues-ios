@@ -853,6 +853,69 @@ struct LivePresenceTests {
         #expect(!lp.isEnabled(accountId: accountId, chatId: 10))
     }
 
+    @Test @MainActor func upgradeFromPreDisabledTrackingDoesNotReactivateOptedOutChat() async throws {
+        let dir = try Self.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let anchorURL = try Self.makeAnchorFile(dir: dir)
+
+        let suiteName = "digues.test.optin-upgrade.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9924
+        // Simulate 1.2.3 state after turning Live Status ON (anchor sent) then OFF (removed from enabledChats, no disabledChats key).
+        defaults.set([String](), forKey: "digues.livePresence.enabledChats.v1")
+        defaults.set(["\(accountId):10": 1_700_000_000.0], forKey: "digues.livePresence.lastAnchorSent.v1")
+
+        let upgradeNow = Date(timeIntervalSince1970: 1_700_001_000)
+        let lp = LivePresence(defaults: defaults, now: { upgradeNow })
+        #expect(!lp.isEnabled(accountId: accountId, chatId: 10))
+        #expect(lp.isExplicitlyDisabled(accountId: accountId, chatId: 10))
+        #expect(!lp.canAdoptAnchor(timestamp: 1_700_000_000))
+        #expect(lp.canAdoptAnchor(timestamp: 1_700_001_000))
+
+        // Even for a chat where another device sent an older anchor (not in lastAnchorSentAt), pre-upgrade anchors are not adopted.
+        #expect(!lp.adoptIfUnset(accountId: accountId, chatId: 10))
+
+        let coreOutgoing = LivePresenceTestCore(anchorPath: anchorURL.path, ephemeralTimer: 0, anchorIsOutgoing: true)
+        let events = EventDispatcher(client: coreOutgoing)
+        let store = PresenceStore(livePresence: lp, defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: coreOutgoing, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        // Chat 10 (had lastAnchorSentAt) was migrated to disabledChats, so syncHumanChat short-circuits immediately.
+        store.syncHumanChat(
+            accountId: accountId, chatId: 10, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        #expect(!lp.isEnabled(accountId: accountId, chatId: 10))
+
+        // Chat 11 (no lastAnchorSentAt, e.g. peer or secondary device sent an older anchor with timestamp 2 < cutoff)
+        // runs anchor discovery but refuses to auto-adopt the pre-upgrade outgoing anchor.
+        let syncTask = store.syncHumanChat(
+            accountId: accountId, chatId: 11, isBot: false, isGroup: false, isAccepted: true, ephemeralTimer: 0)
+        await syncTask?.value
+        #expect(coreOutgoing.rpcLog.contains("get_messages"))
+        #expect(!lp.isEnabled(accountId: accountId, chatId: 11))
+        #expect(!coreOutgoing.rpcLog.contains("send_webxdc_realtime_advertisement"))
+    }
+
+    @Test @MainActor func freshInstallDoesNotTriggerLegacyMigrationOnRelaunch() {
+        let suiteName = "digues.test.fresh-relaunch.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let firstLaunch = LivePresence(defaults: defaults, now: { Date(timeIntervalSince1970: 1_700_000_000) })
+        #expect(firstLaunch.adoptIfUnset(accountId: 1, chatId: 10))
+
+        // Second launch must not treat the freshly written enabledChats key as a legacy pre-1.2.4 install.
+        let secondLaunch = LivePresence(defaults: defaults, now: { Date(timeIntervalSince1970: 1_700_001_000) })
+        #expect(secondLaunch.isEnabled(accountId: 1, chatId: 10))
+        #expect(secondLaunch.canAdoptAnchor(timestamp: 1))
+        #expect(secondLaunch.adoptIfUnset(accountId: 1, chatId: 11))
+    }
+
     private static func realtimeDataEvent(accountId: Int, msgId: Int, data: Data) throws -> CoreEvent {
         let bytes = data.map(String.init).joined(separator: ",")
         let json = """

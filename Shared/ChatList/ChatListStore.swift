@@ -817,24 +817,24 @@ final class ChatListStore {
     func delete(_ chatId: Int) { delete([chatId]) }
 
     func delete(_ chatIds: [Int]) {
-        for id in chatIds {
-            remove(id, archiving: false)
+        for id in chatIds { remove(id, archiving: false) }
+        run("delete_chat", chatIds.map { [accountId, $0] }, removing: chatIds) { [accountId] index in
+            let id = chatIds[index]
             ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: id)
             DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: id)
         }
-        run("delete_chat", chatIds.map { [accountId, $0] }, removing: chatIds)
     }
 
     /// Deletes every clearable message of the chat and keeps the chat (and bot `webxdc-native` anchors).
     func clearHistory(_ chatId: Int) async throws {
         defer { reload() }
-        ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
-        DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
         let plan = try await WebxdcNativeStore.clearHistoryPlan(client: client, accountId: accountId, chatId: chatId)
         if !plan.deleteIds.isEmpty {
             try await DisappearedMarkerStore.shared.deleteMessages(
                 client: client, accountId: accountId, messageIds: plan.deleteIds)
         }
+        ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
+        DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
         if plan.retainedSilentAnchors {
             _ = try? await client.request("marknoticed_chat", [accountId, chatId], as: CoreNull.self)
         }
@@ -873,14 +873,20 @@ final class ChatListStore {
     }
 
     /// One task makes the calls in order, then reloads once. The reload brings back whatever core kept of `removing`.
-    private func run(_ method: String, _ calls: [[any Encodable & Sendable]], removing: [Int] = []) {
+    private func run(
+        _ method: String,
+        _ calls: [[any Encodable & Sendable]],
+        removing: [Int] = [],
+        onSuccess: (@MainActor (Int) -> Void)? = nil
+    ) {
         leaving.formUnion(removing)
         let client = client
         Task {
             var failure: (any Error)?
-            for params in calls {
+            for (index, params) in calls.enumerated() {
                 do {
                     _ = try await client.request(method, params, as: Int?.self)  // these return null
+                    onSuccess?(index)
                 } catch {
                     failure = error
                 }

@@ -1992,7 +1992,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         guard cell.link(at: inCell) == nil else { return false }
         let message = cell.albumMessage(at: inCell) ?? rowMessage
         if Self.canDoubleTapEdit(message), actions.canEdit(message) {
-            return !actions.hasUnsavedEdit
+            return !actions.blocksDoubleTapEdit
         }
         return quickReactionProvider() != nil && !Self.blocksDoubleTapReaction(rowMessage)
     }
@@ -2011,7 +2011,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         guard cell.link(at: inCell) == nil else { return }
         let message = cell.albumMessage(at: inCell) ?? rowMessage
         if Self.canDoubleTapEdit(message), actions.canEdit(message) {
-            guard !actions.hasUnsavedEdit else { return }
+            guard !actions.blocksDoubleTapEdit else { return }
             DiguesHaptics.tap()
             beginDoubleTapEdit(message)
             return
@@ -2041,7 +2041,8 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         guard presenter === self else { return }
         UIApplication.shared.dismissKeyboard()
         let sheet = DoubleTapToEditSheetController(defaults: doubleTapToEditDefaults) { [weak self] in
-            self?.actions.edit(message)
+            guard let self, !self.actions.blocksDoubleTapEdit, self.actions.canEdit(message) else { return }
+            self.actions.edit(message)
         }
         present(sheet, animated: true)
     }

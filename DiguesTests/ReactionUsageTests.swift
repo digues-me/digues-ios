@@ -287,12 +287,12 @@ struct ReactionUsageTests {
         #expect(controller.presentedViewController == nil)
         #expect(editedIds == [77, 77])
 
-        // An unsaved dirty edit blocks accidental double-tap from discarding it.
-        actions.hasUnsavedEdit = true
+        // An unsaved dirty edit, voice recording, or dictation blocks accidental double-tap from discarding it.
+        actions.blocksDoubleTapEdit = true
         #expect(!controller.shouldReceiveDoubleTap(at: point))
         controller.handleDoubleTap(at: point)
         #expect(editedIds == [77, 77])
-        actions.hasUnsavedEdit = false
+        actions.blocksDoubleTapEdit = false
 
         // When the chat cannot edit (e.g. read-only), double-tap falls through to Quick Reaction.
         actions.canEdit = { _ in false }
@@ -316,6 +316,30 @@ struct ReactionUsageTests {
         #expect(!ComposerBar.isEditUnchanged("gggg", mode: .edit(message)))
         #expect(!ComposerBar.isEditUnchanged("ggg", mode: .reply(message)))
         #expect(!ComposerBar.isEditUnchanged("ggg", mode: nil))
+    }
+
+    @Test func voiceRecordingAndDictationBlockDoubleTapEdit() {
+        #expect(
+            !ComposerBar.blocksDoubleTapEdit(
+                isEditing: false, isEditUnchanged: false, recordingPhase: .idle, dictationPhase: .idle))
+        #expect(
+            !ComposerBar.blocksDoubleTapEdit(
+                isEditing: true, isEditUnchanged: true, recordingPhase: .idle, dictationPhase: .idle))
+        #expect(
+            ComposerBar.blocksDoubleTapEdit(
+                isEditing: true, isEditUnchanged: false, recordingPhase: .idle, dictationPhase: .idle))
+        #expect(
+            ComposerBar.blocksDoubleTapEdit(
+                isEditing: false, isEditUnchanged: false, recordingPhase: .preview, dictationPhase: .idle))
+        #expect(
+            ComposerBar.blocksDoubleTapEdit(
+                isEditing: false, isEditUnchanged: false, recordingPhase: .locked, dictationPhase: .idle))
+        #expect(
+            ComposerBar.blocksDoubleTapEdit(
+                isEditing: false, isEditUnchanged: false, recordingPhase: .sending, dictationPhase: .idle))
+        #expect(
+            ComposerBar.blocksDoubleTapEdit(
+                isEditing: false, isEditUnchanged: false, recordingPhase: .idle, dictationPhase: .recording))
     }
 
     @Test(arguments: [("heart", "❤️"), ("thumbs up", "👍"), ("fir", "🔥"), ("love", "😘")])

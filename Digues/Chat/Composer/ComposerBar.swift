@@ -42,7 +42,7 @@ struct ComposerBar: View {
     let rankSuggestions: ([ComposerSuggestion]) -> [ComposerSuggestion]
     let onCamera: ((String) -> Void)?
     let onActivity: (PresenceKind) -> Void
-    let onEditDirtyChanged: (Bool) -> Void
+    let onDoubleTapEditBlockedChanged: (Bool) -> Void
 
     @Environment(\.diguesTheme) private var theme
     @Environment(\.scenePhase) private var scenePhase
@@ -103,7 +103,7 @@ struct ComposerBar: View {
         dictation: VoiceDictation = VoiceDictation(),
         onCamera: ((String) -> Void)? = nil,
         onActivity: @escaping (PresenceKind) -> Void = { _ in },
-        onEditDirtyChanged: @escaping (Bool) -> Void = { _ in },
+        onDoubleTapEditBlockedChanged: @escaping (Bool) -> Void = { _ in },
         onLeave: @escaping (String, ComposerMode?) -> Void = { _, _ in }
     ) {
         self.aboveMinimizedApp = aboveMinimizedApp
@@ -136,17 +136,28 @@ struct ComposerBar: View {
         self.rankSuggestions = rankSuggestions
         self.onCamera = onCamera
         self.onActivity = onActivity
-        self.onEditDirtyChanged = onEditDirtyChanged
+        self.onDoubleTapEditBlockedChanged = onDoubleTapEditBlockedChanged
     }
 
     private var isKeyboardPresented: Bool { keyboardHold?.isPresented ?? keyboardPresented }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isEditing: Bool { if case .edit = mode { true } else { false } }
     private var isEditUnchanged: Bool { Self.isEditUnchanged(trimmed, mode: mode) }
+    private var blocksDoubleTapEdit: Bool {
+        Self.blocksDoubleTapEdit(
+            isEditing: isEditing, isEditUnchanged: isEditUnchanged,
+            recordingPhase: recording.phase, dictationPhase: dictation.phase)
+    }
 
     nonisolated static func isEditUnchanged(_ trimmed: String, mode: ComposerMode?) -> Bool {
         guard case .edit(let message) = mode else { return false }
         return trimmed == message.text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    nonisolated static func blocksDoubleTapEdit(
+        isEditing: Bool, isEditUnchanged: Bool, recordingPhase: VoiceRecording.Phase, dictationPhase: VoiceDictation.Phase
+    ) -> Bool {
+        (isEditing && !isEditUnchanged) || recordingPhase != .idle || dictationPhase != .idle
     }
     private var recordingVisible: Bool { recording.phase != .idle && recording.phase != .arming }
     private var dictationActive: Bool { dictation.phase != .idle }
@@ -393,10 +404,10 @@ struct ComposerBar: View {
         .modifier(draftObserversModifier)
         .modifier(lifecycleModifier)
         .modifier(interruptionAndAlertsModifier)
-        .onChange(of: isEditing && !isEditUnchanged, initial: true) { _, dirty in
-            onEditDirtyChanged(dirty)
+        .onChange(of: blocksDoubleTapEdit, initial: true) { _, blocked in
+            onDoubleTapEditBlockedChanged(blocked)
         }
-        .onDisappear { onEditDirtyChanged(false) }
+        .onDisappear { onDoubleTapEditBlockedChanged(false) }
     }
 
     private var geometryModifier: ComposerGeometryModifier {

@@ -311,6 +311,75 @@ struct DisappearedMarkersTests {
         let ids = items.compactMap(\.messageId)
         #expect(ids == [10, 1, 2, 3, 11])
     }
+
+    @Test func failedClearHistoryPreservesDisappearedMarkersUntilDeletionSucceeds() async throws {
+        let accountId = 99_812
+        let chatId = 77
+        let marker = DisappearedMarker(
+            accountId: accountId, chatId: chatId, messageId: 501, sortTimestamp: 1_700_000_000,
+            sentTimestamp: 1_700_000_000, disappearedTimestamp: 1_700_000_010, fromId: 1, isOutgoing: true,
+            senderName: nil, kind: .photo, deliveryState: 28, cause: .viewOnceOpened)
+        DisappearedMarkerStore.shared.record(marker)
+        defer {
+            DisappearedMarkerStore.shared.clearAccount(accountId: accountId)
+            ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
+        }
+        #expect(DisappearedMarkerStore.shared.markers(accountId: accountId, chatId: chatId).count == 1)
+
+        let core = ClearHistoryFailingCore(shouldFailDelete: true)
+        let store = ChatListStore(client: core, accountId: accountId)
+        await #expect(throws: ClearHistoryFailingCore.SimulatedFailure.self) {
+            try await store.clearHistory(chatId)
+        }
+        // Failed RPC must preserve markers rather than wiping them ahead of time.
+        #expect(DisappearedMarkerStore.shared.markers(accountId: accountId, chatId: chatId).count == 1)
+
+        // Once deletion succeeds, markers for the cleared chat are removed.
+        core.shouldFailDelete = false
+        try await store.clearHistory(chatId)
+        #expect(DisappearedMarkerStore.shared.markers(accountId: accountId, chatId: chatId).isEmpty)
+    }
+}
+
+private final class ClearHistoryFailingCore: CoreClient, @unchecked Sendable {
+    var shouldFailDelete: Bool
+
+    init(shouldFailDelete: Bool) {
+        self.shouldFailDelete = shouldFailDelete
+    }
+
+    struct SimulatedFailure: Error {}
+
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        switch method {
+        case "get_basic_chat_info":
+            let json = """
+                {"id":77,"name":"Test","color":"#4f8ef7","chatType":"Single","isEncrypted":true,
+                 "isContactRequest":false,"isDeviceChat":false,"isSelfTalk":false,"isMuted":false,
+                 "archived":false,"pinned":false,"canSend":true}
+                """
+            return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+        case "get_chat_contacts":
+            return try JSONDecoder().decode(R.self, from: Data("[1,2]".utf8))
+        case "get_contact":
+            let json = """
+                {"id":2,"displayName":"Peer","address":"p@example.org","color":"#4f8ef7",
+                 "status":"","isBlocked":false,"isBot":false,"lastSeen":0}
+                """
+            return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+        case "get_chat_media":
+            return try JSONDecoder().decode(R.self, from: Data("[]".utf8))
+        case "get_message_ids":
+            return try JSONDecoder().decode(R.self, from: Data("[501]".utf8))
+        case "delete_messages":
+            if shouldFailDelete { throw SimulatedFailure() }
+            return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+        default:
+            return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+        }
+    }
 }
 
 @MainActor

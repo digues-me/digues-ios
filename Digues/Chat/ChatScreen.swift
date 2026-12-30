@@ -2473,7 +2473,7 @@ private struct ChatComposerContainerView: View {
                 onActivity: { [store] kind in
                     PresenceStore.shared.publish(kind: kind, accountId: store.accountId, chatId: store.chatId)
                 },
-                onEditDirtyChanged: { [actions] in actions.hasUnsavedEdit = $0 },
+                onDoubleTapEditBlockedChanged: { [actions] in actions.blocksDoubleTapEdit = $0 },
                 onLeave: { [store] text, mode in
                     let reply: ChatMessage? = if case .reply(let message) = mode { message } else { nil }
                     Task { await store.saveDraft(text, replyingTo: reply) }

@@ -406,14 +406,14 @@ final class PeerInfoStore {
     }
 
     func clearHistory() async {
-        ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
-        DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
         do {
             let plan = try await WebxdcNativeStore.clearHistoryPlan(client: client, accountId: accountId, chatId: chatId)
             if !plan.deleteIds.isEmpty {
                 try await DisappearedMarkerStore.shared.deleteMessages(
                     client: client, accountId: accountId, messageIds: plan.deleteIds)
             }
+            ViewOnceReaper.shared.clearChat(accountId: accountId, chatId: chatId)
+            DisappearedMarkerStore.shared.clearChat(accountId: accountId, chatId: chatId)
             if plan.retainedSilentAnchors {
                 _ = try? await client.request("marknoticed_chat", [accountId, chatId], as: CoreNull.self)
             }

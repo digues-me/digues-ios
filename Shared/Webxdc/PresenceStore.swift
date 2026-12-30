@@ -275,26 +275,27 @@ import Observation
     }
 
     /// Joins (or leaves) an accepted 1:1 human Live Status channel when the chat is open and opted in.
+    @discardableResult
     func syncHumanChat(
         accountId: Int, chatId: Int, isBot: Bool, isGroup: Bool, isAccepted: Bool, ephemeralTimer: Int? = nil
-    ) {
-        guard !isBot, !isGroup, isAccepted, let client else { return }
+    ) -> Task<Void, Never>? {
+        guard !isBot, !isGroup, isAccepted, let client else { return nil }
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
         if let ephemeralTimer, ephemeralTimer > 0 {
             leave(accountId: accountId, chatId: chatId)
-            return
+            return nil
         }
         guard !livePresence.isExplicitlyDisabled(accountId: accountId, chatId: chatId) else {
             leave(accountId: accountId, chatId: chatId)
-            return
+            return nil
         }
         activeChatIds.insert(chatKey)
-        guard isAppForeground else { return }
+        guard isAppForeground else { return nil }
         let gen = backgroundGeneration
         let coalescer = syncCoalescers[chatKey] ?? Coalescer()
         syncCoalescers[chatKey] = coalescer
 
-        coalescer.run { [weak self] in
+        return coalescer.run { [weak self] in
             guard let self, self.isAppForeground, self.backgroundGeneration == gen,
                 self.activeChatIds.contains(chatKey),
                 !self.livePresence.isExplicitlyDisabled(accountId: accountId, chatId: chatId)
@@ -335,7 +336,10 @@ import Observation
             else { return }
 
             if !self.livePresence.isEnabled(accountId: accountId, chatId: chatId) {
-                guard candidates.contains(where: \.isOutgoing),
+                guard
+                    candidates.contains(where: {
+                        $0.isOutgoing && self.livePresence.canAdoptAnchor(timestamp: $0.timestamp)
+                    }),
                     self.livePresence.adoptIfUnset(accountId: accountId, chatId: chatId)
                 else {
                     self.leave(accountId: accountId, chatId: chatId)
