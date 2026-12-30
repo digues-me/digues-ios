@@ -290,6 +290,12 @@ private struct MainTabView: View {
                             } else {
                                 nil
                             }
+                        if resolvedWebxdc?.isOneToOneBot == true
+                            || BotProfileIndex.shared.isKnownBotChat(accountId: chat.accountId, chatId: chat.chatId)
+                        {
+                            BotRuntimeRegistry.shared.attach(client: session.client, events: session.events)
+                            BotRuntimeRegistry.shared.ensureRuntime(accountId: chat.accountId, client: session.client)
+                        }
                         let store = await ChatPreload.load(
                             session.client, accountId: chat.accountId, chatId: chat.chatId, including: initialMessageId)
                         guard !Task.isCancelled, model.chatToOpen == chat, model.phase == .ready(accountId: chat.accountId)
@@ -417,6 +423,7 @@ private struct MainTabView: View {
     private struct ResolvedPendingWebxdc {
         let message: ChatMessage
         let destination: WebxdcOpenDestination
+        let isOneToOneBot: Bool
     }
 
     private func resolvePendingWebxdc(
@@ -452,7 +459,7 @@ private struct MainTabView: View {
             for: target, accountId: accountId, href: href, isOneToOneBotChat: isOneToOneBot,
             isSingleChat: isSingleChat, client: session.client,
             isStickerCatalog: StickerCatalogStore.isCandidate)
-        return ResolvedPendingWebxdc(message: target, destination: destination)
+        return ResolvedPendingWebxdc(message: target, destination: destination, isOneToOneBot: isOneToOneBot)
     }
 }
 

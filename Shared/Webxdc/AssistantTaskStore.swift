@@ -31,6 +31,10 @@ import Observation
 
     init() {}
 
+    func bind(client: any CoreClient) {
+        self.client = client
+    }
+
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
@@ -330,7 +334,7 @@ import Observation
         return (state, maxSerial)
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
         if event.kind == .overflow {
             for accountId in Set(chatByKey.keys.map(\.accountId)) {
                 refreshAccount(accountId)

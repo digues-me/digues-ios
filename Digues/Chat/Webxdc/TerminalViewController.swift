@@ -1,4 +1,4 @@
-import SwiftTerm
+import InteractiveTerminal
 import SwiftUI
 import UIKit
 
@@ -24,16 +24,16 @@ struct TerminalViewerPresenter: UIViewControllerRepresentable {
     func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {}
 }
 
-/// Pure UIKit full-screen terminal modeled on T3 Code's mobile terminal UX, powered by SwiftTerm.
+/// Pure UIKit full-screen terminal modeled on T3 Code's mobile terminal UX, powered by `InteractiveTerminal`.
 /// Enforces read-only guard (no keyboard or query replies in `view` mode), multiline paste confirmation,
 /// OSC 52 ignore, and a privacy cover when backgrounded.
-final class TerminalViewController: UIViewController, TerminalViewDelegate {
+final class TerminalViewController: UIViewController {
     private let accountId: Int
     private let messageId: Int
     private let initialMode: TerminalMode
     private let onDismiss: () -> Void
 
-    private var terminalView: TerminalView!
+    private var terminalView: InteractiveTerminalSurface!
     private var modeBanner: UIView!
     private var modeLabel: UILabel!
     private var takeControlButton: UIButton!
@@ -45,8 +45,6 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     private var ctrlButton: UIButton?
     private var altButton: UIButton?
     private var fontSize: CGFloat = 13
-    private var lastReportedCols = 0
-    private var lastReportedRows = 0
     private var observeTask: Task<Void, Never>?
 
     init(accountId: Int, messageId: Int, initialMode: TerminalMode, onDismiss: @escaping () -> Void) {
@@ -142,14 +140,31 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     }
 
     private func configureTerminalView() {
-        terminalView = TerminalView(frame: .zero)
+        terminalView = InteractiveTerminalSurface(fontSize: fontSize)
         terminalView.translatesAutoresizingMaskIntoConstraints = false
-        terminalView.terminalDelegate = self
-        terminalView.font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
-        terminalView.nativeBackgroundColor = UIColor(red: 0.09, green: 0.09, blue: 0.11, alpha: 1)
-        terminalView.nativeForegroundColor = UIColor(red: 0.90, green: 0.90, blue: 0.92, alpha: 1)
-        try? terminalView.setUseMetal(true)
-        terminalView.inputAccessoryView = buildKeyAccessoryBar()
+        terminalView.setInputAccessoryView(buildKeyAccessoryBar())
+        terminalView.onSendInput = { [weak self] data in
+            // Spec §6: drop all keyboard input and emulator query replies (DA/DSR/OSC) while in view-only mode.
+            guard let self, self.isInControl else { return }
+            self.sendTransformedInput(data)
+        }
+        terminalView.onSizeChanged = { newCols, newRows in
+            TerminalStore.shared.sendResize(cols: newCols, rows: newRows)
+        }
+        terminalView.onRequestOpenLink = { [weak self] url in
+            guard let self else { return }
+            let alert = UIAlertController(
+                title: String(localized: "Open link?"),
+                message: url.absoluteString,
+                preferredStyle: .alert
+            )
+            alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
+            alert.addAction(
+                UIAlertAction(title: String(localized: "Open"), style: .default) { _ in
+                    UIApplication.shared.open(url)
+                })
+            self.present(alert, animated: true)
+        }
         view.addSubview(terminalView)
     }
 
@@ -208,7 +223,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
             configuration: cfg,
             primaryAction: UIAction { [weak self] _ in
                 guard let self, self.isInControl else { return }
-                _ = self.terminalView.becomeFirstResponder()
+                _ = self.terminalView.focusKeyboard()
             })
         showKeyboardButton.translatesAutoresizingMaskIntoConstraints = false
         showKeyboardButton.accessibilityLabel = String(localized: "Show keyboard")
@@ -290,7 +305,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
         stack.addArrangedSubview(
             makeKeyButton("⌄") { [weak self] in
-                _ = self?.terminalView.resignFirstResponder()
+                _ = self?.terminalView.dismissKeyboard()
             })
 
         scroll.addSubview(stack)
@@ -378,7 +393,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     private func adjustFontSize(delta: CGFloat) {
         fontSize = max(8, min(20, fontSize + delta))
-        terminalView.font = UIFont.monospacedSystemFont(ofSize: fontSize, weight: .regular)
+        terminalView.setFontSize(fontSize)
     }
 
     private func requestControl() {
@@ -421,13 +436,12 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
     private func bindStoreCallbacks() {
         TerminalStore.shared.onOutputData = { [weak self] data in
             guard let self else { return }
-            self.terminalView.feed(byteArray: ArraySlice(data))
+            self.terminalView.feed(data)
             self.updateUIForSnapshot()
         }
         TerminalStore.shared.onReset = { [weak self] _, _ in
             guard let self else { return }
-            // Send RIS / clear screen before incoming redraw bytes.
-            self.terminalView.feed(byteArray: ArraySlice("\u{1B}[H\u{1B}[2J".utf8))
+            self.terminalView.clearScreen()
             self.updateUIForSnapshot()
         }
         TerminalStore.shared.onSizeChanged = { [weak self] _, _ in
@@ -452,7 +466,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
 
     @objc private func handleWillResignActive() {
         privacyCover.isHidden = false
-        _ = terminalView.resignFirstResponder()
+        _ = terminalView.dismissKeyboard()
     }
 
     @objc private func handleDidBecomeActive() {
@@ -469,7 +483,7 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
         let control = isInControl
         showKeyboardButton.isHidden = !control
         if !control {
-            _ = terminalView.resignFirstResponder()
+            _ = terminalView.dismissKeyboard()
         }
         if let snap {
             if snap.state.isTerminal {
@@ -487,42 +501,4 @@ final class TerminalViewController: UIViewController, TerminalViewDelegate {
             takeControlButton.isHidden = true
         }
     }
-
-    // MARK: - TerminalViewDelegate
-
-    func send(source: TerminalView, data: ArraySlice<UInt8>) {
-        // Spec §6: drop all keyboard input and emulator query replies (DA/DSR/OSC) while in view-only mode.
-        guard isInControl else { return }
-        sendTransformedInput(Data(data))
-    }
-
-    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) {
-        guard newCols != lastReportedCols || newRows != lastReportedRows else { return }
-        lastReportedCols = newCols
-        lastReportedRows = newRows
-        TerminalStore.shared.sendResize(cols: newCols, rows: newRows)
-    }
-
-    func setTerminalTitle(source: TerminalView, title: String) {}
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-    func scrolled(source: TerminalView, position: Double) {}
-    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
-        // Spec §6: never open OSC 8 links automatically; confirm with full URL.
-        guard let url = URL(string: link), url.scheme == "http" || url.scheme == "https" else { return }
-        let alert = UIAlertController(
-            title: String(localized: "Open link?"),
-            message: url.absoluteString,
-            preferredStyle: .alert
-        )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel))
-        alert.addAction(
-            UIAlertAction(title: String(localized: "Open"), style: .default) { _ in
-                UIApplication.shared.open(url)
-            })
-        present(alert, animated: true)
-    }
-    func clipboardCopy(source: TerminalView, content: Data) {
-        // Spec §6: ignore remote OSC 52 clipboard writes.
-    }
-    func rangeChanged(source: TerminalView, startY: Int, endY: Int) {}
 }

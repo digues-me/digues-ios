@@ -9,6 +9,7 @@ import Security
     static let shared = TerminalStore()
 
     private var states: [WebxdcStore.Key: TerminalReducedState] = [:]
+    private var loadedKeys: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
 
     private(set) var activeSessionKey: WebxdcStore.Key?
@@ -21,23 +22,36 @@ import Security
 
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var overflowRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var outControlSeq: UInt32 = 0
     @ObservationIgnored private var outInputSeq: UInt32 = 0
     @ObservationIgnored private var lastOutSeq: UInt32?
     @ObservationIgnored private var pingTask: Task<Void, Never>?
-    @ObservationIgnored private var pendingLaunchWaiters: [Int: CheckedContinuation<Int?, Never>] = [:]
+    private struct PendingLaunchWaiter {
+        let id: UUID
+        let continuation: CheckedContinuation<Int?, Never>
+        let timeout: Task<Void, Never>
+    }
+
+    @ObservationIgnored private var pendingLaunchWaiters: [PresenceStore.ChatKey: PendingLaunchWaiter] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
     @ObservationIgnored private var token: UUID?
 
     init() {}
 
+    func bind(client: any CoreClient) {
+        self.client = client
+    }
+
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
         stopLiveSession(sendDisconnect: false)
+        cancelAllLaunchWaiters()
         states.removeAll()
+        loadedKeys.removeAll()
         lastSerials.removeAll()
         loads.removeAll()
         generations.removeAll()
@@ -51,15 +65,48 @@ import Security
         if activeSessionKey?.accountId == accountId {
             stopLiveSession(sendDisconnect: false)
         }
+        cancelLaunchWaiters(accountId: accountId)
         states = states.filter { $0.key.accountId != accountId }
+        loadedKeys = loadedKeys.filter { $0.accountId != accountId }
         lastSerials = lastSerials.filter { $0.key.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         generations = generations.filter { $0.key.accountId != accountId }
         revision &+= 1
     }
 
+    private func cancelAllLaunchWaiters() {
+        let waiters = Array(pendingLaunchWaiters.values)
+        pendingLaunchWaiters.removeAll()
+        for waiter in waiters {
+            waiter.timeout.cancel()
+            waiter.continuation.resume(returning: nil)
+        }
+    }
+
+    private func cancelLaunchWaiters(accountId: Int) {
+        let keys = pendingLaunchWaiters.keys.filter { $0.accountId == accountId }
+        for key in keys {
+            if let waiter = pendingLaunchWaiters.removeValue(forKey: key) {
+                waiter.timeout.cancel()
+                waiter.continuation.resume(returning: nil)
+            }
+        }
+    }
+
+    private func resolveLaunchWaiter(key: PresenceStore.ChatKey, id: UUID? = nil, returning value: Int?) {
+        guard let current = pendingLaunchWaiters[key] else { return }
+        if let id, current.id != id { return }
+        pendingLaunchWaiters.removeValue(forKey: key)
+        current.timeout.cancel()
+        current.continuation.resume(returning: value)
+    }
+
     func state(accountId: Int, messageId: Int) -> TerminalReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
+        loadedKeys.contains(WebxdcStore.Key(accountId: accountId, messageId: messageId))
     }
 
     func requestSession(
@@ -68,33 +115,41 @@ import Security
         chatId: Int
     ) async -> Int? {
         guard let client else { return nil }
-        do {
-            _ = try await client.request(
-                "send_msg", [accountId, chatId, MessageData(text: command)], as: Int.self)
-        } catch {
-            return nil
-        }
+        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        resolveLaunchWaiter(key: chatKey, returning: nil)
 
-        if let existing = pendingLaunchWaiters.removeValue(forKey: chatId) {
-            existing.resume(returning: nil)
-        }
-
-        return await withCheckedContinuation { cont in
-            pendingLaunchWaiters[chatId] = cont
-            Task { [weak self] in
-                do {
-                    try await Task.sleep(for: .seconds(12))
-                } catch {
-                    return
+        let requestId = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { cont in
+                let timeout = Task { [weak self] in
+                    do {
+                        try await Task.sleep(for: .seconds(12))
+                    } catch {
+                        return
+                    }
+                    self?.resolveLaunchWaiter(key: chatKey, id: requestId, returning: nil)
                 }
-                guard let self, let waiter = self.pendingLaunchWaiters.removeValue(forKey: chatId) else { return }
-                waiter.resume(returning: nil)
+                pendingLaunchWaiters[chatKey] = PendingLaunchWaiter(
+                    id: requestId, continuation: cont, timeout: timeout)
+                Task { [weak self] in
+                    do {
+                        _ = try await client.request(
+                            "send_msg", [accountId, chatId, MessageData(text: command)], as: Int.self)
+                    } catch {
+                        self?.resolveLaunchWaiter(key: chatKey, id: requestId, returning: nil)
+                    }
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.resolveLaunchWaiter(key: chatKey, id: requestId, returning: nil)
             }
         }
     }
 
     private func checkIncomingLaunchCard(accountId: Int, chatId: Int, messageId: Int) async {
-        guard let client, pendingLaunchWaiters[chatId] != nil else { return }
+        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        guard let client, let expectedId = pendingLaunchWaiters[chatKey]?.id else { return }
         guard let msg = try? await client.request("get_message", [accountId, messageId], as: ChatMessage.self),
             !msg.isOutgoing,
             msg.viewType == "Webxdc"
@@ -103,12 +158,10 @@ import Security
             accountId: accountId, messageId: messageId, file: msg.file)
         guard nativeType == .terminalV1 else { return }
         await load(accountId: accountId, messageId: messageId)
-        guard let waiter = pendingLaunchWaiters[chatId],
-            let snap = state(accountId: accountId, messageId: messageId)?.snapshot,
+        guard let snap = state(accountId: accountId, messageId: messageId)?.snapshot,
             !snap.state.isTerminal
         else { return }
-        pendingLaunchWaiters.removeValue(forKey: chatId)
-        waiter.resume(returning: messageId)
+        resolveLaunchWaiter(key: chatKey, id: expectedId, returning: messageId)
     }
 
     func load(accountId: Int, messageId: Int, client overrideClient: (any CoreClient)? = nil) async {
@@ -126,13 +179,16 @@ import Security
                 json = try await activeClient.request(
                     "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
             } catch {
-                // Keep last valid snapshot on transient fetch error.
+                if loads[key] === reload, (generations[key] ?? 0) == startedGen, loadedKeys.insert(key).inserted {
+                    revision &+= 1
+                }
                 return
             }
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             let decoded = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             lastSerials[key] = decoded.lastSerial
+            let insertedLoad = loadedKeys.insert(key).inserted
             if states[key] != decoded.state {
                 states[key] = decoded.state
                 revision &+= 1
@@ -140,6 +196,8 @@ import Security
                     activeExitCode = decoded.state.snapshot?.exitCode
                     stopLiveSession(sendDisconnect: false)
                 }
+            } else if insertedLoad {
+                revision &+= 1
             }
         }.value
     }
@@ -277,12 +335,24 @@ import Security
             "send_webxdc_realtime_data", [key.accountId, key.messageId, Array(frame)], as: CoreNull.self)
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
+        if event.kind == .overflow {
+            let keys = Array(Set(states.keys).union(loads.keys))
+            guard !keys.isEmpty else { return }
+            overflowRefreshTask?.cancel()
+            overflowRefreshTask = Task { [weak self] in
+                for key in keys {
+                    guard let self, !Task.isCancelled else { return }
+                    await self.load(accountId: key.accountId, messageId: key.messageId)
+                }
+            }
+            return
+        }
         if event.kind == .incomingMsg,
             let chatId = event.chatId,
             let msgId = event.msgId,
             msgId > 0,
-            pendingLaunchWaiters[chatId] != nil
+            pendingLaunchWaiters[PresenceStore.ChatKey(accountId: event.contextId, chatId: chatId)] != nil
         {
             Task { [weak self] in
                 await self?.checkIncomingLaunchCard(accountId: event.contextId, chatId: chatId, messageId: msgId)
@@ -293,16 +363,18 @@ import Security
         if event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged {
             if let msgId = event.msgId, msgId > 0 {
                 let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
-                if states[key] != nil || activeSessionKey == key {
+                if loads[key] != nil || states[key] != nil || activeSessionKey == key {
                     Task { [weak self] in
                         await self?.load(accountId: event.contextId, messageId: msgId)
                     }
-                } else if !pendingLaunchWaiters.isEmpty {
+                } else if pendingLaunchWaiters.keys.contains(where: { $0.accountId == event.contextId }) {
                     Task { [weak self] in
                         guard let self, let client = self.client,
                             let msg = try? await client.request(
                                 "get_message", [event.contextId, msgId], as: ChatMessage.self),
-                            self.pendingLaunchWaiters[msg.chatId] != nil
+                            self.pendingLaunchWaiters[
+                                PresenceStore.ChatKey(accountId: event.contextId, chatId: msg.chatId)
+                            ] != nil
                         else { return }
                         await self.checkIncomingLaunchCard(
                             accountId: event.contextId, chatId: msg.chatId, messageId: msgId)

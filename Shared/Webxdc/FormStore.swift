@@ -10,10 +10,12 @@ import Observation
 
     private var states: [WebxdcStore.Key: FormReducedState] = [:]
     private var drafts: [WebxdcStore.Key: [String: FormValue]] = [:]
+    private var loadedKeys: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
 
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
+    @ObservationIgnored private var overflowRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
@@ -21,11 +23,16 @@ import Observation
 
     init() {}
 
+    func bind(client: any CoreClient) {
+        self.client = client
+    }
+
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
         states.removeAll()
         drafts.removeAll()
+        loadedKeys.removeAll()
         lastSerials.removeAll()
         loads.removeAll()
         generations.removeAll()
@@ -38,6 +45,7 @@ import Observation
     func forget(accountId: Int) {
         states = states.filter { $0.key.accountId != accountId }
         drafts = drafts.filter { $0.key.accountId != accountId }
+        loadedKeys = loadedKeys.filter { $0.accountId != accountId }
         lastSerials = lastSerials.filter { $0.key.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         generations = generations.filter { $0.key.accountId != accountId }
@@ -46,6 +54,10 @@ import Observation
 
     func state(accountId: Int, messageId: Int) -> FormReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
+        loadedKeys.contains(WebxdcStore.Key(accountId: accountId, messageId: messageId))
     }
 
     func draft(accountId: Int, messageId: Int) -> [String: FormValue]? {
@@ -71,18 +83,23 @@ import Observation
                 json = try await activeClient.request(
                     "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
             } catch {
-                // Keep last valid snapshot on transient fetch error.
+                if loads[key] === reload, (generations[key] ?? 0) == startedGen, loadedKeys.insert(key).inserted {
+                    revision &+= 1
+                }
                 return
             }
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             let decoded = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
             guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
             lastSerials[key] = decoded.lastSerial
+            let insertedLoad = loadedKeys.insert(key).inserted
             if states[key] != decoded.state {
                 states[key] = decoded.state
                 if decoded.state.snapshot?.state.isTerminal == true {
                     drafts.removeValue(forKey: key)
                 }
+                revision &+= 1
+            } else if insertedLoad {
                 revision &+= 1
             }
         }.value
@@ -145,12 +162,24 @@ import Observation
         return true
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
+        if event.kind == .overflow {
+            let keys = Array(Set(states.keys).union(loads.keys))
+            guard !keys.isEmpty else { return }
+            overflowRefreshTask?.cancel()
+            overflowRefreshTask = Task { [weak self] in
+                for key in keys {
+                    guard let self, !Task.isCancelled else { return }
+                    await self.load(accountId: key.accountId, messageId: key.messageId)
+                }
+            }
+            return
+        }
         guard event.kind == .unknown("WebxdcStatusUpdate") || event.kind == .msgsChanged,
             let msgId = event.msgId, msgId > 0
         else { return }
         let key = WebxdcStore.Key(accountId: event.contextId, messageId: msgId)
-        guard states[key] != nil else { return }
+        guard loads[key] != nil || states[key] != nil else { return }
         Task { [weak self] in
             await self?.load(accountId: event.contextId, messageId: msgId)
         }

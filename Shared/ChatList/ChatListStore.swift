@@ -55,6 +55,7 @@ final class ChatListStore {
     private(set) var connection: Connection?
     private var connectivityTask: Task<Void, Never>?
     private var botAvatarScanTask: Task<Void, Never>?
+    private var checkedDirectContactIds: Set<Int> = []
     private var connectionShownAt: ContinuousClock.Instant?
     let client: any CoreClient
     private let reloader = Coalescer()
@@ -309,13 +310,38 @@ final class ChatListStore {
             }
             isLoaded = true
             error = nil
-            let scanIds = chats.compactMap(\.chat).filter { !$0.isSelfTalk && !$0.isDeviceTalk }.map(\.id)
-            if !scanIds.isEmpty {
+            let singleDirectChats: [(chatId: Int, contactId: Int)] = chats.compactMap { row in
+                guard let chat = row.chat,
+                    chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk, !chat.isContactRequest,
+                    let contactId = directContacts[chat.id],
+                    !checkedDirectContactIds.contains(contactId)
+                else { return nil }
+                return (chat.id, contactId)
+            }
+            if !singleDirectChats.isEmpty {
                 botAvatarScanTask?.cancel()
                 let acct = accountId
                 let rpc = client
-                botAvatarScanTask = Task { @MainActor in
-                    await BotAvatarStore.shared.scanDownloadedBotAvatars(accountId: acct, chatIds: scanIds, client: rpc)
+                let reloadEdit = edit
+                let uncheckedIds = singleDirectChats.map(\.contactId)
+                botAvatarScanTask = Task { @MainActor [weak self] in
+                    let contacts = await rpc.peerContacts(accountId: acct, ids: uncheckedIds)
+                    guard let self, !Task.isCancelled, reloadEdit == self.edits else { return }
+                    for contact in contacts {
+                        self.checkedDirectContactIds.insert(contact.id)
+                    }
+                    let botContactIds = Set(contacts.filter(\.isBot).map(\.id))
+                    let botChatIds =
+                        singleDirectChats
+                        .filter { botContactIds.contains($0.contactId) }
+                        .map(\.chatId)
+                    guard !botChatIds.isEmpty else { return }
+                    for chatId in botChatIds {
+                        BotProfileIndex.shared.markBotChat(accountId: acct, chatId: chatId)
+                    }
+                    BotAvatarStore.shared.hydrateFromDisk(accountId: acct)
+                    await BotAvatarStore.shared.scanDownloadedBotAvatars(
+                        accountId: acct, knownBotChatIds: botChatIds, client: rpc)
                 }
             }
         } catch {
