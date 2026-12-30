@@ -208,6 +208,15 @@ final class HistoryMessageCell: UICollectionViewCell {
         return extractedMarker.map { $0.convert($0.bounds, to: contentView) } ?? bubbleFrame
     }
 
+    /// Frame of the reply quote header in content view coordinates, if the bubble has one.
+    var quoteFrame: CGRect? {
+        for marker in markers(in: contentView) as [SendSourceMarker.Marker] where marker.kind == .quoteBackground {
+            let frame = marker.convert(marker.bounds, to: contentView)
+            if !frame.isEmpty { return frame }
+        }
+        return nil
+    }
+
     /// The URL under `point` (content view coordinates) in the message text, if any.
     func link(at point: CGPoint) -> URL? {
         for marker in markers(in: contentView) as [HistoryTextMarker.Marker] {

@@ -15,13 +15,12 @@ struct ReplyQuoteView: View {
     var body: some View {
         modernBody
             .contentShape(Rectangle())
-            .onTapGesture {
-                guard quote.messageId != nil else { return }
-                actions.lastBubbleActionAt = CACurrentMediaTime()
-                actions.jumpToQuote(quote)
-            }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(quote.messageId == nil ? [] : .isButton)
+            .accessibilityAction {
+                guard quote.messageId != nil else { return }
+                actions.jumpToQuote(quote)
+            }
     }
 
     private var modernBody: some View {

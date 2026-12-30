@@ -2030,6 +2030,15 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         actions.react(message, next)
     }
 
+    private func currentMessage(id: Int) -> ChatMessage? {
+        for item in itemsById.values {
+            guard case .message(let message, _, _, _, _, _, let album, _, _) = item else { continue }
+            if message.id == id { return message }
+            if let match = album.first(where: { $0.id == id }) { return match }
+        }
+        return nil
+    }
+
     private func beginDoubleTapEdit(_ message: ChatMessage) {
         if DoubleTapToEditSheetController.hasSeen(in: doubleTapToEditDefaults) {
             actions.edit(message)
@@ -2040,15 +2049,35 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         while let next = presenter.presentedViewController { presenter = next }
         guard presenter === self else { return }
         UIApplication.shared.dismissKeyboard()
+        let messageId = message.id
         let sheet = DoubleTapToEditSheetController(defaults: doubleTapToEditDefaults) { [weak self] in
-            guard let self, !self.actions.blocksDoubleTapEdit, self.actions.canEdit(message) else { return }
-            self.actions.edit(message)
+            guard let self, view.window != nil,
+                let latest = currentMessage(id: messageId),
+                Self.canDoubleTapEdit(latest), actions.canEdit(latest), !actions.blocksDoubleTapEdit
+            else { return }
+            actions.edit(latest)
         }
         present(sheet, animated: true)
     }
 
     @objc private func tapHistory() {
+        handleHistoryTap(at: dismissTap.location(in: collectionView))
+    }
+
+    /// Runs only after `doubleTap` has failed, so tapping a reply quote jumps to it without killing double-tap.
+    func handleHistoryTap(at location: CGPoint) {
         let tappedAt = CACurrentMediaTime()
+        if selectedIds == nil, menu?.isShown != true, presentedViewController == nil,
+            let cell = bubble(at: location),
+            let quote = cell.message?.quote,
+            quote.messageId != nil,
+            let quoteFrame = cell.quoteFrame,
+            quoteFrame.contains(cell.contentView.convert(location, from: collectionView))
+        {
+            actions.lastBubbleActionAt = tappedAt
+            actions.jumpToQuote(quote)
+            return
+        }
         // Wait one turn so an inline link, /command or media tap runs first without the keyboard drop cancelling it.
         // Guard window covers the double-tap timeout when dismissTap waits for doubleTap to fail on a bubble.
         DispatchQueue.main.async { [weak self] in

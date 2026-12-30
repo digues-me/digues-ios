@@ -7,14 +7,16 @@ import UIKit
 
 struct ReactionUsageTests {
     private func makeMessage(
-        id: Int = 1, fromId: Int = 12, viewType: String = "Text", text: String = "Hello there", reactionsJSON: String? = nil
+        id: Int = 1, fromId: Int = 12, viewType: String = "Text", text: String = "Hello there",
+        reactionsJSON: String? = nil, quoteJSON: String? = nil
     ) throws -> ChatMessage {
         let reactionsField = reactionsJSON.map { ",\"reactions\":\($0)" } ?? ""
+        let quoteField = quoteJSON.map { ",\"quote\":\($0)" } ?? ""
         let data = Data(
             #"""
             {"id":\#(id),"chatId":10,"fromId":\#(fromId),"text":"\#(text)","state":10,"timestamp":1,"sortTimestamp":1,
              "receivedTimestamp":1,"sender":{"id":\#(fromId),"displayName":"Peer","address":"peer@example.org","color":"#876492"},
-             "viewType":"\#(viewType)","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"\#(reactionsField)}
+             "viewType":"\#(viewType)","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"\#(reactionsField)\#(quoteField)}
             """#.utf8)
         return try JSONDecoder().decode(ChatMessage.self, from: data)
     }
@@ -340,6 +342,59 @@ struct ReactionUsageTests {
         #expect(
             ComposerBar.blocksDoubleTapEdit(
                 isEditing: false, isEditUnchanged: false, recordingPhase: .idle, dictationPhase: .recording))
+    }
+
+    @Test @MainActor func quoteAreaSupportsBothDoubleTapEditAndSingleTapJump() throws {
+        let suite = "dev.ondori.Digues.tests.quoteDoubleTap.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defaults.set(true, forKey: DoubleTapToEditSheetController.seenKey)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        let controller = ChatHistoryViewController()
+        let actions = ChatActions()
+        var editedIds: [Int] = []
+        var jumpedIds: [Int] = []
+        actions.edit = { editedIds.append($0.id) }
+        actions.jumpToQuote = { if let id = $0.messageId { jumpedIds.append(id) } }
+        controller.actions = actions
+        controller.doubleTapToEditDefaults = defaults
+        window.rootViewController = controller
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 600)
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        controller.loadViewIfNeeded()
+        controller.view.frame = window.bounds
+        controller.setInsets(top: 80, bottom: 60)
+        controller.view.layoutIfNeeded()
+        let collectionView = try #require(controller.view.subviews.compactMap { $0 as? UICollectionView }.first)
+        let replied = try makeMessage(
+            id: 88, fromId: 1, text: "ldlle",
+            quoteJSON: """
+                {"kind":"WithMessage","messageId":70,"text":"previous message","authorDisplayName":"Me",\
+                "authorDisplayColor":"#876492","isForwarded":false}
+                """)
+        controller.apply(HistoryItem.build([replied], isGroup: false), jumpTarget: .constant(nil))
+        collectionView.layoutIfNeeded()
+
+        let cell = try #require(
+            collectionView.visibleCells.compactMap { $0 as? HistoryMessageCell }.first { $0.message?.id == 88 })
+        cell.layoutIfNeeded()
+        cell.contentView.layoutIfNeeded()
+        let quoteFrame = try #require(cell.quoteFrame)
+        let quotePoint = collectionView.convert(CGPoint(x: quoteFrame.midX, y: quoteFrame.midY), from: cell.contentView)
+
+        // Double-tap directly on the reply quote opens Edit instead of being swallowed by a first-tap quote jump.
+        #expect(controller.shouldReceiveDoubleTap(at: quotePoint))
+        controller.handleDoubleTap(at: quotePoint)
+        #expect(editedIds == [88])
+        #expect(jumpedIds.isEmpty)
+
+        // A single tap on the reply quote (after doubleTap fails) still jumps to the quoted message.
+        controller.handleHistoryTap(at: quotePoint)
+        #expect(jumpedIds == [70])
     }
 
     @Test(arguments: [("heart", "❤️"), ("thumbs up", "👍"), ("fir", "🔥"), ("love", "😘")])

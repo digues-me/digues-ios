@@ -438,6 +438,7 @@ struct ComposerBar: View {
             captionSent: $captionSent,
             emojiSuggestionQuery: $emojiSuggestionQuery,
             focused: $focused,
+            keyboard: $keyboard,
             linkPreviewURL: linkPreviewURL,
             typedURL: typedURL,
             newestMessageId: newestMessageId,
@@ -601,6 +602,7 @@ struct ComposerBar: View {
         @Binding var captionSent: String?
         @Binding var emojiSuggestionQuery: String?
         @Binding var focused: Bool
+        @Binding var keyboard: ComposerKeyboard
         let linkPreviewURL: URL?
         let typedURL: URL?
         let newestMessageId: Int?
@@ -633,6 +635,7 @@ struct ComposerBar: View {
                     if new != nil {
                         onDiscardRecording()
                         onCancelDictation()
+                        if case .edit = new { keyboard = .text }
                         focused = true
                     }
                 }
@@ -928,10 +931,14 @@ struct ComposerBar: View {
                 if isEdit, mode == context { mode = nil }
             } else {
                 DiguesHaptics.error()
-                // Nothing was sent: give the text and the reply back unless the user already typed something new.
-                if !isEdit, text.isEmpty {
-                    withTransaction(Transaction(animation: nil)) { text = draft }
-                    if mode == nil { mode = context }
+                // Nothing was sent: restore the draft without overwriting an active edit or dropping concurrent failures.
+                if !isEdit, !isEditing {
+                    if text.isEmpty {
+                        withTransaction(Transaction(animation: nil)) { text = draft }
+                        if mode == nil { mode = context }
+                    } else if mode == nil {
+                        withTransaction(Transaction(animation: nil)) { text = "\(draft)\n\(text)" }
+                    }
                 }
             }
         }

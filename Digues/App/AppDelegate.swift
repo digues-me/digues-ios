@@ -74,7 +74,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         let previous = UserDefaults.standard.string(forKey: "pushToken")
         guard let token = try? PushToken.webPush(apnsToken: deviceToken) else { return }
         let reenabled = PushToken.needsRelayReconnect
-        PushToken.needsRelayReconnect = false
         let needsReconnect = token != previous || reenabled
         pushTokenGeneration += 1
         let generation = pushTokenGeneration
@@ -89,6 +88,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
             guard generation == self.pushTokenGeneration else { return }
             // Reconnect profiles when the token changed or push was re-enabled so IMAP relays resend the token.
             if needsReconnect, model.isIORunning, UIApplication.shared.applicationState != .background {
+                if reenabled { PushToken.needsRelayReconnect = false }
                 if let ids = try? await session.client.getAllAccountIds() {
                     for id in ids where (try? await session.client.isConfigured(accountId: id)) == true {
                         model.reconnect(accountId: id)
