@@ -120,7 +120,6 @@ struct BotConfigHeaderButton: View {
 
 enum BotConfigTab: String, CaseIterable, Identifiable {
     case identity
-    case terminal
     case routines
     case permissions
     case settings
@@ -130,7 +129,6 @@ enum BotConfigTab: String, CaseIterable, Identifiable {
     var symbolName: String {
         switch self {
         case .identity: "sparkles"
-        case .terminal: "apple.terminal"
         case .routines: "clock.arrow.circlepath"
         case .permissions: "checkmark.shield"
         case .settings: "gearshape"
@@ -140,7 +138,6 @@ enum BotConfigTab: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .identity: String(localized: "Identity")
-        case .terminal: String(localized: "Terminal")
         case .routines: String(localized: "Routines")
         case .permissions: String(localized: "Permissions")
         case .settings: String(localized: "Settings")
@@ -186,9 +183,6 @@ struct BotConfigSheet: View {
     @State private var pendingRevoke: PendingRevokePermission?
     @State private var copiedCommandId: String?
     @State private var copyClearTask: Task<Void, Never>?
-    @State private var launchingTerminal = false
-    @State private var launchedTerminalMsgId: Int?
-    @State private var launchError: String?
 
     init(
         chat: ChatInfo?,
@@ -404,8 +398,6 @@ struct BotConfigSheet: View {
                     switch selectedTab {
                     case .identity:
                         identitySection(snapshot: snapshot, messageId: messageId)
-                    case .terminal:
-                        terminalSection()
                     case .routines:
                         routinesSection(snapshot: snapshot, messageId: messageId)
                     case .permissions:
@@ -438,98 +430,6 @@ struct BotConfigSheet: View {
         } message: { _ in
             Text(String(localized: "Next time, the bot will ask for approval again."))
         }
-        #if os(iOS)
-            .fullScreenCover(
-                isPresented: Binding(
-                    get: { launchedTerminalMsgId != nil },
-                    set: { if !$0 { launchedTerminalMsgId = nil } }
-                )
-            ) {
-                if let msgId = launchedTerminalMsgId {
-                    TerminalViewerPresenter(
-                        accountId: accountId,
-                        messageId: msgId,
-                        initialMode: .control,
-                        onDismiss: { launchedTerminalMsgId = nil }
-                    )
-                    .ignoresSafeArea()
-                }
-            }
-        #endif
-    }
-
-    @ViewBuilder
-    private func terminalSection() -> some View {
-        VStack(spacing: 12) {
-            terminalActionCard()
-            if let launchError {
-                Text(launchError)
-                    .font(DiguesTypography.listSectionFooter)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 4)
-            }
-        }
-    }
-
-    private func launchTerminal() {
-        guard !launchingTerminal else { return }
-        launchingTerminal = true
-        launchError = nil
-        let targetAccountId = accountId
-        let targetChatId = chatId
-        Task {
-            let msgId = await TerminalStore.shared.requestSession(
-                command: "/terminal",
-                accountId: targetAccountId,
-                chatId: targetChatId
-            )
-            launchingTerminal = false
-            if let msgId {
-                launchedTerminalMsgId = msgId
-            } else {
-                launchError = String(localized: "The bot did not respond with a terminal session.")
-            }
-        }
-    }
-
-    private func terminalActionCard() -> some View {
-        let buttonTitle =
-            launchingTerminal
-            ? String(localized: "Opening terminal…")
-            : String(localized: "Open terminal")
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "apple.terminal")
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(theme.accent)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(String(localized: "Terminal"))
-                        .font(.headline)
-                        .foregroundStyle(theme.list.primaryText)
-                    Text(String(localized: "Open an interactive shell in the bot's workspace"))
-                        .font(.subheadline)
-                        .foregroundStyle(theme.list.secondaryText)
-                }
-                Spacer(minLength: 0)
-            }
-            Button(action: launchTerminal) {
-                HStack(spacing: 8) {
-                    if launchingTerminal {
-                        ProgressView().tint(.white)
-                    }
-                    Text(buttonTitle)
-                        .font(.subheadline.weight(.semibold))
-                }
-                .frame(maxWidth: .infinity, minHeight: 42)
-                .foregroundStyle(.white)
-                .background(theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .disabled(launchingTerminal)
-        }
-        .padding(16)
-        .background(theme.list.blockCardBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     @ViewBuilder

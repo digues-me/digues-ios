@@ -9,7 +9,6 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000010 /* Chatmail in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000011 /* Chatmail */; };
 		A10000000000000000000013 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000014 /* WebRTC */; };
-		A10000000000000000000016 /* SwiftTerm in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000017 /* SwiftTerm */; };
 		BD0000000000000000000013 /* PhotoCrop in Frameworks */ = {isa = PBXBuildFile; productRef = BD0000000000000000000014 /* PhotoCrop */; };
 		C10000000000000000000010 /* Chatmail in Frameworks */ = {isa = PBXBuildFile; productRef = C10000000000000000000011 /* Chatmail */; };
 		C10000000000000000000071 /* DiguesShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C10000000000000000000020 /* DiguesShare.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -163,7 +162,6 @@
 			files = (
 				A10000000000000000000010 /* Chatmail in Frameworks */,
 				A10000000000000000000013 /* WebRTC in Frameworks */,
-				A10000000000000000000016 /* SwiftTerm in Frameworks */,
 				BD0000000000000000000013 /* PhotoCrop in Frameworks */,
 				F10000000000000000000010 /* ThorVGSwift in Frameworks */,
 			);
@@ -280,7 +278,6 @@
 			packageProductDependencies = (
 				A10000000000000000000011 /* Chatmail */,
 				A10000000000000000000014 /* WebRTC */,
-				A10000000000000000000017 /* SwiftTerm */,
 				BD0000000000000000000014 /* PhotoCrop */,
 				F10000000000000000000011 /* ThorVGSwift */,
 			);
@@ -400,7 +397,6 @@
 			packageReferences = (
 				A10000000000000000000012 /* XCRemoteSwiftPackageReference "chatmail-swift" */,
 				A10000000000000000000015 /* XCRemoteSwiftPackageReference "WebRTC" */,
-				A10000000000000000000018 /* XCRemoteSwiftPackageReference "SwiftTerm" */,
 				BD0000000000000000000015 /* XCLocalSwiftPackageReference "Packages/PhotoCrop" */,
 				F10000000000000000000012 /* XCLocalSwiftPackageReference "Packages/ThorVG" */,
 			);
@@ -892,14 +888,6 @@
 				version = 158.0.0;
 			};
 		};
-		A10000000000000000000018 /* XCRemoteSwiftPackageReference "SwiftTerm" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/migueldeicaza/SwiftTerm";
-			requirement = {
-				kind = exactVersion;
-				version = 1.99.6;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -912,11 +900,6 @@
 			isa = XCSwiftPackageProductDependency;
 			package = A10000000000000000000015 /* XCRemoteSwiftPackageReference "WebRTC" */;
 			productName = WebRTC;
-		};
-		A10000000000000000000017 /* SwiftTerm */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = A10000000000000000000018 /* XCRemoteSwiftPackageReference "SwiftTerm" */;
-			productName = SwiftTerm;
 		};
 		BD0000000000000000000014 /* PhotoCrop */ = {
 			isa = XCSwiftPackageProductDependency;

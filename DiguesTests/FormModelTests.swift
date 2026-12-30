@@ -55,5 +55,7 @@ struct FormModelTests {
         #expect(FormModel.isValidDate("2027-02-30", withTime: false) == false)
         #expect(FormModel.isValidDate("2028-02-29T23:59", withTime: true) == true)
         #expect(FormModel.isValidDate("2028-02-29T24:00", withTime: true) == false)
+        #expect(FormModel.isValidDate("🎉🎉12", withTime: false) == false)
+        #expect(FormModel.isValidDate("🎉🎉🎉🎉", withTime: true) == false)
     }
 }

@@ -203,8 +203,8 @@ final class ChatStore {
     private var historyItemsRevision = 0
     @ObservationIgnored private var cachedHistoryItems:
         (
-            revision: Int, nativeRevision: Int, askRevision: Int, secretRevision: Int, taskRevision: Int,
-            disappearedRevision: Int, items: [HistoryItem]
+            revision: Int, nativeRevision: Int, askRevision: Int, secretRevision: Int, formRevision: Int,
+            taskRevision: Int, disappearedRevision: Int, items: [HistoryItem]
         )?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
@@ -215,17 +215,20 @@ final class ChatStore {
         let nativeRevision = WebxdcNativeStore.shared.revision
         let askRevision = AskStore.shared.revision
         let secretRevision = SecretStore.shared.revision
+        let formRevision = FormStore.shared.revision
         let taskRevision = AssistantTaskStore.shared.revision
         let disappearedRevision = DisappearedMarkerStore.shared.revision
         if let cached = cachedHistoryItems, cached.revision == revision, cached.nativeRevision == nativeRevision,
             cached.askRevision == askRevision, cached.secretRevision == secretRevision,
-            cached.taskRevision == taskRevision, cached.disappearedRevision == disappearedRevision
+            cached.formRevision == formRevision, cached.taskRevision == taskRevision,
+            cached.disappearedRevision == disappearedRevision
         {
             return cached.items
         }
         let items = buildHistoryItems()
         cachedHistoryItems = (
-            revision, nativeRevision, askRevision, secretRevision, taskRevision, disappearedRevision, items
+            revision, nativeRevision, askRevision, secretRevision, formRevision, taskRevision, disappearedRevision,
+            items
         )
         return items
     }
@@ -255,7 +258,7 @@ final class ChatStore {
         _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
     ) -> Bool {
         guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure"
+            message.downloadState != "Failure", message.file != nil
         else { return false }
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
             if case .supported(.secretV1) = resolution {
@@ -266,6 +269,25 @@ final class ChatStore {
         }
         guard let lower = message.fileName?.lowercased() else { return false }
         return lower.hasSuffix(".secret.xdc")
+    }
+
+    /// True while an incoming 1:1 bot `.form.xdc` card is still waiting for its opening snapshot (`seq: 1`),
+    /// preventing a generic Webxdc bubble flash before the native form card can render.
+    private static func isPendingNativeForm(
+        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    ) -> Bool {
+        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
+            message.downloadState != "Failure", message.file != nil
+        else { return false }
+        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
+            if case .supported(.formV1) = resolution {
+                return FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
+                    && !FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            }
+            return false
+        }
+        guard let lower = message.fileName?.lowercased() else { return false }
+        return lower.hasSuffix(".form.xdc")
     }
 
     /// True while an incoming 1:1 bot `.task.xdc` card is still waiting for its opening snapshot (`seq: 1`),
@@ -359,6 +381,8 @@ final class ChatStore {
                 || Self.isPendingNativeAsk(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
                 || Self.isPendingNativeSecret(
+                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
+                || Self.isPendingNativeForm(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
                 || Self.isPendingNativeAssistantTask(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)

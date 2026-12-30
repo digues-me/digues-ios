@@ -157,4 +157,45 @@ struct SecretModelTests {
             SecretReducer.encodeSubmit(
                 values: ["user": "a", "pass": "b"], snapshot: snapshot, now: Date(timeIntervalSince1970: 500)) != nil)
     }
+
+    @Test func parseRejectsOverflowIntsAndEncodePreservesSecretWhitespace() throws {
+        let recipient = Curve25519.KeyAgreement.PrivateKey()
+        let pk = SecretCrypto.base64URLEncode(recipient.publicKey.rawRepresentation)
+        let overflowPayload: [String: Any] = [
+            "v": 1,
+            "seq": Double(Int.max),
+            "state": "open",
+            "prompt": "Paste token",
+            "handoff_pk": pk,
+            "fields": [["id": "pass", "label": "Password", "kind": "secret"]],
+            "expiresAt": 1_798_395_600,
+        ]
+        #expect(SecretReducer.parseSnapshot(overflowPayload) == nil)
+
+        let snapshot = SecretSnapshot(
+            seq: 1,
+            state: .open,
+            title: nil,
+            prompt: "Enter password",
+            url: nil,
+            retention: .ephemeral,
+            allowedHosts: [],
+            error: nil,
+            handoffPk: pk,
+            fields: [SecretField(id: "pass", label: "Password", kind: .secret, placeholder: nil, optional: false)],
+            expiresAt: 1_000
+        )
+        let encoded = try #require(
+            SecretReducer.encodeSubmit(
+                values: ["pass": "  leading and trailing  "], snapshot: snapshot, now: Date(timeIntervalSince1970: 500))
+        )
+        let envelope = try #require(
+            JSONSerialization.jsonObject(with: Data(encoded.json.utf8)) as? [String: Any]
+        )
+        let payload = try #require(envelope["payload"] as? [String: Any])
+        let sealed = try #require(payload["sealed"] as? String)
+        let unsealed = try SecretCrypto.unseal(
+            sealed: sealed, handoffPk: pk, privateKeyRaw: recipient.rawRepresentation)
+        #expect(unsealed["pass"] == "  leading and trailing  ")
+    }
 }

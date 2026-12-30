@@ -158,6 +158,7 @@ private struct ChatScreenContent: View {
         // Needed on frame 0 so `sizeForItemAt` reserves webxdc icon slots and native cards before `bindActions()` runs.
         AskStore.shared.attach(client: session.client, events: session.events)
         SecretStore.shared.attach(client: session.client, events: session.events)
+        FormStore.shared.attach(client: session.client, events: session.events)
         BotConfigStore.shared.attach(client: session.client, events: session.events)
         AssistantTaskStore.shared.attach(client: session.client, events: session.events)
         let initialActions = ChatActions()
@@ -1522,6 +1523,7 @@ private struct ChatScreenContent: View {
             PollStore.shared.attach(client: client, events: session.events)
             AskStore.shared.attach(client: client, events: session.events)
             SecretStore.shared.attach(client: client, events: session.events)
+            FormStore.shared.attach(client: client, events: session.events)
             BotConfigStore.shared.attach(client: client, events: session.events)
             AssistantTaskStore.shared.attach(client: client, events: session.events)
             PresenceStore.shared.attach(client: client, events: session.events)

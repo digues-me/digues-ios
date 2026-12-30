@@ -103,22 +103,24 @@ final class ChatListStore {
     @ObservationIgnored private var itemCache: [Int: ChatListSearch.SearchEntry] = [:]
     /// Chats whose cached item is out of date; nil when all of them are.
     @ObservationIgnored private var dirty: Set<Int>?
+    @ObservationIgnored private let defaults: UserDefaults
     /// The Archived Chats row shows only while pulled down; remembered per profile.
     var archiveHidden: Bool {
-        didSet { UserDefaults.standard.set(archiveHidden, forKey: Self.archiveHiddenKey(accountId)) }
+        didSet { defaults.set(archiveHidden, forKey: Self.archiveHiddenKey(accountId)) }
     }
 
     /// Pinned chat ids in fixed display order, top first; seeded from core on first load and persisted per profile.
     private var pinnedOrder: [Int] {
-        didSet { UserDefaults.standard.set(pinnedOrder, forKey: Self.pinnedOrderKey(accountId)) }
+        didSet { defaults.set(pinnedOrder, forKey: Self.pinnedOrderKey(accountId)) }
     }
 
-    init(client: any CoreClient, accountId: Int, archived: Bool = false) {
+    init(client: any CoreClient, accountId: Int, archived: Bool = false, defaults: UserDefaults = .standard) {
         self.client = client
         self.accountId = accountId
         self.archived = archived
-        archiveHidden = UserDefaults.standard.bool(forKey: Self.archiveHiddenKey(accountId))
-        pinnedOrder = UserDefaults.standard.array(forKey: Self.pinnedOrderKey(accountId)) as? [Int] ?? []
+        self.defaults = defaults
+        archiveHidden = defaults.bool(forKey: Self.archiveHiddenKey(accountId))
+        pinnedOrder = defaults.array(forKey: Self.pinnedOrderKey(accountId)) as? [Int] ?? []
     }
 
     static func archiveHiddenKey(_ accountId: Int) -> String { "archiveHidden.\(accountId)" }
@@ -947,7 +949,8 @@ final class ChatListStore {
     func setPinned(_ chat: ChatListItem, _ pinned: Bool) {
         if !archived {
             let currentPinned = rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
-            var next = Self.reconciledPinnedOrder(pinnedOrder, pinned: currentPinned)
+            let retained = Set(pendingPins.keys).union(leaving)
+            var next = Self.reconciledPinnedOrder(pinnedOrder, pinned: currentPinned, retaining: retained)
             next.removeAll { $0 == chat.id }
             if pinned { next.insert(chat.id, at: 0) }
             pinnedOrder = next

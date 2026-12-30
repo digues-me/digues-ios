@@ -47,6 +47,14 @@ struct SecretBubbleRow<Meta: View>: View {
                     revealedFields.removeAll()
                 }
             }
+            .onChange(of: snapshot.seq) { _, _ in
+                values.removeAll()
+                revealedFields.removeAll()
+            }
+            .onChange(of: snapshot.fields) { _, _ in
+                values.removeAll()
+                revealedFields.removeAll()
+            }
         }
     }
 

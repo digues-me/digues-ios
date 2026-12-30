@@ -93,22 +93,30 @@ import Observation
         loads[key] = reload
         await reload.run { [self] in
             let startedGen = generations[key] ?? 0
+            let startedAccountGen = accountGenerations[accountId] ?? 0
             let sinceSerial = lastSerials[key] ?? 0
             let baseState = sinceSerial > 0 ? (states[key] ?? .empty) : .empty
-            guard loads[key] === reload else { return }
+            guard loads[key] === reload, (accountGenerations[accountId] ?? 0) == startedAccountGen else { return }
             let json: String
             do {
                 json = try await activeClient.request(
                     "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
             } catch {
-                if loads[key] === reload, (generations[key] ?? 0) == startedGen, loadedKeys.insert(key).inserted {
+                if loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                    (accountGenerations[accountId] ?? 0) == startedAccountGen,
+                    loadedKeys.insert(key).inserted
+                {
                     revision &+= 1
                 }
                 return
             }
-            guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
+            guard loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen
+            else { return }
             let result = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
-            guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
+            guard loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen
+            else { return }
             lastSerials[key] = result.lastSerial
             let insertedLoad = loadedKeys.insert(key).inserted
             if states[key] != result.state {

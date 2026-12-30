@@ -293,9 +293,10 @@ struct ChatListTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         let session = try CoreSession(directory: dir)
         let client = session.client
+        let suiteName = "DiguesPinnedOrder-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
         let account = try await client.addAccount()
-        defer { ChatListStore.forget(accountId: account, in: .standard) }
-        ChatListStore.forget(accountId: account, in: .standard)
         _ = try await client.request("add_pseudo_transport", [account, "user@example.invalid"], as: CoreNull.self)
         let first = try await client.request("create_group_chat", [account, "First", true], as: Int.self)
         let second = try await client.request("create_group_chat", [account, "Second", true], as: Int.self)
@@ -304,7 +305,7 @@ struct ChatListTests {
         _ = try await client.request("set_chat_visibility", [account, first, "Pinned"], as: CoreNull.self)
         _ = try await client.request("set_chat_visibility", [account, second, "Pinned"], as: CoreNull.self)
 
-        let store = ChatListStore(client: client, accountId: account)
+        let store = ChatListStore(client: client, accountId: account, defaults: defaults)
         await store.load()
         let initialPinned = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
         #expect(initialPinned.count == 2)
@@ -329,9 +330,9 @@ struct ChatListTests {
         let afterSubsetReorder = store.rows.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil }
         #expect(afterSubsetReorder == [initialPinned[1], initialPinned[0], third])
 
-        let archivedStore = ChatListStore(client: client, accountId: account, archived: true)
+        let archivedStore = ChatListStore(client: client, accountId: account, archived: true, defaults: defaults)
         await archivedStore.load()
-        let saved = UserDefaults.standard.array(forKey: ChatListStore.pinnedOrderKey(account)) as? [Int]
+        let saved = defaults.array(forKey: ChatListStore.pinnedOrderKey(account)) as? [Int]
         #expect(saved == [initialPinned[1], initialPinned[0], third])
     }
 

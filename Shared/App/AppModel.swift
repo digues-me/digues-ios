@@ -147,7 +147,6 @@ final class AppModel {
             AskStore.shared.attach(client: session.client, events: events)
             SecretStore.shared.attach(client: session.client, events: events)
             FormStore.shared.attach(client: session.client, events: events)
-            TerminalStore.shared.attach(client: session.client, events: events)
             BotConfigStore.shared.attach(client: session.client, events: events)
             AssistantTaskStore.shared.attach(client: session.client, events: events)
             PresenceStore.shared.attach(client: session.client, events: events)

@@ -5,8 +5,6 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
     nonisolated static let headerBytes = 21
     nonisolated static let maxBytes = 128_000
     nonisolated static let controlType: UInt8 = 0x01
-    nonisolated static let terminalOutputType: UInt8 = 0x02
-    nonisolated static let terminalInputType: UInt8 = 0x03
 
     let type: UInt8
     let sid: String
@@ -15,11 +13,6 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
 
     nonisolated static func encodeControl(sidHex: String, seq: UInt32, body: Data) -> Data? {
         encode(type: controlType, sidHex: sidHex, seq: seq, body: body)
-    }
-
-    nonisolated static func encodeTerminalInput(sidHex: String, seq: UInt32, body: Data) -> Data? {
-        guard !body.isEmpty else { return nil }
-        return encode(type: terminalInputType, sidHex: sidHex, seq: seq, body: body)
     }
 
     nonisolated static func encode(type: UInt8, sidHex: String, seq: UInt32, body: Data) -> Data? {
@@ -37,16 +30,6 @@ struct WebxdcRealtimeFrame: Sendable, Equatable {
 
     nonisolated static func decodeControl(_ data: Data) -> WebxdcRealtimeFrame? {
         guard let frame = decodeAny(data), frame.type == controlType else { return nil }
-        return frame
-    }
-
-    nonisolated static func decodeTerminalOutput(_ data: Data) -> WebxdcRealtimeFrame? {
-        guard let frame = decodeAny(data), frame.type == terminalOutputType, !frame.body.isEmpty else { return nil }
-        return frame
-    }
-
-    nonisolated static func decodeTerminalInput(_ data: Data) -> WebxdcRealtimeFrame? {
-        guard let frame = decodeAny(data), frame.type == terminalInputType, !frame.body.isEmpty else { return nil }
         return frame
     }
 

@@ -10,11 +10,14 @@ import Observation
 
     private var states: [WebxdcStore.Key: FormReducedState] = [:]
     private var drafts: [WebxdcStore.Key: [String: FormValue]] = [:]
+    private var loadedKeys: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
 
+    @ObservationIgnored private var accessOrder: [WebxdcStore.Key] = []
     @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
     @ObservationIgnored private var generations: [WebxdcStore.Key: Int] = [:]
+    @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
     @ObservationIgnored private var token: UUID?
@@ -26,9 +29,12 @@ import Observation
         if let token { self.events?.unregister(token) }
         states.removeAll()
         drafts.removeAll()
+        loadedKeys.removeAll()
+        accessOrder.removeAll()
         lastSerials.removeAll()
         loads.removeAll()
         generations.removeAll()
+        accountGenerations.removeAll()
         revision &+= 1
         self.client = client
         self.events = events
@@ -36,16 +42,37 @@ import Observation
     }
 
     func forget(accountId: Int) {
+        accountGenerations[accountId, default: 0] += 1
         states = states.filter { $0.key.accountId != accountId }
         drafts = drafts.filter { $0.key.accountId != accountId }
+        loadedKeys = loadedKeys.filter { $0.accountId != accountId }
+        accessOrder.removeAll { $0.accountId == accountId }
         lastSerials = lastSerials.filter { $0.key.accountId != accountId }
         loads = loads.filter { $0.key.accountId != accountId }
         generations = generations.filter { $0.key.accountId != accountId }
         revision &+= 1
     }
 
+    private func touch(_ key: WebxdcStore.Key) {
+        accessOrder.removeAll { $0 == key }
+        accessOrder.append(key)
+        while accessOrder.count > Self.maxTrackedCards {
+            let evicted = accessOrder.removeFirst()
+            states.removeValue(forKey: evicted)
+            drafts.removeValue(forKey: evicted)
+            loadedKeys.remove(evicted)
+            lastSerials.removeValue(forKey: evicted)
+            loads.removeValue(forKey: evicted)
+            generations.removeValue(forKey: evicted)
+        }
+    }
+
     func state(accountId: Int, messageId: Int) -> FormReducedState? {
         states[WebxdcStore.Key(accountId: accountId, messageId: messageId)]
+    }
+
+    func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
+        loadedKeys.contains(WebxdcStore.Key(accountId: accountId, messageId: messageId))
     }
 
     func draft(accountId: Int, messageId: Int) -> [String: FormValue]? {
@@ -59,41 +86,57 @@ import Observation
     func load(accountId: Int, messageId: Int, client overrideClient: (any CoreClient)? = nil) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard let activeClient = overrideClient ?? client else { return }
+        touch(key)
         let reload = loads[key] ?? Coalescer()
         loads[key] = reload
         await reload.run { [self] in
             let startedGen = generations[key] ?? 0
+            let startedAccountGen = accountGenerations[accountId] ?? 0
             let sinceSerial = lastSerials[key] ?? 0
             let baseState = sinceSerial > 0 ? (states[key] ?? .empty) : .empty
-            guard loads[key] === reload else { return }
+            guard loads[key] === reload, (accountGenerations[accountId] ?? 0) == startedAccountGen else { return }
             let json: String
             do {
                 json = try await activeClient.request(
                     "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
             } catch {
                 // Keep last valid snapshot on transient fetch error.
+                if loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                    (accountGenerations[accountId] ?? 0) == startedAccountGen,
+                    loadedKeys.insert(key).inserted
+                {
+                    revision &+= 1
+                }
                 return
             }
-            guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
+            guard loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen
+            else { return }
             let decoded = await Self.decodeAndReduceOffMain(json, initial: baseState, lastSerial: sinceSerial)
-            guard loads[key] === reload, (generations[key] ?? 0) == startedGen else { return }
+            guard loads[key] === reload, (generations[key] ?? 0) == startedGen,
+                (accountGenerations[accountId] ?? 0) == startedAccountGen
+            else { return }
             lastSerials[key] = decoded.lastSerial
+            let insertedLoad = loadedKeys.insert(key).inserted
             if states[key] != decoded.state {
                 states[key] = decoded.state
                 if decoded.state.snapshot?.state.isTerminal == true {
                     drafts.removeValue(forKey: key)
                 }
                 revision &+= 1
+            } else if insertedLoad {
+                revision &+= 1
             }
         }.value
     }
 
     @discardableResult
-    func submit(accountId: Int, messageId: Int, values: [String: FormValue]) async -> Bool {
+    func submit(accountId: Int, messageId: Int, expectedSeq: Int, values: [String: FormValue]) async -> Bool {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard let client,
             let current = states[key],
             let snapshot = current.snapshot,
+            snapshot.seq == expectedSeq,
             snapshot.state == .open,
             current.pendingAction == nil
         else { return false }
@@ -104,16 +147,17 @@ import Observation
 
         let raw = values.mapValues(\.jsonValue)
         guard let validated = FormModel.validateValues(raw, against: snapshot.fields) else { return false }
-        let action = FormAction.submit(baseSeq: snapshot.seq, values: validated)
+        let action = FormAction.submit(baseSeq: expectedSeq, values: validated)
         return await sendAction(action, key: key, client: client)
     }
 
     @discardableResult
-    func dismiss(accountId: Int, messageId: Int) async -> Bool {
+    func dismiss(accountId: Int, messageId: Int, expectedSeq: Int? = nil) async -> Bool {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard let client,
             let current = states[key],
             let snapshot = current.snapshot,
+            expectedSeq == nil || snapshot.seq == expectedSeq,
             snapshot.state == .open,
             current.pendingAction == nil
         else { return false }

@@ -150,13 +150,20 @@ enum FormModel {
 
     nonisolated static func isValidDate(_ value: String, withTime: Bool) -> Bool {
         let expectedLen = withTime ? 16 : 10
-        guard value.utf8.count == expectedLen else { return false }
-        let chars = Array(value)
-        guard chars[4] == "-", chars[7] == "-" else { return false }
-        guard let year = Int(String(chars[0...3])), (1...9999).contains(year),
-            let month = Int(String(chars[5...6])), (1...12).contains(month),
-            let day = Int(String(chars[8...9]))
+        let bytes = Array(value.utf8)
+        guard bytes.count == expectedLen else { return false }
+        func digitPair(_ i: Int) -> Int? {
+            let a = bytes[i], b = bytes[i + 1]
+            guard (48...57).contains(a), (48...57).contains(b) else { return nil }
+            return Int(a - 48) * 10 + Int(b - 48)
+        }
+        guard bytes[4] == 45, bytes[7] == 45,
+            let y1 = digitPair(0), let y2 = digitPair(2),
+            let month = digitPair(5), (1...12).contains(month),
+            let day = digitPair(8)
         else { return false }
+        let year = y1 * 100 + y2
+        guard (1...9999).contains(year) else { return false }
         let isLeap = (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
         let maxDay: Int
         switch month {
@@ -166,9 +173,9 @@ enum FormModel {
         }
         guard (1...maxDay).contains(day) else { return false }
         if withTime {
-            guard chars[10] == "T", chars[13] == ":",
-                let hour = Int(String(chars[11...12])), (0...23).contains(hour),
-                let minute = Int(String(chars[14...15])), (0...59).contains(minute)
+            guard bytes[10] == 84, bytes[13] == 58,
+                let hour = digitPair(11), (0...23).contains(hour),
+                let minute = digitPair(14), (0...59).contains(minute)
             else { return false }
         }
         return true

@@ -241,7 +241,8 @@ final class FormSheetViewController: UITableViewController {
         let submitted = values
         Task { [weak self] in
             guard let self else { return }
-            let ok = await FormStore.shared.submit(accountId: accountId, messageId: messageId, values: submitted)
+            let ok = await FormStore.shared.submit(
+                accountId: accountId, messageId: messageId, expectedSeq: snapshot.seq, values: submitted)
             self.isSubmitting = false
             if ok {
                 self.onDismiss()
@@ -321,7 +322,11 @@ final class FormSheetViewController: UITableViewController {
             tf.textContentType = nil
             tf.placeholder = field.label
             if case .number(let n) = values[field.id] {
-                tf.text = n.rounded() == n ? String(Int64(n)) : String(n)
+                if let intVal = Int64(exactly: n) {
+                    tf.text = String(intVal)
+                } else {
+                    tf.text = String(n)
+                }
             }
             tf.addAction(
                 UIAction { [weak self, weak tf] _ in
