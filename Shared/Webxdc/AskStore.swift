@@ -27,6 +27,10 @@ import Observation
 
     init() {}
 
+    func bind(client: any CoreClient) {
+        self.client = client
+    }
+
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
@@ -281,7 +285,7 @@ import Observation
         AskReducer.decodeAndReduceIncremental(json: json, initial: initial, lastSerial: lastSerial)
     }
 
-    private func handle(_ event: CoreEvent) {
+    func handle(_ event: CoreEvent) {
         if event.kind == .overflow {
             let accounts = Set(loads.keys.map(\.accountId))
             for accountId in accounts {

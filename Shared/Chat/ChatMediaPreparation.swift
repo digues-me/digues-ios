@@ -92,14 +92,28 @@ extension ChatStore {
                             || (resolution == .supported(.secretV1)
                                 && SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot
                                     == nil)
+                            || (resolution == .supported(.formV1)
+                                && FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot
+                                    == nil)
+                            || (resolution == .supported(.terminalV1)
+                                && TerminalStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot
+                                    == nil)
                             || needsPollLoad
                         if needsNativeLoad {
                             group.addTask {
                                 let nativeType = await WebxdcNativeStore.shared.load(
                                     accountId: accountId, messageId: message.id, file: file)
-                                if nativeType != nil {
+                                if let nativeType {
                                     await PresenceStore.shared.markNativeSupported(
                                         accountId: accountId, chatId: message.chatId)
+                                    if nativeType != .presenceV1 {
+                                        await MainActor.run {
+                                            BotProfileIndex.shared.markBotChat(
+                                                accountId: accountId, chatId: message.chatId)
+                                            BotRuntimeRegistry.shared.ensureRuntime(
+                                                accountId: accountId, client: client)
+                                        }
+                                    }
                                 }
                                 if nativeType == .askV1 {
                                     await AskStore.shared.load(
@@ -118,6 +132,12 @@ extension ChatStore {
                                         client: client)
                                 } else if nativeType == .secretV1 {
                                     await SecretStore.shared.load(
+                                        accountId: accountId, messageId: message.id, client: client)
+                                } else if nativeType == .formV1 {
+                                    await FormStore.shared.load(
+                                        accountId: accountId, messageId: message.id, client: client)
+                                } else if nativeType == .terminalV1 {
+                                    await TerminalStore.shared.load(
                                         accountId: accountId, messageId: message.id, client: client)
                                 } else if nativeType == nil {
                                     await Self.prepareGenericWebxdcAndPoll(

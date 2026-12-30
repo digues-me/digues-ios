@@ -106,6 +106,7 @@ import Observation
             hydratedAny = true
         }
         if hydratedAny {
+            BotProfileIndex.shared.markHasBots(accountId: accountId)
             revision &+= 1
         }
     }
@@ -312,17 +313,18 @@ import Observation
         accessOrder.append(chatKey)
         evictIfNeeded(keeping: chatKey)
         revision &+= 1
+        BotProfileIndex.shared.markBotChat(accountId: accountId, chatId: chatId)
         PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: chatId)
     }
 
     /// Bounded background scan of already-downloaded `.avatar.xdc` packs in unopened 1:1 bot chats
-    /// so transparent posters appear in the chat list without ever triggering network downloads.
-    func scanDownloadedBotAvatars(accountId: Int, chatIds: [Int], client: any CoreClient) async {
+    /// whose peer has already been verified as a bot via batched contact lookup.
+    func scanDownloadedBotAvatars(accountId: Int, knownBotChatIds: [Int], client: any CoreClient) async {
         if !hydratedAccounts.contains(accountId) {
             hydrateFromDisk(accountId: accountId)
         }
         let startedGen = accountGenerations[accountId] ?? 0
-        let pending = chatIds.filter { chatId in
+        let pending = knownBotChatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             return !scannedChats.contains(key) && persistedByChat[key] == nil && avatars[key] == nil
         }
@@ -332,14 +334,6 @@ import Observation
             guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedGen else { return }
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             scannedChats.insert(key)
-
-            guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
-                chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
-                let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self),
-                let peerId = contactIds.first(where: { $0 != 1 }),
-                let peer = try? await client.peerContact(accountId: accountId, contactId: peerId),
-                peer.isBot
-            else { continue }
 
             guard
                 let webxdcIds = try? await client.request(
@@ -372,5 +366,38 @@ import Observation
                 if persistedByChat[key] != nil { break }
             }
         }
+    }
+
+    /// Legacy entry point retained for callers/tests that pass unverified chat IDs.
+    func scanDownloadedBotAvatars(accountId: Int, chatIds: [Int], client: any CoreClient) async {
+        if !hydratedAccounts.contains(accountId) {
+            hydrateFromDisk(accountId: accountId)
+        }
+        let startedGen = accountGenerations[accountId] ?? 0
+        let pending = chatIds.filter { chatId in
+            let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+            return !scannedChats.contains(key) && persistedByChat[key] == nil && avatars[key] == nil
+        }
+        guard !pending.isEmpty else { return }
+
+        var verifiedBotChatIds: [Int] = []
+        for chatId in pending.prefix(12) {
+            guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedGen else { return }
+            let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+            guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
+                chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
+                let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self),
+                let peerId = contactIds.first(where: { $0 != 1 }),
+                let peer = try? await client.peerContact(accountId: accountId, contactId: peerId),
+                peer.isBot
+            else {
+                scannedChats.insert(key)
+                continue
+            }
+            BotProfileIndex.shared.markBotChat(accountId: accountId, chatId: chatId)
+            verifiedBotChatIds.append(chatId)
+        }
+        guard !verifiedBotChatIds.isEmpty else { return }
+        await scanDownloadedBotAvatars(accountId: accountId, knownBotChatIds: verifiedBotChatIds, client: client)
     }
 }
