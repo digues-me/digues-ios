@@ -170,7 +170,6 @@ import Observation
             AskStore.shared.forget(accountId: accountId)
             SecretStore.shared.forget(accountId: accountId)
             FormStore.shared.forget(accountId: accountId)
-            TerminalStore.shared.forget(accountId: accountId)
             BotConfigStore.shared.forget(accountId: accountId)
             AssistantTaskStore.shared.forget(accountId: accountId)
             BotAvatarStore.shared.forget(accountId: accountId)
