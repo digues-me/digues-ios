@@ -32,4 +32,31 @@ struct ChatPreloadTests {
         #expect(reopened.messages.map(\.id) == [1])
         core.release("get_messages#2")
     }
+
+    @Test func openSeedsImmediatelyFromSnapshotCacheAndRespectsLockedAndForget() async {
+        let cache = ChatSnapshotCache(maxEntries: 2)
+        let core = FakeChatCore()
+        let first = ChatStore(client: core, accountId: 1, chatId: 10, snapshotCache: cache)
+        await first.loadNow()
+        #expect(first.messages.map(\.id) == [1])
+        #expect(cache.snapshot(accountId: 1, chatId: 10) != nil)
+
+        // Warm open seeds header and messages synchronously before any RPC finishes (0 ms wait).
+        core.hold("get_full_chat_by_id#2")
+        let warm = await ChatPreload.open(core, accountId: 1, chatId: 10, cachesSnapshot: true, cache: cache)
+        #expect(warm.chat?.id == 10)
+        #expect(warm.messages.map(\.id) == [1])
+        #expect(warm.hasLoadedHistory == true)
+
+        // Locked chats (`cachesSnapshot: false`) never seed from cache.
+        let locked = await ChatPreload.open(
+            core, accountId: 1, chatId: 10, cachesSnapshot: false, cache: cache, coldTimeout: .zero)
+        #expect(locked.chat == nil)
+        #expect(locked.messages.isEmpty)
+
+        // Forgetting an account drops its cached snapshots.
+        cache.forget(accountId: 1)
+        #expect(cache.snapshot(accountId: 1, chatId: 10) == nil)
+        core.release("get_full_chat_by_id#2")
+    }
 }

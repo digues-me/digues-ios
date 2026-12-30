@@ -1122,12 +1122,15 @@ private struct ChatScreenContent: View {
                         }
                     }
                 }
-                .task { locations.reload() }
+                .task {
+                    do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+                    locations.reload()
+                }
                 .task(id: photoRequest) { await onPreparePhoto(photoRequest) }
                 .task {
-                    // A chat that arrived loaded (ChatPreload) reloads after the push: re-rendering it mid-push holds the
-                    // main thread and the bar morph waits. The reload still catches earlier events and marks it noticed.
-                    if store.chat != nil {
+                    // Wait until the push settles, then run one catch-up reload to cover events that arrived between
+                    // `get_message_ids` and `.coreEvents` registration (unchanged reloads are no-ops).
+                    if store.chat != nil || store.isLoading {
                         do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
                     }
                     store.reload()

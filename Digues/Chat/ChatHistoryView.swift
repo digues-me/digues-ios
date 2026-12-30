@@ -146,6 +146,8 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         let filterRevision: Int
         let linksCommands: Bool
         let mentions: MentionRoster?
+        /// Native bot card state key so resolved `assistantTaskV1` / `askV1` / `secretV1` heights can be reused safely.
+        let nativeCardHeightKey: String?
     }
 
     private final class CachedRowHeight {
@@ -453,6 +455,32 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         return false
     }
 
+    private func nativeCardHeightKey(for item: HistoryItem) -> String? {
+        guard actions.accountId > 0, case .message(let message, _, _, _, _, _, _, _, _) = item,
+            message.viewType == "Webxdc"
+        else { return nil }
+        switch WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) {
+        case .assistantTaskV1:
+            guard let snap = AssistantTaskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot,
+                snap.state.isTerminal
+            else { return nil }
+            return "task:\(snap.seq):\(snap.state.rawValue)"
+        case .askV1:
+            guard let state = AskStore.shared.state(accountId: actions.accountId, messageId: message.id),
+                let snap = state.snapshot
+            else { return nil }
+            return
+                "ask:\(snap.seq):\(state.pendingAction != nil):\(AskStore.shared.isResolvedCardExpanded(accountId: actions.accountId, messageId: message.id))"
+        case .secretV1:
+            guard let state = SecretStore.shared.state(accountId: actions.accountId, messageId: message.id),
+                let snap = state.snapshot
+            else { return nil }
+            return "secret:\(snap.seq):\(state.pendingAction != nil)"
+        default:
+            return nil
+        }
+    }
+
     private func presentationKey(for item: HistoryItem) -> RowPresentationKey {
         RowPresentationKey(
             hasWallpaper: theme.wallpaper.hasWallpaper,
@@ -462,19 +490,22 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             cleansReceivedLinks: cleansReceivedLinks,
             filterRevision: filterRevision,
             linksCommands: Self.linksCommands(for: item, botSenderIds: botSenderIds) && Self.itemContainsCommandCandidate(item),
-            mentions: Self.itemContainsMentionCandidate(item) ? mentions : nil)
+            mentions: Self.itemContainsMentionCandidate(item) ? mentions : nil,
+            nativeCardHeightKey: nativeCardHeightKey(for: item))
     }
 
     private func cacheKey(for itemId: String) -> NSString? {
         actions.accountId > 0 ? "\(actions.accountId):\(itemId)" as NSString : nil
     }
 
-    /// Excludes rows whose height depends on external mutable stores (link previews, webxdc/polls/packs, vCards,
-    /// calls, or media without dimensions) so cross-open caching never reintroduces a frame-1 layout shift.
-    private static func canCacheHeight(for item: HistoryItem) -> Bool {
+    /// Excludes rows whose height depends on external mutable stores (link previews, generic webxdc/polls/packs, vCards,
+    /// calls, voice transcriptions, or media without dimensions) so cross-open caching never reintroduces a layout shift.
+    private func canCacheHeight(for item: HistoryItem) -> Bool {
         guard case .message(let message, _, _, _, _, _, _, _, _) = item else { return true }
         switch message.viewType {
-        case "Webxdc", "Vcard", "Call", "Voice":
+        case "Webxdc":
+            return nativeCardHeightKey(for: item) != nil
+        case "Vcard", "Call", "Voice":
             return false
         case "Image", "Video", "Gif", "Sticker":
             return message.dimensionsWidth > 0 && message.dimensionsHeight > 0
@@ -488,7 +519,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     }
 
     private func cachedSharedHeight(for item: HistoryItem, geometry: RowGeometry) -> CGFloat? {
-        guard Self.canCacheHeight(for: item), let key = cacheKey(for: item.id),
+        guard canCacheHeight(for: item), let key = cacheKey(for: item.id),
             let cached = Self.sharedHeightCache.object(forKey: key),
             cached.geometry == geometry, cached.presentation == presentationKey(for: item), cached.item.matches(item)
         else { return nil }
@@ -717,7 +748,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             verticalFittingPriority: .fittingSizeLevel)
         let height = max(1, Self.pixelHeight(measurement.contentHeight ?? fit?.height ?? 1, scale: geometry.scale))
         rowHeights[item.id] = height
-        if Self.canCacheHeight(for: item), let key = cacheKey(for: item.id) {
+        if canCacheHeight(for: item), let key = cacheKey(for: item.id) {
             Self.sharedHeightCache.setObject(
                 CachedRowHeight(item: item, geometry: geometry, presentation: presentationKey(for: item), height: height),
                 forKey: key)
@@ -772,7 +803,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             abs((height - previous) * geometry.scale) > 1.01
         else { return }
         rowHeights[id] = height
-        if let item = itemsById[id], Self.canCacheHeight(for: item), let key = cacheKey(for: id) {
+        if let item = itemsById[id], canCacheHeight(for: item), let key = cacheKey(for: id) {
             Self.sharedHeightCache.setObject(
                 CachedRowHeight(item: item, geometry: geometry, presentation: presentationKey(for: item), height: height),
                 forKey: key)

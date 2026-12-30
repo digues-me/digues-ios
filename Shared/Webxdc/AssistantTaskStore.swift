@@ -14,6 +14,9 @@ import Observation
     private var stopRequestedAt: [WebxdcStore.Key: Date] = [:]
     private var stopTimedOut: Set<WebxdcStore.Key> = []
     private(set) var revision = 0
+    private var globalResetRevision = 0
+    private var chatRevisions: [PresenceStore.ChatKey: Int] = [:]
+    @ObservationIgnored private var lastSerials: [WebxdcStore.Key: Int] = [:]
     @ObservationIgnored private var attachGeneration = 0
     @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var loads: [WebxdcStore.Key: Coalescer] = [:]
@@ -47,6 +50,9 @@ import Observation
         advertiseTasks.removeAll()
         realtimeSeqBySid.removeAll()
         stopResetTasks.removeAll()
+        lastSerials.removeAll()
+        chatRevisions.removeAll()
+        globalResetRevision &+= 1
         revision &+= 1
         self.client = client
         self.events = events
@@ -69,7 +75,24 @@ import Observation
         realtimeSeqBySid = realtimeSeqBySid.filter { $0.key.accountId != accountId }
         for (k, t) in stopResetTasks where k.accountId == accountId { t.cancel() }
         stopResetTasks = stopResetTasks.filter { $0.key.accountId != accountId }
+        lastSerials = lastSerials.filter { $0.key.accountId != accountId }
+        chatRevisions = chatRevisions.filter { $0.key.accountId != accountId }
+        globalResetRevision &+= 1
         revision &+= 1
+    }
+
+    func revision(accountId: Int, chatId: Int) -> Int {
+        globalResetRevision &+ (chatRevisions[PresenceStore.ChatKey(accountId: accountId, chatId: chatId)] ?? 0)
+    }
+
+    private func bumpRevision(accountId: Int, chatId: Int?) {
+        revision &+= 1
+        if let chatId {
+            let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+            chatRevisions[chatKey, default: 0] &+= 1
+        } else {
+            globalResetRevision &+= 1
+        }
     }
 
     func hasCompletedLoad(accountId: Int, messageId: Int) -> Bool {
@@ -140,7 +163,7 @@ import Observation
             livePhrases: current.livePhrases,
             liveProgress: current.liveProgress
         )
-        revision &+= 1
+        bumpRevision(accountId: key.accountId, chatId: chatByKey[key])
         scheduleStopTimeout(for: key)
 
         let updateJSON = AssistantTaskModel.encodeStopUpdateJSON()
@@ -163,7 +186,7 @@ import Observation
                     liveProgress: cur.liveProgress
                 )
             }
-            revision &+= 1
+            bumpRevision(accountId: key.accountId, chatId: chatByKey[key])
         }
     }
 
@@ -191,7 +214,7 @@ import Observation
                     livePhrases: cur.livePhrases,
                     liveProgress: cur.liveProgress
                 )
-                self.revision &+= 1
+                self.bumpRevision(accountId: key.accountId, chatId: self.chatByKey[key])
             }
         }
     }
@@ -204,15 +227,25 @@ import Observation
             let client = explicitClient ?? self.client
         else { return }
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        let sinceSerial = lastSerials[key] ?? 0
+        let baselineState = sinceSerial > 0 ? states[key] : nil
         do {
             let raw = try await client.request(
-                "get_webxdc_status_updates", [accountId, messageId, 0], as: String.self)
+                "get_webxdc_status_updates", [accountId, messageId, sinceSerial], as: String.self)
             guard attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct else { return }
-            let reduced = await Self.parseAndReduce(raw)
+            let parsed = await Self.parseAndReduce(raw, initial: baselineState, sinceSerial: sinceSerial)
             guard attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct else { return }
             let markedComplete = completedLoads.insert(key).inserted
-            guard let reduced, let snap = reduced.snapshot else {
-                if markedComplete { revision &+= 1 }
+            guard let parsed else {
+                if markedComplete { bumpRevision(accountId: accountId, chatId: chatId) }
+                return
+            }
+            if parsed.maxSerial > (lastSerials[key] ?? 0) {
+                lastSerials[key] = parsed.maxSerial
+            }
+            let reduced = parsed.state
+            guard let snap = reduced.snapshot else {
+                if markedComplete { bumpRevision(accountId: accountId, chatId: chatId) }
                 return
             }
             let prev = states[key]
@@ -252,7 +285,7 @@ import Observation
             )
             if merged != prev || markedComplete {
                 states[key] = merged
-                revision &+= 1
+                bumpRevision(accountId: accountId, chatId: chatId)
             }
             if snap.state.isActive, advertisedKeys.insert(key).inserted {
                 // Keep realtime advertisement off the preload critical path so first-frame waits stay fast.
@@ -281,16 +314,20 @@ import Observation
             if attachGeneration == startAttach, (accountGenerations[accountId] ?? 0) == startAcct,
                 completedLoads.insert(key).inserted
             {
-                revision &+= 1
+                bumpRevision(accountId: accountId, chatId: chatId)
             }
         }
     }
 
-    @concurrent private static func parseAndReduce(_ raw: String) async -> AssistantTaskReducedState? {
+    @concurrent private static func parseAndReduce(
+        _ raw: String, initial: AssistantTaskReducedState?, sinceSerial: Int
+    ) async -> (state: AssistantTaskReducedState, maxSerial: Int)? {
         guard let data = raw.data(using: .utf8),
             let updates = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return nil }
-        return AssistantTaskModel.reduce(updates)
+        let state = AssistantTaskModel.reduce(updates, initial: initial)
+        let maxSerial = AssistantTaskModel.maxSerial(in: updates, startingFrom: sinceSerial)
+        return (state, maxSerial)
     }
 
     private func handle(_ event: CoreEvent) {
@@ -329,7 +366,7 @@ import Observation
         let updated = AssistantTaskModel.applyTick(current, tick: tick)
         if updated != current {
             states[key] = updated
-            revision &+= 1
+            bumpRevision(accountId: key.accountId, chatId: chatByKey[key])
         }
     }
 

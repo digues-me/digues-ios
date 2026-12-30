@@ -1,15 +1,140 @@
 import Chatmail
 import Foundation
 
-/// A chat opened from a list loads before it is pushed: the push's first frame then shows the final header and
-/// history, and the history's first layout doesn't hold the main thread while the bars morph.
+/// Bounded in-memory LRU cache of recent newest-end chat snapshots so reopening a conversation renders frame 0
+/// synchronously without stalling navigation or flashing an empty history.
+@MainActor final class ChatSnapshotCache {
+    static let shared = ChatSnapshotCache()
+
+    struct Key: Hashable {
+        let accountId: Int
+        let chatId: Int
+    }
+
+    private let maxEntries: Int
+    private var entries: [Key: ChatStore.Snapshot] = [:]
+    private var order: [Key] = []
+    private weak var events: EventDispatcher?
+    private var token: UUID?
+
+    init(maxEntries: Int = 12) {
+        self.maxEntries = maxEntries
+    }
+
+    /// Invalidates cached snapshots whenever core reports new, edited, deleted, or modified chat state.
+    func attach(events: EventDispatcher) {
+        guard self.events !== events else { return }
+        if let token { self.events?.unregister(token) }
+        clear()
+        self.events = events
+        token = events.register { [weak self] event in
+            self?.handle(event)
+        }
+    }
+
+    private func handle(_ event: CoreEvent) {
+        switch event.kind {
+        case .overflow:
+            clear()
+        case .incomingMsg, .msgsChanged, .chatModified, .msgDelivered, .msgRead, .msgFailed, .reactionsChanged,
+            .unknown("MsgDeleted"):
+            if let chatId = event.chatId, chatId > 0 {
+                invalidate(accountId: event.contextId, chatId: chatId)
+            } else {
+                forget(accountId: event.contextId)
+            }
+        default:
+            break
+        }
+    }
+
+    func snapshot(accountId: Int, chatId: Int) -> ChatStore.Snapshot? {
+        let key = Key(accountId: accountId, chatId: chatId)
+        guard let hit = entries[key] else { return nil }
+        touch(key)
+        return hit
+    }
+
+    func store(_ snapshot: ChatStore.Snapshot) {
+        let key = Key(accountId: snapshot.accountId, chatId: snapshot.chatId)
+        entries[key] = snapshot
+        touch(key)
+        while order.count > maxEntries {
+            let evicted = order.removeFirst()
+            entries.removeValue(forKey: evicted)
+        }
+    }
+
+    func invalidate(accountId: Int, chatId: Int) {
+        let key = Key(accountId: accountId, chatId: chatId)
+        entries.removeValue(forKey: key)
+        order.removeAll { $0 == key }
+    }
+
+    func forget(accountId: Int) {
+        entries = entries.filter { $0.key.accountId != accountId }
+        order.removeAll { $0.accountId == accountId }
+    }
+
+    func clear() {
+        entries.removeAll()
+        order.removeAll()
+    }
+
+    private func touch(_ key: Key) {
+        order.removeAll { $0 == key }
+        order.append(key)
+    }
+}
+
+/// Opens or preloads a `ChatStore`. Interactive navigation pushes immediately (seeding from `ChatSnapshotCache` when warm)
+/// so taps never stall behind RPC chains, while `load` still supports bounded preloading for callers that need it.
 @MainActor enum ChatPreload {
+    /// Creates a store seeded synchronously from `cache` when warm and verified fresh against `seed` (0 ms wait).
+    /// On a cold or stale open, waits up to `coldTimeout` for fast first paint (messages, pins, draft, and visible
+    /// still-image thumbnails) so photos never flash as solid placeholders and bars never jump after the push.
+    static func open(
+        _ client: any CoreClient, accountId: Int, chatId: Int, including messageId: Int? = nil,
+        seed listItem: ChatListItem? = nil,
+        cachesSnapshot: Bool = true, cache: ChatSnapshotCache = .shared,
+        coldTimeout: Duration = .milliseconds(80)
+    ) async -> ChatStore {
+        let cached: ChatStore.Snapshot?
+        if messageId == nil, cachesSnapshot, let hit = cache.snapshot(accountId: accountId, chatId: chatId) {
+            // Only reuse a warm snapshot when the chat list confirms there are no newer or unread messages.
+            let isFresh: Bool
+            if let listItem {
+                isFresh = listItem.freshMessageCounter == 0 && listItem.lastMessageId == hit.newestId
+            } else {
+                isFresh = true
+            }
+            if isFresh {
+                cached = hit
+            } else {
+                cache.invalidate(accountId: accountId, chatId: chatId)
+                cached = nil
+            }
+        } else {
+            cached = nil
+        }
+        let store = ChatStore(
+            client: client, accountId: accountId, chatId: chatId, including: messageId,
+            seedSnapshot: cached, snapshotCache: cachesSnapshot ? cache : nil)
+        store.opensAtFirstUnread = messageId == nil
+        store.reload()
+        if cached == nil, coldTimeout > .zero {
+            await run({ await store.waitForFirstPaint() }, timeout: coldTimeout)
+        }
+        return store
+    }
+
     /// Every route owns its store. After the time limit the same store keeps loading on screen.
     static func load(
         _ client: any CoreClient, accountId: Int, chatId: Int, including messageId: Int? = nil,
         timeout: Duration = .milliseconds(150)
     ) async -> ChatStore {
-        let store = ChatStore(client: client, accountId: accountId, chatId: chatId, including: messageId)
+        let store = ChatStore(
+            client: client, accountId: accountId, chatId: chatId, including: messageId, snapshotCache: nil)
         store.opensAtFirstUnread = messageId == nil
         await run(store.loadNow, timeout: timeout)
         return store
@@ -26,12 +151,18 @@ import Foundation
         await withCheckedContinuation { continuation in
             race.continuation = continuation
             race.timer = Task {
-                try? await Task.sleep(for: timeout); race.finish()
+                await Self.sleepOffMain(timeout)
+                race.finish()
             }
             Task {
-                await work(); race.finish()
+                await work()
+                race.finish()
             }
         }
+    }
+
+    @concurrent private nonisolated static func sleepOffMain(_ timeout: Duration) async {
+        try? await Task.sleep(for: timeout)
     }
 
     /// Resumes the waiting tap once, for whichever of load and timeout ends first.

@@ -212,10 +212,12 @@ final class ChatStore {
 
     var historyItems: [HistoryItem] {
         let revision = historyItemsRevision
-        let nativeRevision = WebxdcNativeStore.shared.revision
-        let askRevision = AskStore.shared.revision
-        let secretRevision = SecretStore.shared.revision
-        let taskRevision = AssistantTaskStore.shared.revision
+        let isBotChat = isOneToOneBotChat
+        let hasWebxdc = messages.contains { $0.viewType == "Webxdc" }
+        let nativeRevision = (isBotChat || hasWebxdc) ? WebxdcNativeStore.shared.revision : 0
+        let askRevision = isBotChat ? AskStore.shared.revision : 0
+        let secretRevision = isBotChat ? SecretStore.shared.revision : 0
+        let taskRevision = isBotChat ? AssistantTaskStore.shared.revision(accountId: accountId, chatId: chatId) : 0
         let disappearedRevision = DisappearedMarkerStore.shared.revision
         if let cached = cachedHistoryItems, cached.revision == revision, cached.nativeRevision == nativeRevision,
             cached.askRevision == askRevision, cached.secretRevision == secretRevision,
@@ -547,10 +549,67 @@ final class ChatStore {
         return cache
     }()
 
+    struct Snapshot {
+        let accountId: Int
+        let chatId: Int
+        let chat: ChatInfo
+        let peer: PeerContact?
+        let members: [PeerContact]
+        let resolvedMemberIds: [Int]?
+        let pinned: [ChatMessage]
+        let messages: [ChatMessage]
+        let pageIds: [Int]
+        let hasOlder: Bool
+        let hasNewer: Bool
+        let newestId: Int?
+        let saveLinks: [Int: MessageSaveLink]
+        let unencryptedIds: Set<Int>
+        let pendingWebxdcIds: Set<Int>
+        let calls: [Int: CallInfo]
+        let vcards: [Int: VCardMessageData]
+        let reactors: [Int: MessageReactors]
+        let quoteSpoilerState: [Int: Bool]
+        let groupAvatarPalette: GroupAvatarPalette
+        let draft: String?
+        let draftReply: ChatMessage?
+        let draftQuoteId: Int?
+        let draftFragment: String?
+    }
+
+    @ObservationIgnored private let snapshotCache: ChatSnapshotCache?
+    @ObservationIgnored private(set) var isLoading = false
+    @ObservationIgnored private(set) var hasCompletedLoad = false
+    @ObservationIgnored private var didAutoExtendEmptyPage = false
+    @ObservationIgnored private var firstPaintWaiters: [CheckedContinuation<Void, Never>] = []
+    private static var chatStickersCache: [Int: (fetchedAt: ContinuousClock.Instant, files: [String])] = [:]
+    private static let chatStickersCacheTTL: Duration = .seconds(60)
+    /// Visible rows decoded before first paint on cold opens so on-screen photos never flash as solid placeholders.
+    private static let firstPaintPreparedRows = 8
+
+    static func forgetStickerCache(accountId: Int) {
+        chatStickersCache.removeValue(forKey: accountId)
+    }
+
+    /// Suspends until the first page (and its visible thumbnails) is published, or the load finishes/fails.
+    func waitForFirstPaint() async {
+        if hasLoadedHistory || historyReadError != nil { return }
+        await withCheckedContinuation { continuation in
+            firstPaintWaiters.append(continuation)
+        }
+    }
+
+    private func resumeFirstPaintWaiters() {
+        guard !firstPaintWaiters.isEmpty else { return }
+        let waiters = firstPaintWaiters
+        firstPaintWaiters.removeAll()
+        for waiter in waiters { waiter.resume() }
+    }
+
     init(
         client: any CoreClient, accountId: Int, chatId: Int, including messageId: Int? = nil,
         prepareMedia: (@MainActor (ArraySlice<ChatMessage>) async -> Void)? = nil,
-        linkPreviewDefaults: UserDefaults = .standard, draftDirectory: URL = ChatStore.pendingDraftDirectory
+        linkPreviewDefaults: UserDefaults = .standard, draftDirectory: URL = ChatStore.pendingDraftDirectory,
+        seedSnapshot: Snapshot? = nil, snapshotCache: ChatSnapshotCache? = nil
     ) {
         customPrepare = prepareMedia
         self.linkPreviewDefaults = linkPreviewDefaults
@@ -559,15 +618,41 @@ final class ChatStore {
         self.accountId = accountId
         self.chatId = chatId
         self.includedId = messageId
+        self.snapshotCache = snapshotCache
+        if let seed = seedSnapshot, messageId == nil, seed.accountId == accountId, seed.chatId == chatId {
+            chat = seed.chat
+            peer = seed.peer
+            members = seed.members
+            resolvedMemberIds = seed.resolvedMemberIds
+            pinned = seed.pinned
+            messages = seed.messages
+            pageIds = seed.pageIds
+            hasOlder = seed.hasOlder
+            hasNewer = seed.hasNewer
+            newestId = seed.newestId
+            saveLinks = seed.saveLinks
+            unencryptedIds = seed.unencryptedIds
+            pendingWebxdcIds = seed.pendingWebxdcIds
+            calls = seed.calls
+            vcards = seed.vcards
+            reactors = seed.reactors
+            quoteSpoilerState = seed.quoteSpoilerState
+            groupAvatarPalette = seed.groupAvatarPalette
+            draft = seed.draft
+            draftReply = seed.draftReply
+            draftQuoteId = seed.draftQuoteId
+            draftFragment = seed.draftFragment
+            hasLoadedHistory = true
+        }
     }
 
-    private func prepare(_ messages: ArraySlice<ChatMessage>) async {
+    private func prepare(_ messages: ArraySlice<ChatMessage>, firstPaintOnly: Bool = false) async {
         if let customPrepare {
             await customPrepare(messages)
         } else {
             await ChatStore.prepareMedia(
                 messages, accountId: accountId, isOneToOneBotChat: isOneToOneBotChat,
-                suppressesLinkPreviews: isWebxdcNativeBotChat, client: client)
+                suppressesLinkPreviews: isWebxdcNativeBotChat, client: client, firstPaintOnly: firstPaintOnly)
         }
     }
 
@@ -895,6 +980,11 @@ final class ChatStore {
     /// Makes the next loads show `messageId`'s page (with some rows above it) so the history can jump to it.
     /// Stickers received or sent in any chat of this profile, newest first, one per file; empty when core can't say.
     func stickersInChats(chatId: Int? = nil, limit: Int = 60) async -> [String] {
+        if chatId == nil, limit == 60, let cached = Self.chatStickersCache[accountId],
+            cached.fetchedAt.duration(to: .now) < Self.chatStickersCacheTTL
+        {
+            return cached.files
+        }
         var stickers = await newestPerFile(viewtype: "Sticker", chatId: chatId, limit: limit)
         // Core files a received Lottie sticker as a plain file.
         // shortcut: only the newest files are searched, so an older one is missed; list them by name if that shows.
@@ -902,7 +992,11 @@ final class ChatStore {
         stickers += files.filter { BubbleContentKind($0) == .sticker }
         stickers.sort { $0.timestamp > $1.timestamp }
         var seen = Set<String>()
-        return Array(stickers.compactMap(\.file).filter { seen.insert($0).inserted }.prefix(limit))
+        let result = Array(stickers.compactMap(\.file).filter { seen.insert($0).inserted }.prefix(limit))
+        if chatId == nil, limit == 60 {
+            Self.chatStickersCache[accountId] = (.now, result)
+        }
+        return result
     }
 
     /// Webxdc apps this profile sent in any chat, newest first, one per file; empty when core can't say.
@@ -1284,7 +1378,9 @@ final class ChatStore {
 
     /// Blocks the chat's sender; core hides the chat.
     func block() async -> Bool {
-        await perform { _ = try await client.request("block_chat", [accountId, chatId], as: Int?.self) }
+        let blocked = await perform { _ = try await client.request("block_chat", [accountId, chatId], as: Int?.self) }
+        if blocked { snapshotCache?.invalidate(accountId: accountId, chatId: chatId) }
+        return blocked
     }
 
     private func perform(_ work: () async throws -> Void) async -> Bool {
@@ -1484,6 +1580,11 @@ final class ChatStore {
     }
 
     private func load() async {
+        isLoading = true
+        defer {
+            isLoading = false
+            resumeFirstPaintWaiters()
+        }
         let requestVersion = pageRevision
         // Read before any await: the screen may appear while this load waits, after its chat counted nothing fresh.
         let wasVisible = isVisible
@@ -1497,8 +1598,9 @@ final class ChatStore {
             async let draftRead: Void = { if shouldReadDraft { await readDraft() } }()
 
             let chat = try await chatTask
+            self.chat = chat
 
-            // Start peer / members and first-unread lookups concurrently with the remaining wave-1 tasks.
+            // Start peer / members and first-unread lookups concurrently with `get_messages` and remaining wave-1 tasks.
             let singleContactId: Int? =
                 (chat.chatType == "Single" && !chat.isSelfTalk && !chat.isDeviceChat)
                 ? chat.contactIds?.first(where: { $0 != 1 }) : nil
@@ -1528,27 +1630,6 @@ final class ChatStore {
                 }
             }()
 
-            // Publish in strict order: peer -> draft -> chat, so the header and composer settle once.
-            // Group members resolve concurrently with `get_messages` and publish alongside the rows.
-            if let contactId = singleContactId, let peerResult = await peerTask {
-                switch peerResult {
-                case .success(let contact):
-                    peer = contact
-                    members = [contact]
-                    resolvedMemberIds = [contactId]
-                case .failure:
-                    if peer?.id != contactId { peer = nil }
-                }
-            } else {
-                peer = nil
-                if memberIds.isEmpty {
-                    members = []
-                    resolvedMemberIds = []
-                }
-            }
-            await draftRead
-            self.chat = chat
-
             var found: Int??
             if shouldFindUnread {
                 found = await unreadTask
@@ -1558,6 +1639,7 @@ final class ChatStore {
                 readUnreadBoundary = true
             }
 
+            // Do not wait for `draftRead` or `peerTask` before starting `get_messages`: ids already arrived in wave 1.
             let orderedIds = try await orderedIdsTask
             var seen: Set<Int> = []
             let ids = orderedIds.filter { seen.insert($0).inserted }
@@ -1638,10 +1720,57 @@ final class ChatStore {
                     }
                 }
             }
-            for id in page {
-                guard let message = fetched[id], let full = await fullText(of: message), full != message.text else { continue }
-                fetched[id] = message.withText(full)
+            // Resolve truncated long texts concurrently (bounded) instead of serially.
+            let truncatedMessages = page.compactMap { id -> ChatMessage? in
+                guard let message = fetched[id], message.viewType == "Text", message.file == nil,
+                    message.text.hasSuffix("[...]")
+                else { return nil }
+                return message
             }
+            if !truncatedMessages.isEmpty {
+                await withTaskGroup(of: (Int, String)?.self) { group in
+                    var running = 0
+                    for message in truncatedMessages {
+                        if running == Self.metadataConcurrencyLimit {
+                            if let (id, full) = await group.next() ?? nil,
+                                let existing = fetched[id], full != existing.text
+                            {
+                                fetched[id] = existing.withText(full)
+                            }
+                            running -= 1
+                        }
+                        group.addTask {
+                            guard let full = await self.fullText(of: message) else { return nil }
+                            return (message.id, full)
+                        }
+                        running += 1
+                    }
+                    for await result in group {
+                        if let (id, full) = result, let existing = fetched[id], full != existing.text {
+                            fetched[id] = existing.withText(full)
+                        }
+                    }
+                }
+            }
+
+            // Publish peer before first paint so header, bot detection, and silent-pack filtering are exact.
+            if let contactId = singleContactId, let peerResult = await peerTask {
+                switch peerResult {
+                case .success(let contact):
+                    if peer != contact { peer = contact }
+                    if members != [contact] { members = [contact] }
+                    resolvedMemberIds = [contactId]
+                case .failure:
+                    if peer?.id != contactId { peer = nil }
+                }
+            } else {
+                if peer != nil { peer = nil }
+                if memberIds.isEmpty {
+                    if !members.isEmpty { members = [] }
+                    resolvedMemberIds = []
+                }
+            }
+
             let loaded = page.compactMap { fetched[$0] }
             let target = destination.flatMap { id in loaded.firstIndex(where: { $0.id == id }) }
             let visible =
@@ -1652,24 +1781,84 @@ final class ChatStore {
                 (target ?? visible).map { min(loaded.count, max(Self.preparedRows, $0 + Self.preparedRows / 2)) } ?? loaded.count
             let warmSlice = loaded[..<warmEnd].suffix(Self.preparedRows)
 
-            // Prepare media and resolve per-message metadata + pinned messages concurrently before publishing.
-            // A failed pin read keeps the existing pins instead of blocking the whole history.
             let pinnedIds = try? await pinnedIdsTask
             let knownLoaded = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
             let missingPins = (pinnedIds ?? []).filter { knownLoaded[$0] == nil }
             let quotedImageIds = Set(loaded.compactMap { $0.quote?.image != nil ? $0.quote?.messageId : nil })
             let missingQuotes = Array(quotedImageIds.filter { knownLoaded[$0] == nil && quoteSpoilerState[$0] == nil })
+            let loadedIds = Set(loaded.map(\.id))
+            async let fetchedPinsTask =
+                missingPins.isEmpty ? [:] : (try? await client.getMessages(accountId: accountId, messageIds: missingPins))
+
+            // Fast first paint on cold opens: warm only fast still-image thumbnails around the actual landing point
+            // under a strict 45 ms budget (so a huge PNG or spoiler never stalls first paint), alongside draft and pins
+            // so neither the composer nor the pinned bar shifts the history after the push.
+            if !hasLoadedHistory, customPrepare == nil, generation == localGeneration, destination == includedId,
+                version == pageRevision
+            {
+                let visibleWarmSlice: ArraySlice<ChatMessage>
+                if let target {
+                    visibleWarmSlice = loaded[target..<min(loaded.count, target + Self.firstPaintPreparedRows)]
+                } else {
+                    visibleWarmSlice = warmSlice.suffix(Self.firstPaintPreparedRows)
+                }
+                async let boundedImagePrep: Void = {
+                    if !visibleWarmSlice.isEmpty {
+                        await ChatPreload.run(
+                            { await self.prepare(visibleWarmSlice, firstPaintOnly: true) },
+                            timeout: .milliseconds(45))
+                    }
+                }()
+                let (_, earlyFetchedPins, _) = await (boundedImagePrep, fetchedPinsTask, draftRead)
+                if generation == localGeneration, destination == includedId, version == pageRevision {
+                    self.saveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }
+                    self.unencryptedIds = fetchedUnencryptedIds.intersection(loadedIds)
+                    self.pendingWebxdcIds = fetchedPendingWebxdcIds.intersection(loadedIds)
+                    hasNewer = range.upperBound < ids.count
+                    newestId = ids.last
+                    hasOlder = range.lowerBound > 0
+                    pageIds = page
+                    fallbackRows = fallbacks
+                    loadedAnchor = destination
+                    if let found {
+                        unreadBoundaryId = found
+                        readUnreadBoundary = true
+                    }
+                    if let pinnedIds, let earlyFetchedPins {
+                        let earlyPins: [ChatMessage] = pinnedIds.compactMap {
+                            if let hit = knownLoaded[$0] { return hit }
+                            if case .message(let message) = earlyFetchedPins[$0] { return message }
+                            return nil
+                        }
+                        if pinned != earlyPins { pinned = earlyPins }
+                    }
+                    let sending =
+                        hasNewer
+                        ? []
+                        : inFlight.values.sorted { $0.id > $1.id }
+                            .filter { sentIds[$0.id].map { !loadedIds.contains($0) } ?? true }
+                    let firstPaintMessages = loaded + sending
+                    if messages != firstPaintMessages { messages = firstPaintMessages }
+                    hasLoadedHistory = true
+                    rebuildGroupAvatarPalette()
+                    historyReadError = nil
+                    error = nil
+                    resumeFirstPaintWaiters()
+                }
+            }
+
+            // Prepare full media (voice waveforms, video thumbs, Lotties, Webxdc cards, offscreen images) and
+            // per-message metadata + pinned messages + draft concurrently; already-warmed photos hit cache in 0 ms.
             async let mediaPrep: Void = prepare(warmSlice)
             async let callsTask = readCalls(of: loaded)
             async let reactorsTask = readReactors(of: loaded)
             async let vcardsTask = readVCards(of: loaded)
-            async let fetchedPinsTask =
-                missingPins.isEmpty ? [:] : (try? await client.getMessages(accountId: accountId, messageIds: missingPins))
             async let fetchedQuotesTask =
                 missingQuotes.isEmpty ? [:] : (try? await client.getMessages(accountId: accountId, messageIds: missingQuotes))
 
-            let (_, calls, reactors, vcards, fetchedPins, fetchedQuotes, resolvedMembers) = await (
-                mediaPrep, callsTask, reactorsTask, vcardsTask, fetchedPinsTask, fetchedQuotesTask, membersTask
+            let (_, calls, reactors, vcards, fetchedPins, fetchedQuotes, resolvedMembers, _) = await (
+                mediaPrep, callsTask, reactorsTask, vcardsTask, fetchedPinsTask, fetchedQuotesTask, membersTask,
+                draftRead
             )
             let resolvedPins: [ChatMessage]? = pinnedIds.flatMap { ids in
                 guard let fetchedPins else { return nil }
@@ -1694,22 +1883,24 @@ final class ChatStore {
             // A send or a second jump supersedes the page that was being prepared.
             guard generation == localGeneration, destination == includedId, version == pageRevision else { return reload() }
             if let resolvedMembers, !resolvedMembers.isEmpty {
-                members = resolvedMembers
+                if members != resolvedMembers { members = resolvedMembers }
                 resolvedMemberIds = memberIds
             }
-            let loadedIds = Set(loaded.map(\.id))
-            self.calls = calls
-            self.reactors = reactors
-            self.vcards = vcards
-            self.quoteSpoilerState = nextQuoteSpoilers
-            self.saveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }
-            self.unencryptedIds = fetchedUnencryptedIds.intersection(loadedIds)
-            self.pendingWebxdcIds = fetchedPendingWebxdcIds.intersection(loadedIds)
+            let nextSaveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }
+            if self.calls != calls { self.calls = calls }
+            if self.reactors != reactors { self.reactors = reactors }
+            if self.vcards != vcards { self.vcards = vcards }
+            if self.quoteSpoilerState != nextQuoteSpoilers { self.quoteSpoilerState = nextQuoteSpoilers }
+            if self.saveLinks != nextSaveLinks { self.saveLinks = nextSaveLinks }
+            let nextUnencrypted = fetchedUnencryptedIds.intersection(loadedIds)
+            if self.unencryptedIds != nextUnencrypted { self.unencryptedIds = nextUnencrypted }
+            let nextPendingWebxdc = fetchedPendingWebxdcIds.intersection(loadedIds)
+            if self.pendingWebxdcIds != nextPendingWebxdc { self.pendingWebxdcIds = nextPendingWebxdc }
             hasNewer = range.upperBound < ids.count
             newestId = ids.last
             hasOlder = range.lowerBound > 0
-            pageIds = page
-            fallbackRows = fallbacks
+            if pageIds != page { pageIds = page }
+            if fallbackRows != fallbacks { fallbackRows = fallbacks }
             loadedRevision = revision
             requestedEdge = nil
             failedEdge = nil
@@ -1737,12 +1928,55 @@ final class ChatStore {
                 readUnreadBoundary = true
             }
             // Publish pinned and messages together so the pinned bar never shifts the history after frame 0.
-            if let resolvedPins { pinned = resolvedPins }
-            messages = loaded + sending
+            if let resolvedPins, pinned != resolvedPins { pinned = resolvedPins }
+            let nextMessages = loaded + sending
+            if messages != nextMessages { messages = nextMessages }
             hasLoadedHistory = true
+            hasCompletedLoad = true
             rebuildGroupAvatarPalette()
             historyReadError = nil
             error = nil
+            let hasEphemeral = loaded.contains { $0.isViewOnce }
+            if let snapshotCache, !hasNewer, includedId == nil, !retainsPages, fallbacks.isEmpty, !chat.isContactRequest,
+                !hasEphemeral
+            {
+                snapshotCache.store(
+                    Snapshot(
+                        accountId: accountId,
+                        chatId: chatId,
+                        chat: chat,
+                        peer: peer,
+                        members: members,
+                        resolvedMemberIds: resolvedMemberIds,
+                        pinned: pinned,
+                        messages: loaded,
+                        pageIds: page,
+                        hasOlder: hasOlder,
+                        hasNewer: false,
+                        newestId: newestId,
+                        saveLinks: self.saveLinks,
+                        unencryptedIds: self.unencryptedIds,
+                        pendingWebxdcIds: self.pendingWebxdcIds,
+                        calls: self.calls,
+                        vcards: self.vcards,
+                        reactors: self.reactors,
+                        quoteSpoilerState: self.quoteSpoilerState,
+                        groupAvatarPalette: groupAvatarPalette,
+                        draft: draft,
+                        draftReply: draftReply,
+                        draftQuoteId: draftQuoteId,
+                        draftFragment: draftFragment
+                    ))
+            } else if hasEphemeral {
+                snapshotCache?.invalidate(accountId: accountId, chatId: chatId)
+            }
+            // If every row in the newest page was a hidden silent pack, pull one older page so the chat isn't stuck blank.
+            if hasOlder, !loaded.isEmpty, historyItems.isEmpty, !didAutoExtendEmptyPage {
+                didAutoExtendEmptyPage = true
+                loadOlder()
+            } else if !historyItems.isEmpty {
+                didAutoExtendEmptyPage = false
+            }
             // Warm older 1:1 bot Webxdc cards after publishing so preload stays within its budget and visible
             // AskStore entries aren't evicted by older cards (AskStore caches 64 entries).
             extraWebxdcTask?.cancel()

@@ -45,6 +45,8 @@ final class ProfileScreens {
         AssistantTaskStore.shared.forget(accountId: accountId)
         PresenceStore.shared.forget(accountId: accountId)
         BotAvatarStore.shared.forget(accountId: accountId)
+        ChatSnapshotCache.shared.forget(accountId: accountId)
+        ChatStore.forgetStickerCache(accountId: accountId)
     }
 }
 

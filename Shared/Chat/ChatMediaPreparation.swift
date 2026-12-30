@@ -7,7 +7,8 @@ extension ChatStore {
     /// Link previews come from the network and can't be waited for; they only start loading here.
     static func prepareMedia(
         _ messages: some Sequence<ChatMessage>, accountId: Int? = nil,
-        isOneToOneBotChat: Bool = false, suppressesLinkPreviews: Bool = false, client: (any CoreClient)? = nil
+        isOneToOneBotChat: Bool = false, suppressesLinkPreviews: Bool = false, client: (any CoreClient)? = nil,
+        firstPaintOnly: Bool = false
     ) async {
         var links: [URL] = []
         var nativeBotChatIds: Set<Int> = []
@@ -35,6 +36,24 @@ extension ChatStore {
                 if running == 4 {
                     await group.next()
                     running -= 1
+                }
+                if firstPaintOnly {
+                    // Only warm fast still-image thumbnails before first paint; voice PCM decoding, video frame
+                    // extraction, Lottie parsing, and Webxdc RPCs run right after `messages` is published.
+                    switch BubbleContentKind(message) {
+                    case .media where message.viewType != "Video", .sticker where !message.isLottieSticker:
+                        let isSpoiler = message.isSpoiler
+                        if BubbleImageCache.cached(file) == nil || (isSpoiler && SpoilerCoverCache.cached(file) == nil) {
+                            group.addTask {
+                                if isSpoiler { _ = await SpoilerCoverCache.load(file, isVideo: false) }
+                                _ = await BubbleImageCache.load(file, isVideo: false)
+                            }
+                            running += 1
+                        }
+                    default:
+                        break
+                    }
+                    continue
                 }
                 switch BubbleContentKind(message) {
                 case .sticker where message.isLottieSticker, .emoji:
