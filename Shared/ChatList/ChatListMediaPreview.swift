@@ -105,7 +105,7 @@ enum ChatListMediaSummary {
 
     /// True when the message is a media/file attachment whose bytes aren't on disk yet, so callers shouldn't cache nil.
     nonisolated static func isPendingDownload(_ message: ChatMessage) -> Bool {
-        let isAttachment = ["Image", "Video", "Gif", "Sticker", "File"].contains(message.viewType)
+        let isAttachment = ["Image", "Video", "Gif", "Sticker", "File", "Webxdc"].contains(message.viewType)
         return isAttachment && (message.file == nil || (message.downloadState ?? "Done") != "Done")
     }
 

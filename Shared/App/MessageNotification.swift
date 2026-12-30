@@ -356,6 +356,9 @@ extension ChatMessage {
         {
             return true
         }
+        if viewType == "Webxdc", hasSilentNativeAppName {
+            return true
+        }
         guard viewType == "Text" else { return false }
         let suffix = /\ ?\[Mini App – [^\[\]]*\]$/
         guard text.firstMatch(of: suffix) != nil else { return false }

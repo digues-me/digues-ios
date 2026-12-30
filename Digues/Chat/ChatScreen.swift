@@ -2055,9 +2055,11 @@ private struct ChatScreenContent: View {
     }
 
     private func showInfo(_ info: PeerInfoStore, photo: PeerInfoPhoto?, fromAvatar: Bool) {
+        let hasBotAvatar = BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId) != nil
+        let effectivePhoto = hasBotAvatar ? nil : photo
         tabRouter?.push(
             PeerInfoScreen(
-                session: session, chatStore: store, store: info, photo: photo,
+                session: session, chatStore: store, store: info, photo: effectivePhoto,
                 onSearch: {
                     tabRouter?.returnHere {
                         openSearch()
@@ -2068,7 +2070,7 @@ private struct ChatScreenContent: View {
                 tabRouter?.returnHere()
             }.environment(\.chatActions, actions)
                 .appearanceTheme(chat: AppearanceSettings.chatKey(accountId: store.accountId, chatId: store.chatId)),
-            zoomFrom: fromAvatar ? .avatar : .title, needsInitials: photo == nil)
+            zoomFrom: fromAvatar ? .avatar : .title, needsInitials: photo == nil && !hasBotAvatar)
     }
 
     private func openCamera(caption: String) {

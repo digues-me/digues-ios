@@ -126,7 +126,20 @@ struct PeerInfoScreen: View {
         return selectedPane.flatMap { panes.contains($0) ? $0 : nil } ?? panes.first
     }
 
-    private var photoPath: String? { PeerInfoPhoto.path(chat: chat, peer: peer) }
+    private var botAvatar: BotAvatar? {
+        guard let chat, !chat.isDeviceChat, !chat.isSelfTalk else { return nil }
+        return BotAvatarStore.shared.avatar(accountId: chatStore.accountId, chatId: chat.id)
+    }
+
+    private var botPresence: PresenceStore.ActivePresence? {
+        guard let chat, botAvatar != nil else { return nil }
+        return PresenceStore.shared.active(accountId: chatStore.accountId, chatId: chat.id)
+    }
+
+    private var photoPath: String? {
+        guard botAvatar == nil else { return nil }
+        return PeerInfoPhoto.path(chat: chat, peer: peer)
+    }
 
     /// A changed photo keeps the previous one until the new one is decoded, so the header doesn't flash the initials.
     private var photo: PeerInfoPhoto? {
@@ -404,6 +417,9 @@ struct PeerInfoScreen: View {
 
     private func avatarLayer(_ layout: PeerInfoHeaderLayout, navInset: CGFloat) -> some View {
         let frame = layout.portraitFrame
+        // Only circular bot avatars fly through the rounded arrival view; floating ones fade in unclipped.
+        let arrivalImage =
+            photo?.image ?? (botAvatar?.presentation == .circle ? botAvatar.map { UIImage(cgImage: $0.posterImage) } : nil)
         return Group {
             if let change = store.photoChange {
                 Group {
@@ -432,8 +448,11 @@ struct PeerInfoScreen: View {
             }
         }
         .frame(width: frame.width, height: frame.height)
-        .clipShape(RoundedRectangle(cornerRadius: layout.portraitRadius, style: .circular))
-        .profileArrivalElement(.avatar, image: photo?.image, landingImage: photo?.shadedImage)
+        .clipShape(
+            RoundedRectangle(
+                cornerRadius: botAvatar?.presentation == .floating ? 0 : layout.portraitRadius, style: .circular)
+        )
+        .profileArrivalElement(.avatar, image: arrivalImage, landingImage: photo?.shadedImage)
         .position(x: frame.midX, y: frame.midY)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .mask(alignment: .top) {
@@ -505,13 +524,13 @@ struct PeerInfoScreen: View {
                 AvatarView(style: .deviceMessages, size: 100)
             } else if chat.isSelfTalk {
                 AvatarView(style: .savedMessages, size: 100)
-            } else if let botAvatar = BotAvatarStore.shared.avatar(accountId: chatStore.accountId, chatId: chat.id) {
+            } else if let botAvatar {
                 BotHeaderAvatarView(
                     chat: chat,
                     seed: nil,
                     size: PeerInfoHeaderLayout.avatarSize,
                     avatar: botAvatar,
-                    presence: nil
+                    presence: botPresence
                 )
             } else {
                 AvatarView(

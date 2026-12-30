@@ -808,44 +808,59 @@ struct ChatListSilentNativeSummaryTests {
         await store.load()
 
         let byId = Dictionary(uniqueKeysWithValues: store.rows.compactMap(\.chat).map { ($0.id, $0) })
-        // Chat 1 (bot): pending Mini App + earlier .presence.xdc skipped -> falls back to "Hello from bot".
+        // Chat 1 (bot): pending Mini App + earlier .presence.xdc skipped -> falls back to "Hello from bot",
+        // restores its timestamp, and subtracts only the 2 silent unread packs (leaving the 1 real unread message).
+        // Because a real unread message remains, markseen_msgs is NOT called (so real notifications stay intact).
         #expect(byId[1]?.summaryText2 == "Hello from bot")
-        #expect(byId[1]?.lastUpdated == 3)
+        #expect(byId[1]?.lastUpdated == 1000)
         #expect(byId[1]?.freshMessageCounter == 1)
-        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview, no timestamp, no unread badge.
+        // Chat 2 (bot): only a downloaded .avatar.xdc -> empty preview, no timestamp, no unread badge, marked seen.
         #expect(byId[2]?.summaryText2 == "")
         #expect(byId[2]?.lastUpdated == nil)
         #expect(byId[2]?.freshMessageCounter == 0)
-        // Chat 3 (human): pending Mini App stays untouched.
+        // Chat 3 (human): pending Mini App stays untouched and sorts above older restored chats.
         #expect(byId[3]?.summaryText2 == "📱 Bot Avatar")
-        #expect(byId[3]?.lastUpdated == 1)
+        #expect(byId[3]?.lastUpdated == 2500)
         #expect(byId[3]?.freshMessageCounter == 1)
+        // Chat 4 (bot): pending Webxdc pre-message with "Bot Avatar" after a seen message clears badge locally
+        // while deferring markseen_msgs until archive verification.
+        #expect(byId[4]?.summaryText2 == "bon dia Marc!")
+        #expect(byId[4]?.lastUpdated == 1000)
+        #expect(byId[4]?.freshMessageCounter == 0)
+        #expect(core.markedSeen == [201])
+        #expect(store.rows.compactMap(\.chat?.id).first == 3)
     }
 }
 
 private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
+    var markedSeen: Set<Int> = []
+
     func request<R: Decodable & Sendable>(
         _ method: String, _ params: [any Encodable & Sendable], as: R.Type
     ) async throws -> R {
         let json: String
         switch method {
         case "get_chatlist_entries":
-            json = "[1,2,3]"
+            json = "[1,2,3,4]"
         case "get_chatlist_items_by_entries":
             json = """
                 {
                   "1":{"kind":"ChatListItem","id":1,"name":"Bot 1","color":"#876492","chatType":"Single",
-                       "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
-                       "lastUpdated":3,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":3,
+                       "lastUpdated":3000,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
                        "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":103,"lastMessageType":"Text"},
                   "2":{"kind":"ChatListItem","id":2,"name":"Bot 2","color":"#876492","chatType":"Single",
                        "summaryText1":"","summaryText2":"Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
-                       "lastUpdated":2,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "lastUpdated":2000,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
                        "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":201,"lastMessageType":"Webxdc"},
                   "3":{"kind":"ChatListItem","id":3,"name":"Human","color":"#876492","chatType":"Single",
                        "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
-                       "lastUpdated":1,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
-                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":301,"lastMessageType":"Text"}
+                       "lastUpdated":2500,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":301,"lastMessageType":"Text"},
+                  "4":{"kind":"ChatListItem","id":4,"name":"Bot 4","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"📱 Bot Avatar","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":4000,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":402,"lastMessageType":"Webxdc"}
                 }
                 """
         case "get_message_ids":
@@ -853,6 +868,7 @@ private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
             switch chatId {
             case 1: json = "[101,102,103]"
             case 2: json = "[201]"
+            case 4: json = "[401,402]"
             default: json = "[301]"
             }
         case "get_contact":
@@ -864,7 +880,16 @@ private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
                 """
         case "get_message_summary_text":
             let id = params[1] as? Int ?? 0
-            json = id == 101 ? #""Hello from bot""# : #""""#
+            switch id {
+            case 101: json = #""Hello from bot""#
+            case 401: json = #""bon dia Marc!""#
+            default: json = #""""#
+            }
+        case "markseen_msgs":
+            if let ids = params[1] as? [Int] {
+                markedSeen.formUnion(ids)
+            }
+            json = "null"
         case "get_messages":
             let specs: [Int: String] = [
                 101: """
@@ -900,6 +925,19 @@ private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
                  "fileBytes":253000,"fileName":"Mini App",
                  "sender":{"id":6,"displayName":"Human","address":"h@example.org","color":"#876492"},
                  "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                401: """
+                {"kind":"message","id":401,"chatId":4,"fromId":5,"text":"bon dia Marc!","state":16,
+                 "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                 "sender":{"id":5,"displayName":"Bot 4","address":"b4@example.org","color":"#876492"},
+                 "viewType":"Text","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """,
+                402: """
+                {"kind":"message","id":402,"chatId":4,"fromId":5,"text":"","state":10,
+                 "timestamp":4,"sortTimestamp":4,"receivedTimestamp":4,"downloadState":"Available",
+                 "fileBytes":665000,"fileName":"Bot Avatar",
+                 "sender":{"id":5,"displayName":"Bot 4","address":"b4@example.org","color":"#876492"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
                 """,
             ]
             let ids = params[1] as? [Int] ?? []
