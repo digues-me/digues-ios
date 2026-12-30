@@ -376,4 +376,26 @@ struct AppearanceTests {
 
         #expect(FileManager.default.fileExists(atPath: photoURL.path))
     }
+
+    @Test func gradientAccentIdPersistsGloballyAndPerChatAndRespectsInheritance() throws {
+        let ember = try #require(NewDesignThemeCatalog.accentOption(id: "gradient-ember"))
+        let teal = try #require(NewDesignThemeCatalog.accentOption(id: "teal"))
+        let inheritedChat = AppearanceSettings.chatKey(accountId: 1, chatId: 10)
+        let explicitGradientChat = AppearanceSettings.chatKey(accountId: 1, chatId: 11)
+        let explicitSolidChat = AppearanceSettings.chatKey(accountId: 1, chatId: 12)
+
+        var settings = AppearanceSettings()
+        settings.selectAccent(ember)
+        settings.chatStyles[explicitGradientChat] = NewDesignChatStyle(accentId: "gradient-ember")
+        settings.chatStyles[explicitSolidChat] = NewDesignChatStyle(accentId: teal.id)
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AppearanceSettings.self, from: data)
+
+        #expect(decoded.accentId == "gradient-ember")
+        #expect(decoded.chatStyles[explicitGradientChat]?.accentId == "gradient-ember")
+        #expect(decoded.chatTheme(isDark: false, chat: inheritedChat).bubbles.outgoingGradient == ember.gradient)
+        #expect(decoded.chatTheme(isDark: true, chat: explicitGradientChat).bubbles.outgoingGradient == ember.gradient)
+        #expect(decoded.chatTheme(isDark: false, chat: explicitSolidChat).bubbles.outgoingGradient == nil)
+    }
 }

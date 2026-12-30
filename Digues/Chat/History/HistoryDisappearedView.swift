@@ -7,6 +7,7 @@ struct HistoryDisappearedConfiguration: UIContentConfiguration {
     let theme: DiguesTheme
     let appearance: MessageAppearance
     let regularWidth: Bool
+    let gradientHost: ViewportGradientHost?
     let onDelete: () -> Void
 
     func makeContentView() -> any UIView & UIContentView {
@@ -37,6 +38,8 @@ final class HistoryDisappearedView: UIView, UIContentView, UIContextMenuInteract
     private var config: HistoryDisappearedConfiguration
     private let bubbleContainer = UIView()
     private let bubbleFillLayer = CAShapeLayer()
+    private let bubbleGradientView = ViewportGradientView()
+    private let bubbleGradientMaskLayer = CAShapeLayer()
     private let bubbleStrokeLayer = CAShapeLayer()
     private let iconView = UIImageView()
     private let textLabel = UILabel()
@@ -57,7 +60,11 @@ final class HistoryDisappearedView: UIView, UIContentView, UIContextMenuInteract
         super.init(frame: .zero)
         setupViews()
         applyConfiguration()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self, UITraitPreferredContentSizeCategory.self]) {
+        registerForTraitChanges([
+            UITraitUserInterfaceStyle.self,
+            UITraitPreferredContentSizeCategory.self,
+            UITraitAccessibilityContrast.self,
+        ]) {
             (self: HistoryDisappearedView, _) in
             self.applyThemeAndFonts()
             self.setNeedsLayout()
@@ -74,6 +81,9 @@ final class HistoryDisappearedView: UIView, UIContentView, UIContextMenuInteract
 
         bubbleContainer.backgroundColor = .clear
         bubbleContainer.layer.addSublayer(bubbleFillLayer)
+        bubbleGradientView.isHidden = true
+        bubbleGradientView.layer.mask = bubbleGradientMaskLayer
+        bubbleContainer.addSubview(bubbleGradientView)
         bubbleContainer.layer.addSublayer(bubbleStrokeLayer)
         bubbleStrokeLayer.fillColor = UIColor.clear.cgColor
         bubbleStrokeLayer.lineCap = .round
@@ -128,11 +138,22 @@ final class HistoryDisappearedView: UIView, UIContentView, UIContextMenuInteract
 
         let isOutgoing = config.group.isOutgoing
         let theme = config.theme
+        let outgoingGradient = isOutgoing && traitCollection.accessibilityContrast != .high ? theme.bubbles.outgoingGradient : nil
         let fillColor = UIColor(isOutgoing ? theme.bubbles.outgoingFill : theme.bubbles.incomingFill)
         let strokeColor = (isOutgoing ? theme.bubbles.outgoingStroke : theme.bubbles.incomingStroke).map { UIColor($0) }
         let secondaryColor = UIColor(
             isOutgoing ? theme.bubbles.outgoingSecondaryText : theme.bubbles.incomingSecondaryText)
         let checkColor = UIColor(theme.bubbles.outgoingCheckmark)
+
+        if let outgoingGradient {
+            bubbleFillLayer.isHidden = true
+            bubbleGradientView.isHidden = false
+            bubbleGradientView.configure(outgoingGradient, host: config.gradientHost)
+        } else {
+            bubbleGradientView.isHidden = true
+            bubbleGradientView.detach()
+            bubbleFillLayer.isHidden = false
+        }
 
         traitCollection.performAsCurrent {
             bubbleFillLayer.fillColor = fillColor.cgColor
@@ -170,10 +191,19 @@ final class HistoryDisappearedView: UIView, UIContentView, UIContextMenuInteract
         bubbleContainer.frame = bubbleRect
 
         let shapePath = UIBezierPath(roundedRect: bubbleContainer.bounds, cornerRadius: Self.cornerRadius).cgPath
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
         bubbleFillLayer.frame = bubbleContainer.bounds
         bubbleFillLayer.path = shapePath
+        bubbleGradientView.frame = bubbleContainer.bounds
+        bubbleGradientMaskLayer.frame = bubbleContainer.bounds
+        bubbleGradientMaskLayer.path = shapePath
         bubbleStrokeLayer.frame = bubbleContainer.bounds
         bubbleStrokeLayer.path = shapePath
+        CATransaction.commit()
+        if !bubbleGradientView.isHidden {
+            bubbleGradientView.updatePoints()
+        }
 
         iconView.frame = layout.iconFrame
         textLabel.frame = layout.textFrame

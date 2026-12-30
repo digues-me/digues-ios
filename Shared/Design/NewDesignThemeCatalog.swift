@@ -33,6 +33,7 @@ enum NewDesignMode: String, Codable, CaseIterable, Identifiable, Hashable, Senda
 struct NewDesignAccentPair: Equatable, Hashable, Sendable {
     let deep: UInt32
     let bright: UInt32
+    var gradient: BubbleGradient? = nil
 }
 
 struct NewDesignAccentOption: Identifiable, Sendable {
@@ -40,9 +41,10 @@ struct NewDesignAccentOption: Identifiable, Sendable {
     let deep: UInt32
     let bright: UInt32
     let name: LocalizedStringResource
+    var gradient: BubbleGradient? = nil
 
     var pair: NewDesignAccentPair {
-        NewDesignAccentPair(deep: deep, bright: bright)
+        NewDesignAccentPair(deep: deep, bright: bright, gradient: gradient)
     }
 }
 
@@ -141,7 +143,7 @@ enum NewDesignThemeFlavour: CaseIterable, Identifiable, Hashable, Sendable {
         let outgoingSecondaryColor = Color(hex: 0xFFFFFF, alpha: 0.85)
         let destructiveColor = Color(hex: isDark ? 0xF36868 : 0xCC2E2E)
 
-        return DiguesTheme(
+        var theme = DiguesTheme(
             preset: isDark ? .nightBlue : .day,
             isDark: isDark,
             accent: accentColor,
@@ -273,6 +275,8 @@ enum NewDesignThemeFlavour: CaseIterable, Identifiable, Hashable, Sendable {
             ),
             wallpaper: resolvedWallpaper
         )
+        theme.bubbles.outgoingGradient = pair.gradient
+        return theme
     }
 
     /// Neutral Digues chrome tinted solely with the user's accent pair so chat wallpapers stay scoped to conversations.
@@ -305,13 +309,70 @@ enum NewDesignThemeCatalog {
         .init(id: "indigo", deep: 0x5A52C8, bright: 0xA29DFF, name: "Indigo"),
     ]
 
+    nonisolated static let gradientAccents: [NewDesignAccentOption] = [
+        gradientOption(
+            id: "gradient-ultramarine",
+            from: 0x0552F0, to: 0x2C6BED, specDegrees: 180,
+            name: LocalizedStringResource("Ultramarine", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-sea",
+            from: 0x498FD4, to: 0x2C66A0, specDegrees: 180,
+            name: LocalizedStringResource("Sea", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-lagoon",
+            from: 0x004066, to: 0x32867D, specDegrees: 180,
+            name: LocalizedStringResource("Lagoon", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-basil",
+            from: 0x2F9373, to: 0x077343, specDegrees: 180,
+            name: LocalizedStringResource("Basil", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-midnight",
+            from: 0x2C2C3A, to: 0x787891, specDegrees: 180,
+            name: LocalizedStringResource("Midnight", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-sublime",
+            from: 0x6281D5, to: 0x974460, specDegrees: 180,
+            name: LocalizedStringResource("Sublime", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-fluorescent",
+            from: 0xEC13DD, to: 0x1B36C6, specDegrees: 192,
+            name: LocalizedStringResource("Fluorescent", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-infrared",
+            from: 0xF65560, to: 0x442CED, specDegrees: 192,
+            name: LocalizedStringResource("Infrared", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-tangerine",
+            from: 0xDB7133, to: 0x911231, specDegrees: 192,
+            name: LocalizedStringResource("Tangerine", comment: "Bubble gradient name")),
+        gradientOption(
+            id: "gradient-ember",
+            from: 0xE57C00, to: 0x5E0000, specDegrees: 168,
+            name: LocalizedStringResource("Ember", comment: "Bubble gradient name")),
+    ]
+
+    nonisolated static let allAccents: [NewDesignAccentOption] = solidAccents + gradientAccents
+
+    nonisolated private static func gradientOption(
+        id: String,
+        from: UInt32,
+        to: UInt32,
+        specDegrees: Double,
+        name: LocalizedStringResource
+    ) -> NewDesignAccentOption {
+        let derived = derivedAccentPair(from: averageRGB([from, to]))
+        let gradient = BubbleGradient(from: from, to: to, angleRadians: BubbleGradient.radians(specDegrees: specDegrees))
+        return NewDesignAccentOption(id: id, deep: derived.deep, bright: derived.bright, name: name, gradient: gradient)
+    }
+
     nonisolated static let defaultAccentOption: NewDesignAccentOption = solidAccents[0]
     nonisolated static let defaultAccentPair: NewDesignAccentPair = defaultAccentOption.pair
     nonisolated static let rawGroupAuthorPalette: [UInt32] = [0xE05A4F, 0xD97706, 0x16A34A, 0x0D9488, 0x2563EB, 0x9333EA]
 
     nonisolated static func accentOption(id: String?) -> NewDesignAccentOption? {
         guard let id else { return nil }
-        return solidAccents.first { $0.id == id }
+        return allAccents.first { $0.id == id }
     }
 
     nonisolated static func matchingAccentId(forLegacyHex hex: UInt32) -> String? {
@@ -332,7 +393,7 @@ enum NewDesignThemeCatalog {
     }
 
     nonisolated static func migratedAccentId(fromLegacyId id: String) -> String? {
-        if solidAccents.contains(where: { $0.id == id }) {
+        if allAccents.contains(where: { $0.id == id }) {
             return id
         }
         return switch id {

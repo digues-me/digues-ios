@@ -330,6 +330,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     private var stickyFlashTimer: Timer?
     /// Subtle two-band progressive blur over the status bar and nav buttons.
     private let topEdgeBackdrop = SubtleTopBlurView()
+    private let gradientHost = ViewportGradientHost()
     private static let flip = CGAffineTransform(scaleX: 1, y: -1)
     private static let gap: CGFloat = 8
     /// The last row supplies the rest of the gap above the composer through its cluster and paint insets.
@@ -369,6 +370,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         topEdgeBackdrop.isHidden = true
         topEdgeBackdrop.accessibilityIdentifier = "history.topEdgeBackdrop"
         view.addSubview(topEdgeBackdrop)
+        gradientHost.referenceView = view
 
         collectionView.willScrollForAccessibility = { [weak self] in
             self?.releaseUnreadOpening()
@@ -379,6 +381,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             self?.restoreAnchor()
             self?.updateStickyDate()
             self?.updateTopEdgeBackdrop()
+            self?.gradientHost.updateAll()
         }
         collectionView.delegate = self
         collectionView.prefetchDataSource = self
@@ -637,7 +640,8 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
                 group: group,
                 theme: theme,
                 appearance: messageAppearance,
-                regularWidth: geometry.regularWidth
+                regularWidth: geometry.regularWidth,
+                gradientHost: gradientHost
             ) {
                 DisappearedMarkerStore.shared.remove(
                     accountId: group.accountId, chatId: group.chatId, messageIds: group.messageIds)
@@ -661,6 +665,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
                             self?.updateHeight(height, for: id, geometry: geometry)
                         }
                         .environment(entrance)
+                        .environment(\.viewportGradientHost, gradientHost)
                         .environment(
                             \.openURL,
                             OpenURLAction { [weak self] url in
@@ -2487,8 +2492,12 @@ struct HistoryRow: View {
             .padding(.horizontal, 14)
             .padding(.vertical, 7)
             .background {
-                RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(message.outgoing ? theme.bubbles.outgoingFill : theme.bubbles.incomingFill)
+                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                if message.outgoing {
+                    OutgoingBubbleFill(shape: shape)
+                } else {
+                    shape.fill(theme.bubbles.incomingFill)
+                }
             }
             .frame(maxWidth: width * 0.78, alignment: message.outgoing ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: message.outgoing ? .trailing : .leading)

@@ -154,6 +154,49 @@ struct NewDesignThemeTests {
         #expect(settings.customAccentHex == nil)
     }
 
+    @Test(arguments: NewDesignThemeCatalog.gradientAccents)
+    func gradientAccentsPopulateOutgoingGradientAndContrastSafeDeepFill(option: NewDesignAccentOption) throws {
+        let gradient = try #require(option.gradient)
+        for flavour in NewDesignThemeFlavour.allCases {
+            let theme = flavour.theme(accentPair: option.pair)
+            #expect(theme.bubbles.outgoingGradient == gradient)
+            #expect(theme.bubbles.outgoingFill.rgbHex == option.deep)
+            #expect(NewDesignThemeCatalog.wcagContrastRatio(0xFFFFFF, option.deep) >= 5.6)
+        }
+    }
+
+    @Test func bubbleGradientUnitAndLocalPointMaths() {
+        let vertical = BubbleGradient(from: 0x0552F0, to: 0x2C6BED, angleRadians: BubbleGradient.radians(specDegrees: 180))
+        let verticalPoints = vertical.unitPoints()
+        #expect(abs(verticalPoints.start.x - 0.5) < 0.001)
+        #expect(abs(verticalPoints.start.y - 0.0) < 0.001)
+        #expect(abs(verticalPoints.end.x - 0.5) < 0.001)
+        #expect(abs(verticalPoints.end.y - 1.0) < 0.001)
+
+        let ember = BubbleGradient(from: 0xE57C00, to: 0x5E0000, angleRadians: BubbleGradient.radians(specDegrees: 168))
+        let emberRect = ember.unitPoints()
+        #expect(abs(emberRect.start.x - 0.394) < 0.001)
+        #expect(abs(emberRect.start.y - 0.0) < 0.001)
+        #expect(abs(emberRect.end.x - 0.606) < 0.001)
+        #expect(abs(emberRect.end.y - 1.0) < 0.001)
+
+        let emberCircle = ember.unitPoints(circle: true)
+        #expect(abs(emberCircle.start.x - 0.396) < 0.001)
+
+        let infrared = BubbleGradient(from: 0xF65560, to: 0x442CED, angleRadians: BubbleGradient.radians(specDegrees: 192))
+        let infraredRect = infrared.unitPoints()
+        #expect(abs(infraredRect.start.x - 0.606) < 0.001)
+        #expect(abs(infraredRect.end.x - 0.394) < 0.001)
+
+        let sliced = BubbleGradient.localPoints(
+            verticalPoints,
+            reference: CGRect(x: 0, y: -450, width: 100, height: 500),
+            bounds: CGRect(x: 0, y: 0, width: 100, height: 50)
+        )
+        #expect(abs(sliced.start.y - (-9.0)) < 0.001)
+        #expect(abs(sliced.end.y - 1.0) < 0.001)
+    }
+
     @Test @MainActor func globalAndChatPhotoPersistenceAndPruning() async throws {
         let suiteName = "digues.tests.globalPhoto.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))

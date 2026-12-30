@@ -499,7 +499,7 @@ private struct AccentValueRow: View {
                 .font(DiguesTypography.listRowTitle)
                 .foregroundStyle(theme.list.primaryText)
             Spacer(minLength: 8)
-            AccentSwatchCircle(deep: pair.deep, diameter: 20)
+            AccentSwatchCircle(pair: pair, diameter: 20)
             Text(verbatim: value)
                 .font(DiguesTypography.listRowTitle)
                 .foregroundStyle(theme.list.secondaryText)
@@ -615,8 +615,20 @@ private struct ThemePill: View {
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
                 .background {
-                    Capsule()
-                        .fill(Color(hex: pair.deep))
+                    if let gradient = pair.gradient {
+                        let points = gradient.unitPoints(circle: false)
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: gradient.from), Color(hex: gradient.to)],
+                                    startPoint: UnitPoint(x: points.start.x, y: points.start.y),
+                                    endPoint: UnitPoint(x: points.end.x, y: points.end.y)
+                                )
+                            )
+                    } else {
+                        Capsule()
+                            .fill(Color(hex: pair.deep))
+                    }
                 }
                 .overlay {
                     Capsule().strokeBorder(.primary.opacity(0.12), lineWidth: 1)
@@ -664,6 +676,7 @@ private struct AppearanceListStyle: ViewModifier {
 struct AppearancePreviewCard: View {
     var author = String(localized: "Bob Harris")
     @State private var previewWidth: CGFloat = 358
+    @State private var gradientHost = ViewportGradientHost()
 
     var body: some View {
         let messages = Self.sampleMessages(author: author)
@@ -679,13 +692,19 @@ struct AppearancePreviewCard: View {
             }
         }
         .allowsHitTesting(false)
+        .environment(\.viewportGradientHost, gradientHost)
         .messageAppearance(MessageAppearanceStore.shared.appearance)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: DiguesMetrics.Appearance.previewHeight, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width in
             if width > 0 { previewWidth = width }
         }
-        .background { ChatWallpaperView() }
+        .background {
+            ZStack {
+                ChatWallpaperView()
+                ViewportGradientReference(host: gradientHost)
+            }
+        }
         .clipped()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Chat preview")
@@ -784,17 +803,52 @@ private struct InheritedAccent {
 }
 
 private struct AccentSwatchCircle: View {
-    let deep: UInt32
+    let pair: NewDesignAccentPair
     let diameter: CGFloat
 
     var body: some View {
-        Circle()
-            .fill(Color(hex: deep))
-            .frame(width: diameter, height: diameter)
-            .overlay {
-                Circle().strokeBorder(.primary.opacity(0.12), lineWidth: 1)
+        Group {
+            if let gradient = pair.gradient {
+                let points = gradient.unitPoints(circle: true)
+                Circle()
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(hex: gradient.from), Color(hex: gradient.to)],
+                            startPoint: UnitPoint(x: points.start.x, y: points.start.y),
+                            endPoint: UnitPoint(x: points.end.x, y: points.end.y)
+                        )
+                    )
+            } else {
+                Circle()
+                    .fill(Color(hex: pair.deep))
             }
-            .accessibilityIgnoresInvertColors()
+        }
+        .frame(width: diameter, height: diameter)
+        .overlay {
+            Circle().strokeBorder(.primary.opacity(0.12), lineWidth: 1)
+        }
+        .accessibilityIgnoresInvertColors()
+    }
+}
+
+private struct GradientGridRepresentable: UIViewRepresentable {
+    let options: [NewDesignAccentOption]
+    let selectedId: String?
+    let ringColor: UIColor
+    let onSelect: (NewDesignAccentOption) -> Void
+
+    func makeUIView(context: Context) -> BubbleGradientGridView {
+        let view = BubbleGradientGridView()
+        view.configure(options: options, selectedId: selectedId, ringColor: ringColor, onSelect: onSelect)
+        return view
+    }
+
+    func updateUIView(_ uiView: BubbleGradientGridView, context: Context) {
+        uiView.configure(options: options, selectedId: selectedId, ringColor: ringColor, onSelect: onSelect)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: BubbleGradientGridView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? uiView.bounds.width, height: BubbleGradientGridView.fixedHeight)
     }
 }
 
@@ -811,6 +865,11 @@ private struct AccentSections: View {
     private var selectedSolidName: String? {
         guard !isCustomSolid else { return nil }
         return NewDesignThemeCatalog.solidAccents.first { $0.id == selectedAccentId }.map { String(localized: $0.name) }
+    }
+
+    private var selectedGradientName: String? {
+        guard !isCustomSolid else { return nil }
+        return NewDesignThemeCatalog.gradientAccents.first { $0.id == selectedAccentId }.map { String(localized: $0.name) }
     }
 
     var body: some View {
@@ -847,6 +906,24 @@ private struct AccentSections: View {
                 }
             }
         }
+
+        Section {
+            GradientGridRepresentable(
+                options: NewDesignThemeCatalog.gradientAccents,
+                selectedId: isCustomSolid ? nil : selectedAccentId,
+                ringColor: UIColor(theme.list.primaryText),
+                onSelect: onSelectOption
+            )
+            .listRowInsets(EdgeInsets(top: 10, leading: 9, bottom: 10, trailing: 9))
+        } header: {
+            HStack {
+                Text("Gradients", comment: "Accent picker section header for bubble gradients")
+                Spacer(minLength: 8)
+                if let selectedGradientName {
+                    Text(verbatim: selectedGradientName)
+                }
+            }
+        }
     }
 
     private func inheritedRow(_ inherited: InheritedAccent) -> some View {
@@ -854,7 +931,7 @@ private struct AccentSections: View {
             inherited.onSelect()
         } label: {
             HStack(spacing: 12) {
-                AccentSwatchCircle(deep: inherited.pair.deep, diameter: 28)
+                AccentSwatchCircle(pair: inherited.pair, diameter: 28)
                 Text(verbatim: inherited.title)
                     .font(DiguesTypography.listRowTitle)
                     .foregroundStyle(theme.list.primaryText)
@@ -906,7 +983,7 @@ private struct AccentSections: View {
         return Button {
             onSelectOption(option)
         } label: {
-            AccentSwatchCircle(deep: option.deep, diameter: 30)
+            AccentSwatchCircle(pair: option.pair, diameter: 30)
                 .padding(4)
                 .overlay {
                     Circle()

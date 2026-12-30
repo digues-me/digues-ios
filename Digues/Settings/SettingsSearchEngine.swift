@@ -600,7 +600,7 @@ nonisolated enum SettingsSearchEngine {
             SettingsSearchItem(
                 id: "appearance/accent",
                 title: String(localized: "Accent Color"),
-                alternate: ["color", "accent", "bubble", "theme", "custom"],
+                alternate: ["color", "accent", "bubble", "theme", "custom", "gradient"],
                 icon: .appearance,
                 breadcrumbs: [appearanceTitle],
                 action: .accentColor

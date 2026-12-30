@@ -289,6 +289,8 @@ public extension DiguesTheme {
 
         /// Solid fill color for outgoing bubbles.
         public var outgoingFill: Color
+        /// Optional viewport-anchored gradient fill for outgoing bubbles; nil uses `outgoingFill`.
+        var outgoingGradient: BubbleGradient? = nil
         public var outgoingStroke: Color?
         public var outgoingHighlightedFill: Color
         public var outgoingText: Color

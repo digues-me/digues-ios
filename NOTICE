@@ -161,3 +161,15 @@ See LICENSE for the full license text.
   - `SignalUI/UIKitExtensions/UIKit+Animations.swift`
 - Upstream license: AGPL-3.0-only
 - Local changes (2026-12-30): adapted the mass-stiffness-damping `UIViewPropertyAnimator` spring initializer, single-animator control visibility transitions, bottom-anchored multiline height animation, and clipped accessory reveal onto Digues's composer bar.
+
+### Bubble gradients (`Shared/Design/BubbleGradient.swift`, `Digues/Design/Components/ViewportGradientView.swift`)
+
+- Upstream: Signal for iOS (https://github.com/signalapp/Signal-iOS)
+- Revision: 8bbac7867195482f5f91d51aa5f2d93d323adeda
+- Upstream paths:
+  - `SignalServiceKit/UISupport/Models/PaletteChatColor+Constants.swift`
+  - `SignalServiceKit/UISupport/Models/ColorOrGradient.swift`
+  - `Signal/ConversationView/CellViews/CVColorOrGradientView.swift`
+  - `SignalUI/Appearance/ColorOrGradientSwatchView.swift`
+- Upstream license: AGPL-3.0-only
+- Local changes (2026-12-30): adapted the angle-to-unit-point maths, circle swatch mapping and viewport-anchored gradient slicing per bubble (re-mapped on scroll) onto a `CAGradientLayer` view hosted inside Digues's bubble shapes; preset colours and angles taken as values.

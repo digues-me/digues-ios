@@ -666,7 +666,7 @@ private struct BubbleMetrics {
     let tailGutter: CGFloat
 
     func rowHorizontalInset(reservesAvatarColumn: Bool) -> CGFloat {
-        reservesAvatarColumn ? 12 : 16
+        reservesAvatarColumn ? DiguesMetrics.Bubble.groupRowHorizontalInset : DiguesMetrics.Bubble.rowHorizontalInset
     }
 
     private var clusterGap: CGFloat { 5 }
@@ -725,7 +725,11 @@ private struct CumulusCloudBackground: View {
             (isOutgoing ? theme.bubbles.outgoingStroke : theme.bubbles.incomingStroke)
             ?? (theme.isDark ? Color.white.opacity(isOutgoing ? 0.14 : 0.12) : nil)
         ZStack {
-            shape.fill(isOutgoing ? theme.bubbles.outgoingFill : theme.bubbles.incomingFill)
+            if isOutgoing {
+                OutgoingBubbleFill(shape: shape)
+            } else {
+                shape.fill(theme.bubbles.incomingFill)
+            }
             if let strokeColor {
                 shape.stroke(
                     strokeColor,

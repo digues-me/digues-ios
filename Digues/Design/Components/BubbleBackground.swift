@@ -1,4 +1,93 @@
 import SwiftUI
+import UIKit
+
+extension EnvironmentValues {
+    @Entry var viewportGradientHost: ViewportGradientHost? = nil
+}
+
+/// Thin UIKit host for `ViewportGradientView` inside legacy SwiftUI bubble shapes.
+private struct ViewportGradientFill: UIViewRepresentable {
+    let gradient: BubbleGradient
+    let host: ViewportGradientHost?
+
+    func makeUIView(context: Context) -> ViewportGradientView {
+        let view = ViewportGradientView()
+        view.configure(gradient, host: host)
+        return view
+    }
+
+    func updateUIView(_ uiView: ViewportGradientView, context: Context) {
+        uiView.configure(gradient, host: host)
+    }
+
+    static func dismantleUIView(_ uiView: ViewportGradientView, coordinator: ()) {
+        uiView.detach()
+    }
+}
+
+/// Anchors a `ViewportGradientHost` to the bounds of its container view.
+struct ViewportGradientReference: UIViewRepresentable {
+    let host: ViewportGradientHost
+
+    func makeUIView(context: Context) -> ReferenceView {
+        let view = ReferenceView()
+        view.host = host
+        return view
+    }
+
+    func updateUIView(_ uiView: ReferenceView, context: Context) {
+        uiView.host = host
+        uiView.bindReference()
+    }
+
+    final class ReferenceView: UIView {
+        weak var host: ViewportGradientHost?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            backgroundColor = .clear
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            bindReference()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            bindReference()
+        }
+
+        func bindReference() {
+            guard let host else { return }
+            host.referenceView = self
+            host.updateAll()
+        }
+    }
+}
+
+/// Fills an outgoing bubble shape with the active viewport-anchored gradient, falling back to solid under Increase Contrast.
+struct OutgoingBubbleFill<S: Shape>: View {
+    let shape: S
+    @Environment(\.diguesTheme) private var theme
+    @Environment(\.viewportGradientHost) private var gradientHost
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+
+    var body: some View {
+        if let gradient = theme.bubbles.outgoingGradient, colorSchemeContrast != .increased {
+            ViewportGradientFill(gradient: gradient, host: gradientHost)
+                .clipShape(shape)
+        } else {
+            shape.fill(theme.bubbles.outgoingFill)
+        }
+    }
+}
 
 // MARK: - BubbleBackground
 
@@ -69,7 +158,7 @@ public struct BubbleBackground: View {
             case .incoming:
                 shape.fill(theme.bubbles.incomingFill)
             case .outgoing:
-                shape.fill(theme.bubbles.outgoingFill)
+                OutgoingBubbleFill(shape: shape)
             }
         }
     }
