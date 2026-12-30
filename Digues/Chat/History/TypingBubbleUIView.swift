@@ -286,7 +286,10 @@ final class TypingBubbleUIView: UIView {
 
     private let bubbleView = UIView()
     private let dotsView: TypingBubbleDotsUIView
+    private var bubbleLeadingConstraint: NSLayoutConstraint?
     private var currentStroke: UIColor?
+
+    var bubbleFrame: CGRect { bubbleView.frame }
 
     override init(frame: CGRect) {
         self.dotsView = TypingBubbleDotsUIView(color: .secondaryLabel)
@@ -305,8 +308,13 @@ final class TypingBubbleUIView: UIView {
         dotsView.translatesAutoresizingMaskIntoConstraints = false
         bubbleView.addSubview(dotsView)
 
+        let leadingConstraint = bubbleView.leadingAnchor.constraint(
+            equalTo: leadingAnchor,
+            constant: DiguesMetrics.Bubble.incomingLeadingInset(reservesAvatarColumn: false))
+        bubbleLeadingConstraint = leadingConstraint
+
         NSLayoutConstraint.activate([
-            bubbleView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            leadingConstraint,
             bubbleView.topAnchor.constraint(equalTo: topAnchor, constant: Self.verticalPadding),
             bubbleView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.verticalPadding),
             bubbleView.heightAnchor.constraint(equalToConstant: Self.bubbleHeight),
@@ -326,11 +334,13 @@ final class TypingBubbleUIView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func apply(fill: UIColor, stroke: UIColor?, dotColor: UIColor) {
+    func apply(fill: UIColor, stroke: UIColor?, dotColor: UIColor, reservesAvatarColumn: Bool = false) {
         bubbleView.backgroundColor = fill
         currentStroke = stroke
         refreshBorderColor()
         dotsView.dotColor = dotColor
+        bubbleLeadingConstraint?.constant = DiguesMetrics.Bubble.incomingLeadingInset(
+            reservesAvatarColumn: reservesAvatarColumn)
     }
 
     private func refreshBorderColor() {
@@ -342,6 +352,7 @@ final class TypingBubbleUIView: UIView {
 /// Thin SwiftUI host for `TypingBubbleUIView` inside `ChatHistoryView`.
 struct TypingBubbleRow: View {
     @Environment(\.diguesTheme) private var theme
+    var reservesAvatarColumn = false
 
     static let rowHeight = TypingBubbleUIView.rowHeight
 
@@ -349,7 +360,8 @@ struct TypingBubbleRow: View {
         TypingBubbleRepresentable(
             fill: UIColor(theme.bubbles.incomingFill),
             stroke: theme.bubbles.incomingStroke.map { UIColor($0) },
-            dotColor: UIColor(theme.bubbles.incomingSecondaryText)
+            dotColor: UIColor(theme.bubbles.incomingSecondaryText),
+            reservesAvatarColumn: reservesAvatarColumn
         )
         .frame(maxWidth: .infinity)
         .frame(height: Self.rowHeight)
@@ -360,14 +372,15 @@ private struct TypingBubbleRepresentable: UIViewRepresentable {
     let fill: UIColor
     let stroke: UIColor?
     let dotColor: UIColor
+    let reservesAvatarColumn: Bool
 
     func makeUIView(context: Context) -> TypingBubbleUIView {
         let view = TypingBubbleUIView()
-        view.apply(fill: fill, stroke: stroke, dotColor: dotColor)
+        view.apply(fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn)
         return view
     }
 
     func updateUIView(_ uiView: TypingBubbleUIView, context: Context) {
-        uiView.apply(fill: fill, stroke: stroke, dotColor: dotColor)
+        uiView.apply(fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn)
     }
 }

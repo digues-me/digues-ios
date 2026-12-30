@@ -197,7 +197,7 @@ private struct ChatScreenContent: View {
         else {
             return base
         }
-        return base + [.typing]
+        return base + [.typing(reservesAvatarColumn: store.chat?.chatType == "Group")]
     }
 
     private var typingSignalKey: String {

@@ -204,4 +204,18 @@ struct TypingBubbleTests {
 
         #expect(TypingBubbleController.latestIncomingMessageId(in: items) == 499)
     }
+
+    @Test(arguments: [false, true])
+    func typingBubbleAlignsLeadingEdgeWithIncomingMessages(reservesAvatarColumn: Bool) {
+        let view = TypingBubbleUIView(frame: CGRect(x: 0, y: 0, width: 390, height: TypingBubbleUIView.rowHeight))
+        view.apply(
+            fill: .secondarySystemBackground,
+            stroke: nil,
+            dotColor: .secondaryLabel,
+            reservesAvatarColumn: reservesAvatarColumn)
+        view.layoutIfNeeded()
+
+        let expectedLeading = DiguesMetrics.Bubble.incomingLeadingInset(reservesAvatarColumn: reservesAvatarColumn)
+        #expect(view.bubbleFrame.minX == expectedLeading)
+    }
 }

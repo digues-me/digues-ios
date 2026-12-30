@@ -17,7 +17,7 @@ enum HistoryItem: Identifiable, Equatable {
     /// "Unread Messages", above the first message the reader hadn't seen when the chat opened.
     case unread
     /// Ephemeral incoming typing indicator bubble at the newest end of the inverted list.
-    case typing
+    case typing(reservesAvatarColumn: Bool = false)
     /// Local marker left after a View Once item or ephemeral message disappears from core.
     case disappeared(DisappearedMarkerGroup, key: Int)
     /// `key` is the id the row was first shown with: a sent message keeps its pending row's id, so its cell stays.

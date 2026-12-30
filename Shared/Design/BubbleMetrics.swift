@@ -24,6 +24,11 @@ public enum DiguesMetrics {
         public static let groupAvatarLeadingInset: CGFloat = 0
         public static let groupAvatarTrailingGap: CGFloat = 8
         public static let groupAvatarColumnWidth = groupAvatarLeadingInset + groupAvatarSize + groupAvatarTrailingGap
+        public static let rowHorizontalInset: CGFloat = 16
+        public static let groupRowHorizontalInset: CGFloat = 12
+        public static func incomingLeadingInset(reservesAvatarColumn: Bool) -> CGFloat {
+            reservesAvatarColumn ? groupRowHorizontalInset + groupAvatarColumnWidth : rowHorizontalInset
+        }
         public static let mediaInset: CGFloat = 1
         public static let mediaOuterRadius: CGFloat = 15
         public static let mediaOverlayPillHeight: CGFloat = 17

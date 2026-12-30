@@ -2512,8 +2512,8 @@ struct HistoryRow: View {
                 burstPosition: burstPosition, hidesBurstFooter: hidesBurstFooter)
         case .unread:
             UnreadSeparator()
-        case .typing:
-            TypingBubbleRow()
+        case .typing(let reservesAvatarColumn):
+            TypingBubbleRow(reservesAvatarColumn: reservesAvatarColumn)
         }
     }
 }
