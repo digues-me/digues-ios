@@ -7,6 +7,7 @@ struct VoiceMessageView: View {
     var showsTimestamp = true
     @Environment(\.diguesTheme) private var theme
     @Environment(\.chatActions) private var actions
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var envelope: VoiceEnvelope?
     private let transcripts = VoiceTranscripts.shared
 
@@ -66,8 +67,16 @@ struct VoiceMessageView: View {
                         transcript.failed
                             ? secondaryColor : message.isOutgoing ? theme.bubbles.outgoingText : theme.bubbles.incomingText
                     )
-                    .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        if !transcript.failed, !transcript.text.isEmpty {
+                            HistoryTextMarker(
+                                measure: NSAttributedString(
+                                    string: transcript.text,
+                                    attributes: [.font: DiguesTypography.messageBody().uiFont(for: dynamicTypeSize)]),
+                                lineSpacing: 0)
+                        }
+                    }
                     .padding(.leading, 2)
                     // The transcript starts 50pt down; the bubble keeps its height, the date runs into the bottom inset.
                     .padding(.top, 12)

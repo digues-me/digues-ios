@@ -2276,12 +2276,35 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             }
         }
         let source = cell.contentView.convert(rect, to: window)
+        // Measure text markers without the press-squeeze sublayerTransform so selection rects align to the pixel.
+        let textBlocks: [MessageTextSelection.TextBlock]
+        if albumHit == nil {
+            let squeezeTransform = cell.contentView.layer.sublayerTransform
+            let hadSqueeze = !CATransform3DIsIdentity(squeezeTransform)
+            if hadSqueeze {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                cell.contentView.layer.sublayerTransform = CATransform3DIdentity
+            }
+            textBlocks = cell.selectableTextBlocks(in: rect)
+            if hadSqueeze {
+                cell.contentView.layer.sublayerTransform = squeezeTransform
+                CATransaction.commit()
+            }
+        } else {
+            textBlocks = []
+        }
+        let knobColor = UIColor(
+            message.isOutgoing ? theme.bubbles.outgoingAccentControl : theme.bubbles.incomingAccentText)
+        let selectionTheme = MessageTextSelection.Theme(
+            selection: knobColor.withAlphaComponent(message.isOutgoing ? 0.28 : 0.25),
+            knob: knobColor)
         let present = { [weak self, weak cell, weak gesture] (receipts: [MessageReadReceipt], readCount: Int?) in
             guard let self else { return }
             let activePressScale = self.pressedBubbleCell === cell ? pressScale : 1
             let menu = HistoryMessageMenu(
                 message: message, actions: actions, receipts: receipts, readCount: readCount, snapshot: snapshot,
-                pressScale: activePressScale,
+                pressScale: activePressScale, textBlocks: textBlocks, selectionTheme: selectionTheme,
                 originalFrame: { [weak cell] in
                     guard let cell, cell.message?.id == rowMessage.id else { return source }
                     return cell.contentView.convert(rect, to: window)

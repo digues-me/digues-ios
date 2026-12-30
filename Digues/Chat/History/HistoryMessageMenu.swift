@@ -13,6 +13,10 @@ final class HistoryMessageMenu: UIViewController {
     private let setExtracted: (Bool) -> Void
     /// How far the long press had squeezed the bubble; the lift starts from there.
     private let pressScale: CGFloat
+    private let textBlocks: [MessageTextSelection.TextBlock]
+    private let selectionTheme: MessageTextSelection.Theme
+    private var textSelectionView: MessageTextSelectionView?
+    private var isTextSelectionActive = false
     private let backdrop = ContextBackdropView()
     private let strip = UIVisualEffectView(effect: UIGlassEffect())
     private let card = UIVisualEffectView(effect: UIGlassEffect())
@@ -45,7 +49,11 @@ final class HistoryMessageMenu: UIViewController {
 
     init(
         message: ChatMessage, actions: ChatActions, receipts: [MessageReadReceipt] = [], readCount: Int? = nil,
-        snapshot: UIImage, pressScale: CGFloat = 1, originalFrame: @escaping () -> CGRect,
+        snapshot: UIImage, pressScale: CGFloat = 1,
+        textBlocks: [MessageTextSelection.TextBlock] = [],
+        selectionTheme: MessageTextSelection.Theme = .init(
+            selection: UIColor.tintColor.withAlphaComponent(0.25), knob: .tintColor),
+        originalFrame: @escaping () -> CGRect,
         setExtracted: @escaping (Bool) -> Void
     ) {
         self.message = message
@@ -55,6 +63,8 @@ final class HistoryMessageMenu: UIViewController {
         self.originalFrame = originalFrame
         self.setExtracted = setExtracted
         self.pressScale = pressScale
+        self.textBlocks = textBlocks
+        self.selectionTheme = selectionTheme
         imageView = UIImageView(image: snapshot)
         imageView.contentMode = .scaleAspectFit
         super.init(nibName: nil, bundle: nil)
@@ -68,7 +78,14 @@ final class HistoryMessageMenu: UIViewController {
         view.backgroundColor = .clear
         for panel in [card, stripContainer, smallDropContainer] { panel.alpha = 0 }
         imageView.isHidden = true
-        backdrop.onTap = { [weak self] in self?.close() }
+        backdrop.onTap = { [weak self] in
+            guard let self else { return }
+            if self.isTextSelectionActive {
+                self.textSelectionView?.cancelSelection(animated: true)
+            } else {
+                self.close()
+            }
+        }
         view.addSubview(backdrop)
         view.addSubview(stripContainer)
         largeDrop.cornerConfiguration = .capsule()
@@ -180,6 +197,17 @@ final class HistoryMessageMenu: UIViewController {
                 actions.saveAttachment(message)
             }
         }
+        if !textBlocks.isEmpty {
+            addRow(
+                String(
+                    localized: "Select Text",
+                    comment: "Message context menu: select part of the message text to copy"),
+                icon: "character.cursor.ibeam",
+                keepsMenuOpen: true
+            ) { [weak self] in
+                self?.beginTextSelection()
+            }
+        }
         if MarkdownDocument.isRichMessage(message.text) {
             addRow(String(localized: "Read"), icon: "doc.richtext") { [actions, message] in
                 actions.openMarkdown(message)
@@ -270,6 +298,21 @@ final class HistoryMessageMenu: UIViewController {
             [actions, message] in actions.select(message)
         }
         view.addSubview(imageView)
+        if !textBlocks.isEmpty, let snapshot = imageView.image {
+            let selectionView = MessageTextSelectionView(
+                blocks: textBlocks,
+                snapshotSize: snapshot.size,
+                theme: selectionTheme,
+                onActiveChanged: { [weak self] active in
+                    self?.setTextSelectionActive(active)
+                },
+                onAction: { [weak self] action in
+                    self?.handleTextSelectionAction(action)
+                })
+            view.addSubview(selectionView)
+            view.addSubview(selectionView.overlaySurface)
+            textSelectionView = selectionView
+        }
         view.accessibilityViewIsModal = true
     }
 
@@ -371,7 +414,7 @@ final class HistoryMessageMenu: UIViewController {
     @discardableResult
     private func addRow(
         _ title: String, icon: String, secondary: Bool = false, red: Bool = false, destructive: Bool = false,
-        immediate: Bool = false, action: @escaping () -> Void
+        immediate: Bool = false, keepsMenuOpen: Bool = false, action: @escaping () -> Void
     ) -> UIButton {
         let button = UIButton(type: .system)
         button.accessibilityLabel = title
@@ -433,7 +476,7 @@ final class HistoryMessageMenu: UIViewController {
             }, for: [.touchUpInside, .touchUpOutside, .touchCancel, .touchDragExit])
         button.addAction(
             UIAction { [weak self] _ in
-                if destructive {
+                if destructive || keepsMenuOpen {
                     action()
                 } else if immediate {
                     // Enter selection while the menu fades out so the normal bars never flash back in between.
@@ -477,6 +520,7 @@ final class HistoryMessageMenu: UIViewController {
         let y = min(max(safe.minY + stripHeight + 18, source.minY), safe.maxY - cardHeight - 8 - size.height)
         let bubble = CGRect(origin: CGPoint(x: alignedX(size.width), y: y), size: size)
         place(imageView, bubble)
+        textSelectionView?.updateGeometry(bubbleRect: bubble, containerBounds: view.bounds, safeArea: area)
         let screen = view.bounds.inset(by: view.safeAreaInsets)
         let sideInset: CGFloat = 17
         let stripWidth = min(356, screen.width - 2 * sideInset)
@@ -626,11 +670,53 @@ final class HistoryMessageMenu: UIViewController {
         return CGAffineTransform(translationX: dx, y: dy).scaledBy(x: scale, y: scale)
     }
 
-    override func accessibilityPerformEscape() -> Bool { close(); return true }
+    override func accessibilityPerformEscape() -> Bool {
+        if isTextSelectionActive {
+            textSelectionView?.cancelSelection(animated: true)
+            return true
+        }
+        close()
+        return true
+    }
+
+    func beginTextSelection() {
+        guard !closing, !expanded else { return }
+        textSelectionView?.beginSelectionFirstWord()
+    }
+
+    private func setTextSelectionActive(_ active: Bool) {
+        guard isTextSelectionActive != active else { return }
+        isTextSelectionActive = active
+        let panels: [UIView] = [card, stripContainer, smallDropContainer]
+        for panel in panels {
+            panel.isUserInteractionEnabled = !active
+        }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .curveEaseOut]) {
+            for panel in panels { panel.alpha = active ? 0 : 1 }
+        }
+    }
+
+    private func handleTextSelectionAction(_ action: MessageTextSelection.Action) {
+        switch action {
+        case .copy(let text):
+            UIPasteboard.general.string = text
+            DiguesHaptics.tap()
+            close()
+        case .lookup(let term):
+            let controller = UIReferenceLibraryViewController(term: term)
+            present(controller, animated: true)
+        case .share(let text):
+            let controller = UIActivityViewController(activityItems: [text], applicationActivities: nil)
+            controller.popoverPresentationController?.sourceView = imageView
+            present(controller, animated: true)
+        }
+    }
 
     func close(reaction: Bool = false, then action: (() -> Void)? = nil) {
         guard !closing else { return }
         closing = true
+        textSelectionView?.cancelSelection(animated: false)
+        textSelectionView?.isUserInteractionEnabled = false
         for control in [card, stripContainer, backdrop] { control.isUserInteractionEnabled = false }
         let duration: TimeInterval = reaction ? 0.26 : 0.22
         backdrop.setVisible(false, animated: true, duration: duration)
@@ -766,7 +852,7 @@ final class HistoryMessageMenu: UIViewController {
     }
 
     func track(_ point: CGPoint, state: UIGestureRecognizer.State) {
-        guard isViewLoaded, !closing, !expanded else { return }
+        guard isViewLoaded, !closing, !expanded, !isTextSelectionActive else { return }
         if state == .ended || state == .cancelled || state == .failed {
             let chosen = hovered
             hovered = nil
