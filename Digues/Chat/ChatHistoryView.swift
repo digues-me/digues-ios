@@ -417,7 +417,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
                 // A reconfigure of the same row (it was just marked seen) keeps its entrance running.
                 if cell.item?.id != id { cell.endEntrance() }
                 cell.item = item
-                SendFlight.configure(cell, id: id)
                 MediaFlight.configure(cell, id: id)
                 actions.stickerFlight.configure(cell, id: id)
                 let geometry = RowGeometry(
@@ -963,11 +962,11 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
                 collectionView.contentOffset.y = offset
             } else if unreadOpening != nil {
                 restoreAnchor()
-            } else if pinned {
+            } else if pinned, !collectionView.isTracking {
                 scrollToNewest()
                 if !before.isEmpty { glideWithFlight(from: before) }
             } else if shift != 0, !scrollingToNewest, !collectionView.isTracking {
-                collectionView.contentOffset.y = clampedOffset(collectionView.contentOffset.y - shift)
+                collectionView.contentOffset.y = clampedOffset(currentOffset - shift)
             }
             // The next layout would otherwise restore the pre-inset displacement and snap back.
             if let anchor = readingAnchor {
@@ -1349,8 +1348,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         // Oldest first, so photos sent together take their thumbnails in send order.
         let cells = collectionView.visibleCells.compactMap { $0 as? HistoryMessageCell }
             .sorted { ($0.item?.messageIds.first ?? 0) < ($1.item?.messageIds.first ?? 0) }
-        // A sent row that did not fly (a link preview's picture) leaves the composer's picture to no later row.
-        defer { if sent { SendFlight.forget() } }
         var flew = false
         var nonFlyingInserted: [HistoryMessageCell] = []
         let existing = cells.filter { cell in cell.item.map { !inserted.contains($0.id) } == true }
@@ -1378,16 +1375,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
                 flew = true
             } else if isOutgoing, MediaFlight.fly(cell: cell) {
                 // The copy leaving the picker's thumbnail stands in for the row until it lands.
-                flew = true
-            } else if isOutgoing, case let .message(message, _, _, _, _, _, _, burstPosition, _)? = itemsById[id],
-                message.viewType == "Text",
-                SendFlight.fly(
-                    cell: cell,
-                    position: burstPosition,
-                    theme: theme,
-                    under: view)
-            {
-                // The copy over the composer stands in for the row until it lands.
                 flew = true
             } else {
                 nonFlyingInserted.append(cell)
@@ -1427,7 +1414,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             abs(shift) > 0.5
         else { return }
         UIView.performWithoutAnimation {
-            SendFlight.glide(by: shift, remaining: remaining)
             MediaFlight.glide(by: shift, remaining: remaining)
             actions.stickerFlight.glide(by: shift, remaining: remaining)
         }
@@ -2140,7 +2126,6 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
         // A sent bubble still flying must not stay over the next screen.
-        SendFlight.reset()
         MediaFlight.reset()
         actions.stickerFlight.reset()
     }

@@ -12,6 +12,24 @@ public enum DiguesMotion {
     /// Tab bar Liquid Lens selection spring (`duration: 0.40, bounce: 0.15`).
     public static let tabLiquidLens: Animation = .spring(duration: 0.40, bounce: 0.15)
 
+    /// Composer button swaps and pill edge adjustments (damping 0.645, response 0.25).
+    public static let composerControlsDamping: CGFloat = 0.645
+    public static let composerControlsResponse: TimeInterval = 0.25
+    public static let composerControls: Animation = .spring(
+        response: composerControlsResponse, dampingFraction: Double(composerControlsDamping))
+
+    /// Composer reply, edit, and link preview expansion/collapse (damping 0.9, response 0.3).
+    public static let composerAccessoryDamping: CGFloat = 0.9
+    public static let composerAccessoryResponse: TimeInterval = 0.3
+    public static let composerAccessory: Animation = .spring(
+        response: composerAccessoryResponse, dampingFraction: Double(composerAccessoryDamping))
+
+    /// Composer multiline text height changes (damping 1.0, response 0.25).
+    public static let composerHeightDamping: CGFloat = 1.0
+    public static let composerHeightResponse: TimeInterval = 0.25
+    public static let composerHeight: Animation = .spring(
+        response: composerHeightResponse, dampingFraction: Double(composerHeightDamping))
+
     /// Sticker panel expand and collapse: 0.4 s on the keyboard-like curve (0.38, 0.7, 0.125, 1).
     public static let panelExpansionDuration: Double = 0.4
     public static let panelExpansionCurve = (CGPoint(x: 0.38, y: 0.7), CGPoint(x: 0.125, y: 1))

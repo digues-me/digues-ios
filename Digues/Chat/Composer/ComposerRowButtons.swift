@@ -472,13 +472,13 @@ struct ComposerSendButton: UIViewRepresentable {
             control.glass.effect = effect
         }
         let enabled = enabled && context.environment.isEnabled
-        control.disabledAlpha = editing ? 1 : 0.5
         control.isEnabled = enabled
         control.accessibilityLabel = label
         control.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
         guard control.editing != editing else { return }
+        let symbolName = editing ? "checkmark" : "arrow.up"
         let configuration = UIImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
-        guard let image = UIImage(systemName: "arrow.up", withConfiguration: configuration) else { return }
+        guard let image = UIImage(systemName: symbolName, withConfiguration: configuration) else { return }
         control.icon.image = image
         control.editing = editing
         control.setNeedsLayout()
@@ -548,34 +548,4 @@ struct ComposerDictationToggle: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: Control, context: Context) -> CGSize? { Self.size }
-}
-
-/// The glass follows the single-line radius even when the draft wraps.
-struct ComposerCardGlass: UIViewRepresentable {
-    let tint: Color?
-    let radius: CGFloat
-
-    final class Glass: UIVisualEffectView {
-        /// The tint the glass was built with; a new effect on every update would restart its material.
-        var tint: Color??
-        var radius: CGFloat = 0
-    }
-
-    func makeUIView(context: Context) -> Glass {
-        let glass = Glass(effect: nil)
-        glass.isUserInteractionEnabled = false
-        return glass
-    }
-
-    func updateUIView(_ glass: Glass, context: Context) {
-        if glass.radius != radius {
-            glass.radius = radius
-            glass.cornerConfiguration = .corners(radius: .fixed(radius))
-        }
-        guard glass.tint != .some(tint) else { return }
-        glass.tint = .some(tint)
-        let effect = UIGlassEffect(style: .regular)
-        effect.tintColor = tint.map(UIColor.init)
-        glass.effect = effect
-    }
 }

@@ -22,6 +22,8 @@ struct ComposerTextView: UIViewRepresentable {
     /// Replaces a typed `@query` with a picked member; each new value is applied once.
     var mentionInsert: MentionInsert?
     var textColor: UIColor
+    var placeholderColor: UIColor = .placeholderText
+    var placeholderText: String = String(localized: "Message")
     var tint: UIColor
     /// Whether `@gif ` / `@pic ` starts an inline search here (not while editing or recording).
     var inlineSearch = false
@@ -84,6 +86,7 @@ struct ComposerTextView: UIViewRepresentable {
         view.backgroundColor = .clear
         view.textContainerInset = Self.insets
         view.textContainer.lineFragmentPadding = 0
+        view.configurePlaceholder(text: placeholderText, font: font, color: placeholderColor)
         // Under the status bar with the panel expanded, the bar's edge blur would fog the field's own text.
         view.topEdgeEffect.isHidden = true
         view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -106,6 +109,7 @@ struct ComposerTextView: UIViewRepresentable {
         var inset = Self.insets
         inset.right += trailingOverlap
         if view.textContainerInset != inset { view.textContainerInset = inset }
+        view.configurePlaceholder(text: placeholderText, font: font, color: placeholderColor)
         view.verticalScrollIndicatorInsets = UIEdgeInsets(
             top: 10, left: 0, bottom: Self.singleLineHeight(font), right: 4)
         if view.text != text || view.markupColor != textColor || view.baseFont != font
@@ -125,6 +129,7 @@ struct ComposerTextView: UIViewRepresentable {
             view.accentColor = tint
             view.restyle()
         }
+        view.updatePlaceholderVisibility()
         if keyboard == .panel, let dock = context.environment.composerPanelDock {
             var panel = stickerPanel
             panel.onInsert = { [weak view] in view?.insertText($0) }
@@ -197,7 +202,10 @@ struct ComposerTextView: UIViewRepresentable {
         }
 
         func textViewDidChange(_ view: UITextView) {
-            (view as? InputView)?.restyle()
+            if let input = view as? InputView {
+                input.restyle()
+                input.updatePlaceholderVisibility()
+            }
             // Only animate layout when the field's line count changes, so ordinary keystrokes don't leak transactions.
             let width = view.bounds.width
             let newHeight: CGFloat
@@ -317,6 +325,27 @@ struct ComposerTextView: UIViewRepresentable {
         var mentions = MentionRoster()
         /// The plain text font at the current text size; `font` reads back whatever the markup left at the start.
         var baseFont = DiguesSystemFont.uiFont(size: DiguesTypography.defaultBaseSize)
+        private lazy var placeholderLabel: UILabel = {
+            let label = UILabel()
+            label.isUserInteractionEnabled = false
+            label.isAccessibilityElement = false
+            label.numberOfLines = 1
+            label.lineBreakMode = .byTruncatingTail
+            label.textAlignment = .natural
+            addSubview(label)
+            return label
+        }()
+
+        func configurePlaceholder(text: String, font: UIFont, color: UIColor) {
+            if placeholderLabel.text != text { placeholderLabel.text = text }
+            if placeholderLabel.font != font { placeholderLabel.font = font }
+            if placeholderLabel.textColor != color { placeholderLabel.textColor = color }
+            setNeedsLayout()
+        }
+
+        func updatePlaceholderVisibility() {
+            placeholderLabel.isHidden = !text.isEmpty
+        }
 
         /// Keeps first responder (and the keyboard) while the recording bar covers the field, unlike `isUserInteractionEnabled = false`.
         override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
@@ -483,6 +512,16 @@ struct ComposerTextView: UIViewRepresentable {
         // case UIKit requested the scroll before TextKit 2 updated `contentSize`.
         override func layoutSubviews() {
             super.layoutSubviews()
+            let inset = textContainerInset
+            let availableWidth = max(0, bounds.width - inset.left - inset.right)
+            let lineHeight = ComposerTextView.lineHeight(baseFont)
+            let placeholderHeight = max(lineHeight, placeholderLabel.font.lineHeight.rounded(.up))
+            placeholderLabel.frame = CGRect(
+                x: inset.left,
+                y: inset.top,
+                width: availableWidth,
+                height: placeholderHeight
+            )
             let fitting = fitsWithoutScrolling
             let crossedCap = wasFitting && !fitting
             wasFitting = fitting

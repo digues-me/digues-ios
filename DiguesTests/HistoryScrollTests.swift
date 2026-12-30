@@ -319,6 +319,27 @@ struct HistoryScrollTests {
         #expect(abs(list.contentOffset.y - (-list.contentInset.top)) <= 2)
     }
 
+    @Test func insetChangeWhileUnpinnedShiftsOffsetByInsetDelta() throws {
+        let (window, controller, list) = try makeHostedController()
+        defer { window.isHidden = true }
+        controller.apply(try makeItems(ids: Array(1...40)), jumpTarget: .constant(nil))
+        list.layoutIfNeeded()
+
+        let startOffset = -list.contentInset.top + 320
+        list.contentOffset.y = startOffset
+        let oldTopInset = list.contentInset.top
+
+        controller.setInsets(top: 80, bottom: 396)
+        let grownShift = list.contentInset.top - oldTopInset
+        #expect(abs(list.contentOffset.y - (startOffset - grownShift)) <= 1)
+
+        let beforeShrinkOffset = list.contentOffset.y
+        let beforeShrinkInset = list.contentInset.top
+        controller.setInsets(top: 80, bottom: 60)
+        let shrunkShift = list.contentInset.top - beforeShrinkInset
+        #expect(abs(list.contentOffset.y - (beforeShrinkOffset - shrunkShift)) <= 1)
+    }
+
     @Test func layoutPassDuringOverscrollDoesNotSnapOffset() throws {
         let (window, controller, list) = try makeHostedController()
         defer { window.isHidden = true }
