@@ -105,6 +105,49 @@ enum AttachmentExport {
         }
     }
 
+    /// Resolves a safe filename for a pasted non-image file, appending the type's extension when missing or mismatched.
+    nonisolated static func pastedFilename(suggestedName: String?, fallbackURL: URL?, type: UTType) -> String {
+        let ext =
+            type.preferredFilenameExtension
+            ?? fallbackURL.flatMap { $0.pathExtension.isEmpty ? nil : $0.pathExtension }
+            ?? "bin"
+        let base =
+            suggestedName?.trimmingCharacters(in: .whitespacesAndNewlines)
+            ?? fallbackURL?.lastPathComponent
+        guard let base, !base.isEmpty else { return "FILE_\(stamp()).\(ext)" }
+        let safe = (base as NSString).lastPathComponent
+        let currentExt = URL(filePath: safe).pathExtension
+        let extMatches =
+            !currentExt.isEmpty
+            && (currentExt.lowercased() == ext.lowercased()
+                || (UTType(filenameExtension: currentExt)?.conforms(to: type) ?? false))
+        return extMatches ? safe : "\(safe).\(ext)"
+    }
+
+    /// Finalizes a pasted non-image file already copied into a private outgoing URL; falls back to "File" if video transcoding fails.
+    @concurrent static func finalizePastedFile(at privateCopy: URL, type: UTType) async -> OutgoingAttachment {
+        let viewtype = viewtype(for: type, asFile: !type.conforms(to: .movie))
+        if viewtype == "Video" {
+            let mp4Name = renamed(privateCopy.lastPathComponent, to: "mp4")
+            if let compressed = try? await compressVideo(AVURLAsset(url: privateCopy), filename: mp4Name) {
+                try? FileManager.default.removeItem(at: privateCopy.deletingLastPathComponent())
+                return OutgoingAttachment(url: compressed, viewtype: "Video", filename: compressed.lastPathComponent)
+            }
+            // Unsupported video containers (e.g. MKV/AVI/WebM) fall back to sending as a plain file.
+            return OutgoingAttachment(url: privateCopy, viewtype: "File", filename: privateCopy.lastPathComponent)
+        }
+        return OutgoingAttachment(url: privateCopy, viewtype: viewtype, filename: privateCopy.lastPathComponent)
+    }
+
+    /// Writes pasted file bytes into a private outgoing copy (used when a provider only offers data representation).
+    @concurrent static func writePastedFile(_ data: Data, type: UTType, suggestedName: String?) async throws -> OutgoingAttachment
+    {
+        let filename = pastedFilename(suggestedName: suggestedName, fallbackURL: nil, type: type)
+        let url = try privateURL(filename: filename)
+        try data.write(to: url)
+        return await finalizePastedFile(at: url, type: type)
+    }
+
     // MARK: - PhotoKit
 
     @concurrent static func export(_ asset: PHAsset, asFile: Bool) async throws -> OutgoingAttachment {

@@ -1,3 +1,4 @@
+import AVFoundation
 import PhotoCrop
 import SwiftUI
 import UIKit
@@ -235,7 +236,7 @@ struct PastedMediaSheet: View {
                                     withAnimation(animated ? .spring(duration: 0.3) : nil) { swipe = offset }
                                 }, onDismiss: { dismiss() })
                         } else {
-                            Text(item.attachment.filename)
+                            filePreviewCard(item.attachment)
                         }
                         if mode.isHidden {
                             Image(systemName: mode == .viewOnce ? "1.circle.fill" : "eye.slash.fill")
@@ -259,6 +260,29 @@ struct PastedMediaSheet: View {
         } else {
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    @ViewBuilder private func filePreviewCard(_ attachment: OutgoingAttachment) -> some View {
+        let size = (try? attachment.url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        VStack(spacing: 12) {
+            Image(systemName: "doc.fill")
+                .font(.system(size: 48, weight: .regular))
+                .foregroundStyle(.white.opacity(0.85))
+            Text(attachment.filename)
+                .font(DiguesTypography.messageBody())
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.center)
+                .lineLimit(3)
+            if size > 0 {
+                Text(ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file))
+                    .font(DiguesFont(size: 13))
+                    .foregroundStyle(.white.opacity(0.65))
+            }
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 24)
+        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .padding(.horizontal, 32)
     }
 
     private func toggle(_ item: Prepared) {
@@ -383,27 +407,59 @@ struct PastedMediaSheet: View {
         }
     }
 
-    /// Writes a private copy of every image the providers carry; GIFs stay GIFs, the rest become JPEG.
-    /// Item providers aren't Sendable, so they're read here; writing and decoding run off the main actor.
+    /// Writes a private copy of every image or file the providers carry; GIFs stay GIFs, images become JPEG,
+    /// and non-image files stream directly from disk via `loadFileRepresentation` without loading into memory.
     private static func prepare(_ providers: [NSItemProvider]) async throws -> [Prepared] {
         var result: [Prepared] = []
         for provider in providers {
-            guard let type = provider.registeredContentTypes.first(where: { $0.conforms(to: .image) }) else { continue }
-            let data: Data = try await withCheckedThrowingContinuation { done in
-                _ = provider.loadDataRepresentation(for: type) { data, error in
-                    if let data {
-                        done.resume(returning: data)
-                    } else {
-                        done.resume(throwing: error ?? AttachmentExport.ExportError.noData)
+            guard let type = MessageCopy.pasteableFileType(in: provider.registeredTypeIdentifiers) else { continue }
+            if type.conforms(to: .image) {
+                let data: Data = try await withCheckedThrowingContinuation { done in
+                    _ = provider.loadDataRepresentation(for: type) { data, error in
+                        if let data {
+                            done.resume(returning: data)
+                        } else {
+                            done.resume(throwing: error ?? AttachmentExport.ExportError.noData)
+                        }
                     }
                 }
+                let attachment = try await AttachmentExport.write(data, type: type, asFile: false)
+                let preview = await preview(of: attachment.url)
+                result.append(Prepared(attachment: attachment, preview: preview))
+            } else {
+                let suggestedName = provider.suggestedName
+                let privateCopy: URL = try await withCheckedThrowingContinuation { done in
+                    _ = provider.loadFileRepresentation(forTypeIdentifier: type.identifier) { sourceURL, error in
+                        guard let sourceURL else {
+                            done.resume(throwing: error ?? AttachmentExport.ExportError.noData)
+                            return
+                        }
+                        do {
+                            let filename = AttachmentExport.pastedFilename(
+                                suggestedName: suggestedName, fallbackURL: sourceURL, type: type)
+                            let target = try AttachmentExport.privateURL(filename: filename)
+                            try FileManager.default.copyItem(at: sourceURL, to: target)
+                            done.resume(returning: target)
+                        } catch {
+                            done.resume(throwing: error)
+                        }
+                    }
+                }
+                let attachment = await AttachmentExport.finalizePastedFile(at: privateCopy, type: type)
+                let preview = attachment.viewtype == "Video" ? await videoPreview(of: attachment.url) : nil
+                result.append(Prepared(attachment: attachment, preview: preview))
             }
-            let attachment = try await AttachmentExport.write(data, type: type, asFile: false)
-            let preview = await preview(of: attachment.url)
-            result.append(Prepared(attachment: attachment, preview: preview))
         }
         guard !result.isEmpty else { throw AttachmentExport.ExportError.noData }
         return result
+    }
+
+    @concurrent private static func videoPreview(of file: URL) async -> UIImage? {
+        let generator = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 1024, height: 1024)
+        guard let cgImage = try? await generator.image(at: .zero).image else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     @concurrent private static func preview(of file: URL) async -> UIImage? {
