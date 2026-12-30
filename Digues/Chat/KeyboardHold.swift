@@ -79,6 +79,7 @@ import SwiftUI
                 if !pinned, panelShown, handover {
                     // An app switch interrupted sticker-to-keyboard handover before didShow; rearm fallback.
                     release?.cancel()
+                    generation += 1
                     let generation = self.generation
                     let sleep = self.sleep
                     release = Task { [weak self] in
