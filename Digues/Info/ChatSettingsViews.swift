@@ -321,19 +321,35 @@ struct DisappearingMessagesView: View {
     }
 }
 
-/// Chat Info → Encryption: core's report with both fingerprints, to read and copy.
+/// Chat Info → Encryption: emoji key comparison (for 1:1 chats) and core's full report with fingerprints, to read and copy.
 struct EncryptionInfoView: View {
-    /// Core's report (`get_contact_encryption_info`), loaded before the screen is pushed.
+    /// Core's report (`get_contact_encryption_info` or `get_chat_encryption_info`), loaded before the screen is pushed.
     let details: String
+    /// Parsed 1:1 emoji code, when both fingerprints are present.
+    let keyComparison: MessageKeyComparison.Result?
     @Environment(\.diguesTheme) private var theme
 
     var body: some View {
         List {
             Group {
-                Text(details)
-                    .font(.system(.footnote, design: .monospaced))
-                    .foregroundStyle(theme.list.primaryText)
-                    .textSelection(.enabled)
+                if let keyComparison {
+                    Section {
+                        MessageKeyEmojiGrid(emojiCode: keyComparison.emojiCode)
+                            .padding(.vertical, 6)
+                    } header: {
+                        Text("Compare Message Keys")
+                    } footer: {
+                        Text(
+                            "Ask your contact to open Encryption. Compare the emojis in order in person or over a separate trusted channel."
+                        )
+                    }
+                }
+                Section {
+                    Text(details)
+                        .font(.system(.footnote, design: .monospaced))
+                        .foregroundStyle(theme.list.primaryText)
+                        .textSelection(.enabled)
+                }
             }
             .listRowBackground(theme.list.blockCardBackground)
         }

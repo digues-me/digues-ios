@@ -37,10 +37,8 @@ extension View {
     }
 }
 
-private struct MessageKeyEmojiCode: View {
-    let result: MessageKeyComparison.Result
-    @State private var showsFingerprints = false
-    @Environment(\.diguesTheme) private var theme
+struct MessageKeyEmojiGrid: View {
+    let emojiCode: String
 
     /// A cell's id is its position in the code: the same emoji may appear twice.
     private struct Cell: Identifiable {
@@ -49,26 +47,36 @@ private struct MessageKeyEmojiCode: View {
     }
 
     private var rows: [[Cell]] {
-        let emojis = result.emojiCode.split(whereSeparator: \.isWhitespace).map(String.init)
+        let emojis = emojiCode.split(whereSeparator: \.isWhitespace).map(String.init)
         let cells = emojis.enumerated().map { Cell(id: $0.offset, emoji: $0.element) }
         return stride(from: 0, to: cells.count, by: 5).map { Array(cells[$0..<min($0 + 5, cells.count)]) }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Grid(horizontalSpacing: 0, verticalSpacing: 10) {
-                ForEach(rows, id: \.first?.id) { row in
-                    GridRow {
-                        ForEach(row) { cell in
-                            Text(verbatim: cell.emoji)
-                                .font(DiguesFont(size: 34))
-                                .frame(maxWidth: .infinity)
-                        }
+        Grid(horizontalSpacing: 0, verticalSpacing: 10) {
+            ForEach(rows, id: \.first?.id) { row in
+                GridRow {
+                    ForEach(row) { cell in
+                        Text(verbatim: cell.emoji)
+                            .font(DiguesFont(size: 34))
+                            .frame(maxWidth: .infinity)
                     }
                 }
             }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: result.emojiCode))
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: emojiCode))
+    }
+}
+
+private struct MessageKeyEmojiCode: View {
+    let result: MessageKeyComparison.Result
+    @State private var showsFingerprints = false
+    @Environment(\.diguesTheme) private var theme
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MessageKeyEmojiGrid(emojiCode: result.emojiCode)
 
             Button {
                 withAnimation(.easeOut(duration: 0.2)) { showsFingerprints.toggle() }

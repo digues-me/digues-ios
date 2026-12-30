@@ -291165,6 +291165,154 @@
           }
         }
       }
+    },
+    "Ask your contact to open Encryption. Compare the emojis in order in person or over a separate trusted channel." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اطلب من جهة الاتصال فتح «التشفير». قارن الرموز التعبيرية بالترتيب وجهًا لوجه أو عبر قناة موثوقة منفصلة."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demana al teu contacte que obri Xifratge. Compareu els emojis en ordre en persona o per un altre canal de confiança."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitte deinen Kontakt, „Verschlüsselung“ zu öffnen. Vergleicht die Emojis der Reihe nach persönlich oder über einen anderen vertrauenswürdigen Kanal."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide a tu contacto que abra Cifrado. Comparad los emojis en orden en persona o por otro canal de confianza."
+          }
+        },
+        "eu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eskatu zure kontaktuari Zifratzea irekitzeko. Alderatu emojiak ordenan aurrez aurre edo konfiantzazko beste kanal baten bidez."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "از مخاطبتان بخواهید «رمزنگاری» را باز کند. ایموجی‌ها را به ترتیب حضوری یا از یک راه مطمئن دیگر مقایسه کنید."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandez à votre contact d’ouvrir Chiffrement. Comparez les émojis dans l’ordre en personne ou via un autre canal de confiance."
+          }
+        },
+        "gl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pídelle ao teu contacto que abra Cifrado. Comparade os emojis en orde en persoa ou por outra canle de confianza."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपने संपर्क से एन्क्रिप्शन खोलने को कहें। व्यक्तिगत रूप से या किसी अन्य विश्वसनीय माध्यम से इमोजी का क्रम मिलाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Minta kontak Anda membuka Enkripsi. Bandingkan urutan emoji secara langsung atau melalui saluran tepercaya lain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiedi al tuo contatto di aprire Crittografia. Confrontate le emoji in ordine di persona o su un altro canale fidato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "相手に「暗号化」を開いてもらい、直接会うか別の信頼できる手段で絵文字を順番に比較してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상대방에게 암호화를 열도록 요청하세요. 직접 만나거나 신뢰할 수 있는 다른 채널을 통해 이모지를 순서대로 비교하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vraag je contact om Versleuteling te openen. Vergelijk de emoji's op volgorde persoonlijk of via een ander vertrouwd kanaal."
+          }
+        },
+        "oc" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandatz a vòstre contacte de dobrir Chifratge. Comparatz los emojis dins l’òrdre en persona o per un autre canal de fisança."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poproś kontakt o otwarcie opcji Szyfrowanie. Porównaj kolejność emoji osobiście lub przez inny zaufany kanał."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Peça ao seu contacto para abrir Encriptação. Comparem os emojis por ordem pessoalmente ou através de outro canal de confiança."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roagă-ți contactul să deschidă Criptare. Comparați emoji-urile în ordine, față în față sau printr-un alt canal de încredere."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попросите собеседника открыть «Шифрование». Сравните эмодзи по порядку лично или по другому доверенному каналу."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kişinizden Şifreleme bölümünü açmasını isteyin. Emojileri sırayla yüz yüze veya ayrı bir güvenilir kanal üzerinden karşılaştırın."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Попросіть співрозмовника відкрити «Шифрування». Порівняйте емодзі по порядку особисто або через інший надійний канал."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhờ liên hệ của bạn mở Mã hóa. Đối chiếu các emoji theo đúng thứ tự khi gặp trực tiếp hoặc qua một kênh đáng tin cậy khác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请让对方打开“加密”。当面或通过其他可信渠道按顺序核对这些表情符号。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請你的聯絡人開啟「加密」，並當面或透過其他可信任的管道依序核對這些表情符號。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

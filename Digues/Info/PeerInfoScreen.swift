@@ -45,8 +45,6 @@ struct PeerInfoScreen: View {
     @State private var addressesExpanded = false
     @AccessibilityFocusState private var focusedAddress: String?
     @State private var showsPastMembers = false
-    @State private var keyComparison: MessageKeyComparisonAlert?
-    @State private var keyComparisonTask: Task<Void, Never>?
     @State private var openChatTask: Task<Void, Never>?
     @AppStorage(NotificationPreferences.silentChatsKey, store: NotificationPreferences.store) private var silentChats = ""
     @AppStorage(NotificationPreferences.enabledKey, store: NotificationPreferences.store) private var notificationsEnabled = true
@@ -284,7 +282,6 @@ struct PeerInfoScreen: View {
                 addMembers($0)
             }
         }
-        .compareMessageKeysAlert($keyComparison)
         .alert("Members", isPresented: Binding(get: { memberError != nil }, set: { if !$0 { memberError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -304,7 +301,6 @@ struct PeerInfoScreen: View {
         }
         .onDisappear {
             openChatTask?.cancel()
-            keyComparisonTask?.cancel()
         }
     }
 
@@ -1013,12 +1009,6 @@ struct PeerInfoScreen: View {
                         showEncryption()
                     }
                 }
-                if sharedGroupsPeer != nil {
-                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
-                    settingsRow("Compare Message Keys", value: "") {
-                        compareMessageKeys()
-                    }
-                }
             }
             .background(
                 theme.list.blockCardBackground,
@@ -1172,7 +1162,8 @@ struct PeerInfoScreen: View {
             defer { loadingEncryption = false }
             do {
                 let details = try await store.encryptionInfo(contactId: contactId)
-                router?.push(EncryptionInfoView(details: details))
+                let keyComparison = contactId != nil ? MessageKeyComparison.result(fromEncryptionInfo: details) : nil
+                router?.push(EncryptionInfoView(details: details, keyComparison: keyComparison))
             } catch {
                 encryptionError = error.localizedDescription
             }
@@ -1445,16 +1436,6 @@ struct PeerInfoScreen: View {
         .frame(minHeight: 56)
         .background(theme.list.blockCardBackground)
         .accessibilityElement(children: .combine)
-    }
-
-    private func compareMessageKeys() {
-        guard let contactId = sharedGroupsPeer, keyComparisonTask == nil else { return }
-        keyComparisonTask = Task {
-            defer { keyComparisonTask = nil }
-            let details = try? await store.encryptionInfo(contactId: contactId)
-            guard !Task.isCancelled else { return }
-            keyComparison = MessageKeyComparisonAlert(details.flatMap(MessageKeyComparison.result(fromEncryptionInfo:)))
-        }
     }
 
     private func openProfile(contactId: Int) {
