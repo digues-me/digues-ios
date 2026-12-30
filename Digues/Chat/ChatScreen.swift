@@ -183,18 +183,13 @@ private struct ChatScreenContent: View {
     }
 
     private var latestIncomingMessageId: Int? {
-        for item in store.historyItems.reversed() {
-            if case .message(let msg, _, _, _, _, _, _, _, _) = item, !msg.isOutgoing {
-                return msg.id
-            }
-        }
-        return nil
+        TypingBubbleController.latestIncomingMessageId(in: store.historyItems)
     }
 
     private var displayedHistoryItems: [HistoryItem] {
         let base = store.historyItems
         guard typingBubble.shouldDisplay(latestIncomingMessageId: latestIncomingMessageId),
-            !store.hasNewer, store.unreadBoundaryId == nil
+            !store.hasNewer
         else {
             return base
         }
@@ -203,7 +198,8 @@ private struct ChatScreenContent: View {
 
     private var typingSignalKey: String {
         let kind = activePresence?.kind.rawValue ?? "none"
-        return "\(kind):\(latestIncomingMessageId ?? 0)"
+        let receivedAt = activePresence?.receivedAt.timeIntervalSinceReferenceDate ?? 0
+        return "\(kind):\(receivedAt):\(latestIncomingMessageId ?? 0):\(store.hasLoadedHistory)"
     }
 
     private var chatContent: some View {

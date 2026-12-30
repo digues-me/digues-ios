@@ -51,6 +51,7 @@ import Observation
     private struct LocalActivity: Equatable {
         let kind: PresenceKind
         let ttlMs: Int
+        let expiresAt: Date
     }
 
     private var activeByChat: [ChatKey: ActivePresence] = [:]
@@ -461,7 +462,8 @@ import Observation
         }
 
         let currentTime = now()
-        localActivityByChat[chatKey] = LocalActivity(kind: kind, ttlMs: ttlMs)
+        localActivityByChat[chatKey] = LocalActivity(
+            kind: kind, ttlMs: ttlMs, expiresAt: currentTime.addingTimeInterval(Double(ttlMs) / 1_000.0))
         if let last = lastPublishedByChat[chatKey], last.kind == kind,
             currentTime.timeIntervalSince(last.at) < throttle
         {
@@ -480,7 +482,10 @@ import Observation
                         self.localActivityByChat[chatKey]?.kind == kind,
                         let currentAnchor = self.anchorMsgIdByChat[chatKey]
                     else { return }
-                    self.lastPublishedByChat[chatKey] = (kind, self.now())
+                    let refreshedAt = self.now()
+                    self.localActivityByChat[chatKey] = LocalActivity(
+                        kind: kind, ttlMs: ttlMs, expiresAt: refreshedAt.addingTimeInterval(Double(ttlMs) / 1_000.0))
+                    self.lastPublishedByChat[chatKey] = (kind, refreshedAt)
                     self.enqueueSend(chatKey: chatKey, anchorId: currentAnchor, kind: kind, ttlMs: ttlMs)
                 }
             }
@@ -1125,7 +1130,11 @@ import Observation
             if !binding.isBot {
                 enqueueOnline(chatKey: binding.chatKey, anchorId: messageId, isActive: true)
                 if let local = localActivityByChat[binding.chatKey] {
-                    enqueueSend(chatKey: binding.chatKey, anchorId: messageId, kind: local.kind, ttlMs: local.ttlMs)
+                    if currentTime < local.expiresAt {
+                        enqueueSend(chatKey: binding.chatKey, anchorId: messageId, kind: local.kind, ttlMs: local.ttlMs)
+                    } else {
+                        localActivityByChat.removeValue(forKey: binding.chatKey)
+                    }
                 }
             }
             return

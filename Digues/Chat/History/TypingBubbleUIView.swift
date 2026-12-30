@@ -9,29 +9,62 @@ import UIKit
 
     private(set) var isVisible = false
     private(set) var baselineIncomingId: Int?
+    @ObservationIgnored private let showHysteresisMs: Int
+    @ObservationIgnored private let postIdleHoldMs: Int
+    @ObservationIgnored private let sleep: @Sendable (Duration) async throws -> Void
     @ObservationIgnored private var initialized = false
+    @ObservationIgnored private var suppressedPresenceAt: Date?
+    @ObservationIgnored private var generation: UInt64 = 0
     @ObservationIgnored private var pendingTask: Task<Void, Never>?
+
+    init(
+        showHysteresisMs: Int = TypingBubbleController.showHysteresisMs,
+        postIdleHoldMs: Int = TypingBubbleController.postIdleHoldMs,
+        sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    ) {
+        self.showHysteresisMs = showHysteresisMs
+        self.postIdleHoldMs = postIdleHoldMs
+        self.sleep = sleep
+    }
+
+    /// Returns the newest visible incoming message id, skipping hidden `.service` rows such as Live Status anchors.
+    nonisolated static func latestIncomingMessageId(in items: [HistoryItem]) -> Int? {
+        for item in items.reversed() {
+            if case .message(let msg, _, _, _, _, _, _, _, _) = item, !msg.isOutgoing {
+                return msg.id
+            }
+        }
+        return nil
+    }
 
     /// Synchronous visibility check used by `displayedHistoryItems` so `.typing` never coexists
     /// for even a single frame with a newly arrived incoming message.
     func shouldDisplay(latestIncomingMessageId: Int?) -> Bool {
         guard isVisible else { return false }
-        if let latest = latestIncomingMessageId, latest != baselineIncomingId {
+        if initialized, let latest = latestIncomingMessageId, latest != baselineIncomingId {
             return false
         }
         return true
     }
 
-    func update(presence: PresenceStore.ActivePresence?, latestIncomingMessageId: Int?) {
-        if !initialized {
-            initialized = true
-            baselineIncomingId = latestIncomingMessageId
-        } else if latestIncomingMessageId != nil && latestIncomingMessageId != baselineIncomingId {
-            baselineIncomingId = latestIncomingMessageId
-            pendingTask?.cancel()
-            pendingTask = nil
-            isVisible = false
-            return
+    func update(
+        presence: PresenceStore.ActivePresence?,
+        latestIncomingMessageId: Int?,
+        isHistoryLoaded: Bool = true
+    ) {
+        if isHistoryLoaded {
+            if !initialized {
+                initialized = true
+                baselineIncomingId = latestIncomingMessageId
+            } else if latestIncomingMessageId != nil && latestIncomingMessageId != baselineIncomingId {
+                baselineIncomingId = latestIncomingMessageId
+                generation &+= 1
+                pendingTask?.cancel()
+                pendingTask = nil
+                isVisible = false
+                suppressedPresenceAt = presence?.receivedAt
+                return
+            }
         }
 
         let wantsTyping: Bool
@@ -47,37 +80,47 @@ import UIKit
         }
 
         if wantsTyping {
+            if let suppressed = suppressedPresenceAt, let receivedAt = presence?.receivedAt, receivedAt <= suppressed {
+                return
+            }
+            suppressedPresenceAt = nil
             if isVisible {
                 pendingTask?.cancel()
                 pendingTask = nil
                 return
             }
             guard pendingTask == nil else { return }
-            let capturedBaseline = baselineIncomingId
+            let capturedGeneration = generation
+            let delayMs = showHysteresisMs
+            let sleep = sleep
             pendingTask = Task { [weak self] in
                 do {
-                    try await Task.sleep(for: .milliseconds(Self.showHysteresisMs))
+                    try await sleep(.milliseconds(delayMs))
                 } catch {
                     return
                 }
-                guard let self, self.baselineIncomingId == capturedBaseline else { return }
+                guard let self, !Task.isCancelled, self.generation == capturedGeneration else { return }
                 self.pendingTask = nil
                 self.isVisible = true
             }
         } else {
+            suppressedPresenceAt = nil
             if !isVisible {
                 pendingTask?.cancel()
                 pendingTask = nil
                 return
             }
             pendingTask?.cancel()
+            let capturedGeneration = generation
+            let delayMs = postIdleHoldMs
+            let sleep = sleep
             pendingTask = Task { [weak self] in
                 do {
-                    try await Task.sleep(for: .milliseconds(Self.postIdleHoldMs))
+                    try await sleep(.milliseconds(delayMs))
                 } catch {
                     return
                 }
-                guard let self else { return }
+                guard let self, !Task.isCancelled, self.generation == capturedGeneration else { return }
                 self.pendingTask = nil
                 self.isVisible = false
             }
@@ -85,11 +128,17 @@ import UIKit
     }
 
     func reset() {
+        generation &+= 1
         pendingTask?.cancel()
         pendingTask = nil
         isVisible = false
         initialized = false
         baselineIncomingId = nil
+        suppressedPresenceAt = nil
+    }
+
+    func awaitPendingTaskForTesting() async {
+        await pendingTask?.value
     }
 }
 

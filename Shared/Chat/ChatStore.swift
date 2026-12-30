@@ -15,6 +15,7 @@ final class ChatStore {
     private(set) var messages: [ChatMessage] = [] {
         didSet { historyItemsRevision += 1 }
     }
+    private(set) var hasLoadedHistory = false
     private(set) var error: String?
     /// The other person in a one-to-one chat, for "last seen" and peer info.
     private(set) var peer: PeerContact?
@@ -1680,6 +1681,7 @@ final class ChatStore {
             // Publish pinned and messages together so the pinned bar never shifts the history after frame 0.
             if let resolvedPins { pinned = resolvedPins }
             messages = loaded + sending
+            hasLoadedHistory = true
             rebuildGroupAvatarPalette()
             historyReadError = nil
             error = nil
