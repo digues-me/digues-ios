@@ -70,7 +70,10 @@ enum MessageSave {
 
         let picker = ExportDocumentPicker(forExporting: [prepared.url], asCopy: true)
         let cleanup = ExportCleanupDelegate(folder: prepared.folder)
-        picker.onCleanup = { cleanup.cleanup(picker) }
+        picker.onCleanup = { [weak picker] in
+            guard let picker else { return }
+            cleanup.cleanup(picker)
+        }
         picker.delegate = cleanup
         ExportCleanupDelegate.retain(cleanup, for: picker)
         presenter.present(picker, animated: true)

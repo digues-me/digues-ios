@@ -175,22 +175,23 @@ final class FormSheetViewController: UITableViewController {
         self.onDismiss = onDismiss
         super.init(style: .insetGrouped)
 
-        if let saved = FormStore.shared.draft(accountId: accountId, messageId: messageId) {
-            self.values = saved
-        } else {
-            for field in snapshot.fields {
-                switch field.kind {
-                case .text(_, _, _, let def):
-                    if let def { self.values[field.id] = .text(def) }
-                case .number(_, _, _, let def):
-                    if let def { self.values[field.id] = .number(def) }
-                case .toggle(let def):
-                    self.values[field.id] = .toggle(def)
-                case .choice(_, _, let def):
-                    if let def { self.values[field.id] = .choice(def) }
-                case .date(_, _, _, let def):
-                    if let def { self.values[field.id] = .date(def) }
-                }
+        let saved = FormStore.shared.draft(accountId: accountId, messageId: messageId)
+        for field in snapshot.fields {
+            if let existing = saved?[field.id] {
+                self.values[field.id] = existing
+                continue
+            }
+            switch field.kind {
+            case .text(_, _, _, let def):
+                if let def { self.values[field.id] = .text(def) }
+            case .number(_, _, _, let def):
+                if let def { self.values[field.id] = .number(def) }
+            case .toggle(let def):
+                self.values[field.id] = .toggle(def)
+            case .choice(_, _, let def):
+                if let def { self.values[field.id] = .choice(def) }
+            case .date(_, _, _, let def):
+                if let def { self.values[field.id] = .date(def) }
             }
         }
     }

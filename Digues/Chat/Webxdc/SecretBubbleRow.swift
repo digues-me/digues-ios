@@ -18,6 +18,7 @@ struct SecretBubbleRow<Meta: View>: View {
     @State private var values: [String: String] = [:]
     @State private var revealedFields: Set<String> = []
     @State private var isSubmitting = false
+    @State private var expiredTick = false
 
     private var isOutgoing: Bool { message.isOutgoing }
     private var primaryText: Color { isOutgoing ? theme.bubbles.outgoingText : theme.bubbles.incomingText }
@@ -29,7 +30,9 @@ struct SecretBubbleRow<Meta: View>: View {
 
     var body: some View {
         if let snapshot = state.snapshot {
-            let isExpiredNow = snapshot.state == .open && Int(Date().timeIntervalSince1970) >= snapshot.expiresAt
+            let isExpiredNow =
+                snapshot.state == .open
+                && (expiredTick || Int(Date().timeIntervalSince1970) >= snapshot.expiresAt)
             let isTerminal = snapshot.state != .open || isExpiredNow
             Group {
                 if isTerminal {
@@ -41,6 +44,16 @@ struct SecretBubbleRow<Meta: View>: View {
             .padding(.horizontal, 5)
             .frame(minWidth: Self.minimumWidth(for: maxWidth))
             .transaction { $0.animation = nil }
+            .task(id: snapshot.expiresAt) {
+                guard snapshot.state == .open else { return }
+                let remaining = Double(snapshot.expiresAt) - Date().timeIntervalSince1970
+                if remaining > 0 {
+                    do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+                }
+                expiredTick = true
+                values.removeAll()
+                revealedFields.removeAll()
+            }
             .onChange(of: snapshot.state) { _, newState in
                 if newState != .open {
                     values.removeAll()
