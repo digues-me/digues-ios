@@ -11,11 +11,13 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     let schema: Int
     let type: String
     let version: Int
+    let aspectRatio: Double?
 
     private struct RawManifest: Decodable {
         let schema: Int
         let type: String
         let version: Int
+        let aspectRatio: Double?
     }
 
     nonisolated static func parse(_ data: Data) -> WebxdcNativeManifest? {
@@ -26,7 +28,12 @@ struct WebxdcNativeManifest: Sendable, Equatable {
             isValidType(raw.type),
             raw.version >= 1
         else { return nil }
-        return WebxdcNativeManifest(schema: raw.schema, type: raw.type, version: raw.version)
+        return WebxdcNativeManifest(
+            schema: raw.schema,
+            type: raw.type,
+            version: raw.version,
+            aspectRatio: raw.aspectRatio
+        )
     }
 
     nonisolated static func read(from archive: StickerPackArchive) -> WebxdcNativeManifest? {
@@ -59,12 +66,27 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
     case assistantTaskV1
     case secretV1
     case formV1
+    case htmlV1(aspectRatio: Double)
+
+    /// Supported `(type, versions)` advertised to 1:1 bots via `capabilities` v1.
+    nonisolated static let advertisedControls: [String: [Int]] = [
+        "ask": [1],
+        "assistant-task": [1],
+        "bot-config": [1],
+        "presence": [1],
+        "bot-avatar": [1],
+        "secret": [1],
+        "form": [1],
+        "html": [1],
+    ]
 
     enum TrustRule: Sendable, Equatable {
         /// Incoming message in a 1:1 chat with a bot (`isBot == true`).
         case singleAuthorityBot
         /// Ephemeral presence channel attached to a 1:1 chat (bot-only kinds/labels still gated by `isPeerBot`).
         case presenceChannel
+        /// Static read-only card fixed in the message zip; allowed in any accepted chat (never contact requests).
+        case acceptedChat
     }
 
     nonisolated var trustRule: TrustRule {
@@ -72,6 +94,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         case .askV1, .botAvatarV1, .botConfigV1, .assistantTaskV1, .secretV1, .formV1:
             .singleAuthorityBot
         case .presenceV1: .presenceChannel
+        case .htmlV1: .acceptedChat
         }
     }
 
@@ -79,7 +102,7 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
     nonisolated var isSilent: Bool {
         switch self {
         case .presenceV1, .botAvatarV1, .botConfigV1: true
-        case .askV1, .assistantTaskV1, .secretV1, .formV1: false
+        case .askV1, .assistantTaskV1, .secretV1, .formV1, .htmlV1: false
         }
     }
 
@@ -93,6 +116,9 @@ enum WebxdcNativeType: Sendable, Equatable, Hashable {
         case ("assistant-task", 1): return .assistantTaskV1
         case ("secret", 1): return .secretV1
         case ("form", 1): return .formV1
+        case ("html", 1):
+            guard let ar = manifest.aspectRatio, ar.isFinite, ar >= 0.5, ar <= 3.0 else { return nil }
+            return .htmlV1(aspectRatio: ar)
         default: return nil
         }
     }
@@ -104,6 +130,19 @@ enum WebxdcNativeTrust {
         let isOutgoing: Bool
         let isOneToOneChat: Bool
         let isPeerBot: Bool
+        let isAcceptedChat: Bool
+
+        nonisolated init(
+            isOutgoing: Bool,
+            isOneToOneChat: Bool,
+            isPeerBot: Bool,
+            isAcceptedChat: Bool = true
+        ) {
+            self.isOutgoing = isOutgoing
+            self.isOneToOneChat = isOneToOneChat
+            self.isPeerBot = isPeerBot
+            self.isAcceptedChat = isAcceptedChat
+        }
     }
 
     nonisolated static func allows(_ type: WebxdcNativeType, in context: Context) -> Bool {
@@ -112,6 +151,8 @@ enum WebxdcNativeTrust {
             return !context.isOutgoing && context.isOneToOneChat && context.isPeerBot
         case .presenceChannel:
             return context.isOneToOneChat
+        case .acceptedChat:
+            return context.isAcceptedChat
         }
     }
 }

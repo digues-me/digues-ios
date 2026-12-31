@@ -1009,6 +1009,9 @@ import Observation
                 "send_webxdc_realtime_advertisement", [chatKey.accountId, messageId], as: CoreNull.self)
             guard activeChatIds.contains(chatKey), anchorMsgIdByChat[chatKey] == messageId else { return }
             advertisedAtByMessage[msgKey] = now()
+            if isBot && !isGroup {
+                await sendCapabilitiesNow(client: client, chatKey: chatKey, anchorId: messageId)
+            }
         } catch {
             return
         }
@@ -1031,6 +1034,9 @@ import Observation
                     self.anchorMsgIdByChat[chatKey] == messageId
                 else { return }
                 self.advertisedAtByMessage[msgKey] = self.now()
+                if isBot && !isGroup {
+                    await self.sendCapabilitiesNow(client: client, chatKey: chatKey, anchorId: messageId)
+                }
             } catch {
                 // Keep the previous timestamp so a later sync can retry.
             }
@@ -1123,6 +1129,33 @@ import Observation
         let seq = seqByChat[chatKey] ?? 0
         seqByChat[chatKey] = seq &+ 1
         guard let body = LivePresence.encodePayload(kind: kind, ttlMs: ttlMs, from: selfTag),
+            let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
+        else { return }
+        _ = try? await client.request(
+            "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+    }
+
+    /// Advertises advisory native control support over the 1:1 bot's `.presence.xdc` realtime topic.
+    private func sendCapabilitiesNow(
+        client: any CoreClient, chatKey: ChatKey, anchorId: Int
+    ) async {
+        struct CapabilitiesPayload: Encodable {
+            let v: Int
+            let t: String
+            let controls: [String: [Int]]
+            let ttlMs: Int
+        }
+        let sid = sidByChat[chatKey] ?? Self.randomSidHex()
+        sidByChat[chatKey] = sid
+        let seq = seqByChat[chatKey] ?? 0
+        seqByChat[chatKey] = seq &+ 1
+        let payload = CapabilitiesPayload(
+            v: 1,
+            t: "capabilities",
+            controls: WebxdcNativeType.advertisedControls,
+            ttlMs: 300_000
+        )
+        guard let body = try? JSONEncoder().encode(payload),
             let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
         else { return }
         _ = try? await client.request(

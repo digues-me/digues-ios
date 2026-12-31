@@ -9,9 +9,11 @@ struct WebxdcBubbleRow<Meta: View>: View {
     @ViewBuilder let meta: Meta
     @Environment(\.diguesTheme) private var theme
     @Environment(\.chatActions) private var actions
+    @State private var isWaitingForAttachment = false
 
     private var isOutgoing: Bool { message.isOutgoing }
     private var state: String { message.downloadState ?? "Done" }
+    private var isDownloading: Bool { state == "InProgress" }
     private var needsDownload: Bool { state == "Available" || state == "Failure" }
     private var info: WebxdcInfo? { WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id) }
 
@@ -51,7 +53,7 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return info?.summary ?? String(localized: "App")
     }
     private var buttonTitle: LocalizedStringKey {
-        if state == "InProgress" { return "Downloading…" }
+        if isDownloading { return isWaitingForAttachment ? "Waiting for attachment" : "Downloading…" }
         if needsDownload { return "Download" }
         if isStickerPack {
             switch stickerPack {
@@ -118,7 +120,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return WebxdcNativeTrust.Context(
             isOutgoing: message.isOutgoing,
             isOneToOneChat: isBotDirect,
-            isPeerBot: isBotDirect
+            isPeerBot: isBotDirect,
+            isAcceptedChat: actions.isAcceptedChat()
         )
     }
 
@@ -184,6 +187,15 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return reduced
     }
 
+    private var nativeHtmlAspectRatio: Double? {
+        guard !needsDownload, state != "InProgress", message.file != nil,
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id),
+            case .htmlV1(let aspectRatio) = nativeType,
+            WebxdcNativeTrust.allows(nativeType, in: nativeTrustContext)
+        else { return nil }
+        return aspectRatio
+    }
+
     var body: some View {
         Group {
             if let info, let pollState, !needsDownload, state != "InProgress" {
@@ -220,6 +232,17 @@ struct WebxdcBubbleRow<Meta: View>: View {
             } else if let nativeFormState {
                 FormBubbleRow(
                     message: message, state: nativeFormState, maxWidth: maxWidth, showsMeta: showsMeta
+                ) {
+                    meta
+                }
+                .id(message.id)
+            } else if let nativeHtmlAspectRatio {
+                HtmlCardBubbleRow(
+                    message: message,
+                    aspectRatio: nativeHtmlAspectRatio,
+                    info: info,
+                    maxWidth: maxWidth,
+                    showsMeta: showsMeta
                 ) {
                     meta
                 }
@@ -269,6 +292,9 @@ struct WebxdcBubbleRow<Meta: View>: View {
         .task(id: stickerCatalogKey) {
             if stickerCatalogKey != nil { await actions.loadStickerCatalog(message) }
         }
+        .trackAttachmentDownloadWait(
+            accountId: actions.accountId, messageId: message.id, isDownloading: isDownloading,
+            isWaiting: $isWaitingForAttachment)
     }
 
     private var genericBubble: some View {
@@ -373,5 +399,8 @@ struct WebxdcBubbleRow<Meta: View>: View {
         .background(checked ? control.opacity(0.16) : control, in: .capsule)
     }
 
-    private func open() { needsDownload ? actions.download(message) : actions.openWebxdc(message) }
+    private func open() {
+        guard !isDownloading else { return }
+        needsDownload ? actions.download(message) : actions.openWebxdc(message)
+    }
 }

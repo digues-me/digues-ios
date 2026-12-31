@@ -161,6 +161,7 @@ private struct ChatScreenContent: View {
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
+        initialActions.isAcceptedChat = { [weak store] in store?.chat?.isContactRequest != true }
         initialActions.chatInfo = { [weak store] in store?.chat }
         initialActions.chatSeed = { seed }
         initialActions.requestBotConfig = { [weak store] in
