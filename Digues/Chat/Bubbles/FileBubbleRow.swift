@@ -7,9 +7,11 @@ struct FileBubbleRow<Meta: View>: View {
     @ViewBuilder let meta: Meta
     @Environment(\.diguesTheme) private var theme
     @Environment(\.chatActions) private var actions
+    @State private var isWaitingForAttachment = false
 
     private var isOutgoing: Bool { message.isOutgoing }
     private var state: String { message.downloadState ?? "Done" }
+    private var isDownloading: Bool { state == "InProgress" }
     private var needsDownload: Bool { state == "Available" || state == "Failure" }
 
     var body: some View {
@@ -37,13 +39,22 @@ struct FileBubbleRow<Meta: View>: View {
         .padding(.leading, 3)
         .padding(.trailing, -1)
         .contentShape(Rectangle())
-        .onTapGesture { needsDownload ? actions.download(message) : actions.openFile(message) }
+        .onTapGesture {
+            guard !isDownloading else { return }
+            needsDownload ? actions.download(message) : actions.openFile(message)
+        }
+        .trackAttachmentDownloadWait(
+            accountId: actions.accountId, messageId: message.id, isDownloading: isDownloading,
+            isWaiting: $isWaitingForAttachment
+        )
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
 
     private var description: String? {
-        if state == "InProgress" { return FileTextLayout.downloadingLabel }
+        if isDownloading {
+            return isWaitingForAttachment ? String(localized: "Waiting for attachment") : FileTextLayout.downloadingLabel
+        }
         return BubbleFormat.fileSize(message.fileBytes) ?? (message.viewType == "Webxdc" ? String(localized: "App") : nil)
     }
 
@@ -79,10 +90,12 @@ struct FileBubbleRow<Meta: View>: View {
 private struct FileTextLayout: Layout {
     let hasFileSize: Bool
     static let downloadingLabel = String(localized: "Downloading…")
+    static let waitingLabel = String(localized: "Waiting for attachment")
 
-    // Reserve a pair of byte counts, or the download label when the message carries no size.
-    private static let transferWidth = labelWidth("888.8 MB / 888.8 MB")
-    private static let unknownSizeWidth = labelWidth(downloadingLabel)
+    // Reserve enough width for transfer counts or the waiting label so the bubble never shifts after 15 s.
+    private static let waitingWidth = labelWidth(waitingLabel)
+    private static let transferWidth = max(labelWidth("888.8 MB / 888.8 MB"), waitingWidth)
+    private static let unknownSizeWidth = max(labelWidth(downloadingLabel), waitingWidth)
 
     private static func labelWidth(_ text: String) -> CGFloat {
         let font = DiguesSystemFont.uiFont(size: 13, weight: .regular, monospacedDigit: true)

@@ -45,6 +45,8 @@ final class ChatStore {
     private var fragmentFile: URL { draftDirectory.appending(path: "\(accountId).\(chatId).quote.json") }
     /// Message ids already requested for automatic download in this open chat (deduplicates across scrolls and avoids retrying failures).
     @ObservationIgnored private var prefetchedMediaIds: Set<Int> = []
+    /// Message ids with a manual `download_full_message` RPC currently in flight (deduplicates rapid taps).
+    @ObservationIgnored private var downloadingMediaIds: Set<Int> = []
     @ObservationIgnored private var prefetchMediaQueue: [ChatMessage] = []
     @ObservationIgnored private var prefetchMediaTask: Task<Void, Never>?
     @ObservationIgnored private var prefetchMediaGeneration: UInt64 = 0
@@ -1338,6 +1340,9 @@ final class ChatStore {
     }
 
     func download(_ message: ChatMessage) async {
+        guard message.downloadState == "Available" || message.downloadState == "Failure" else { return }
+        guard downloadingMediaIds.insert(message.id).inserted else { return }
+        defer { downloadingMediaIds.remove(message.id) }
         prefetchedMediaIds.insert(message.id)
         _ = await perform { try await client.downloadFullMessage(accountId: accountId, messageId: message.id) }
     }

@@ -9,6 +9,7 @@ struct VoiceMessageView: View {
     @Environment(\.chatActions) private var actions
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var envelope: VoiceEnvelope?
+    @State private var isWaitingForAttachment = false
     private let transcripts = VoiceTranscripts.shared
 
     init(
@@ -23,6 +24,7 @@ struct VoiceMessageView: View {
     }
 
     private var url: URL? { message.file.map { URL(fileURLWithPath: $0) } }
+    private var isDownloading: Bool { (message.downloadState ?? "Done") == "InProgress" }
     private var transcriptKey: VoiceTranscripts.Key? { url.map { .init(file: $0, messageID: message.id) } }
     private var duration: Double {
         if let ms = message.duration, ms > 0 { return Double(ms) / 1000 }
@@ -44,7 +46,13 @@ struct VoiceMessageView: View {
                 secondary: message.isOutgoing ? theme.bubbles.outgoingSecondaryText : theme.bubbles.incomingSecondaryText,
                 inactive: theme.voiceInactive(outgoing: message.isOutgoing),
                 waveformTrailing: canTranscribe ? 34 : 0,
+                isDownloading: url == nil && isDownloading,
+                isWaitingForAttachment: url == nil && isDownloading && isWaitingForAttachment,
                 requestDownload: { actions.download(message) }
+            )
+            .trackAttachmentDownloadWait(
+                accountId: actions.accountId, messageId: message.id, isDownloading: url == nil && isDownloading,
+                isWaiting: $isWaitingForAttachment
             )
             .frame(height: 38)
             .overlay(alignment: .topTrailing) {
@@ -150,6 +158,8 @@ struct VoicePlayerRow: View {
     var buttonDiameter: CGFloat = 44
     var inactive: Color?
     var waveformTrailing: CGFloat = 0
+    var isDownloading = false
+    var isWaitingForAttachment = false
     var requestDownload: () -> Void = {}
     private let playback = VoicePlayback.shared
     @State private var scrubbing = false
@@ -164,22 +174,34 @@ struct VoicePlayerRow: View {
             Button {
                 if let file {
                     do { try playback.toggle(file, messageID: messageID, sender: sender) } catch { failed = true }
-                } else {
+                } else if !isDownloading {
                     requestDownload()
                 }
             } label: {
-                Image(systemName: file == nil ? "arrow.down" : selected && playback.playing ? "pause.fill" : "play.fill")
-                    .font(.system(size: 20, weight: .semibold))
-                    .offset(x: file != nil && !(selected && playback.playing) ? 1 : 0)
-                    .foregroundStyle(glyph)
-                    .frame(width: buttonDiameter, height: buttonDiameter)
-                    .background(tint, in: Circle())
+                Group {
+                    if file == nil, isDownloading {
+                        ProgressView().tint(glyph)
+                    } else {
+                        Image(systemName: file == nil ? "arrow.down" : selected && playback.playing ? "pause.fill" : "play.fill")
+                            .font(.system(size: 20, weight: .semibold))
+                            .offset(x: file != nil && !(selected && playback.playing) ? 1 : 0)
+                            .foregroundStyle(glyph)
+                    }
+                }
+                .frame(width: buttonDiameter, height: buttonDiameter)
+                .background(tint, in: Circle())
             }
             .padding(.leading, 3)
             .buttonStyle(.plain)
             .accessibilityLabel(
                 file == nil
-                    ? "Download voice message" : selected && playback.playing ? "Pause voice message" : "Play voice message")
+                    ? (isDownloading
+                        ? (isWaitingForAttachment
+                            ? String(localized: "Waiting for attachment") : String(localized: "Downloading…"))
+                        : String(localized: "Download voice message"))
+                    : selected && playback.playing
+                        ? String(localized: "Pause voice message")
+                        : String(localized: "Play voice message"))
 
             VStack(alignment: .leading, spacing: 3) {
                 GeometryReader { geometry in
@@ -212,9 +234,16 @@ struct VoicePlayerRow: View {
                     guard total > 0 else { return }
                     seek((current + (direction == .increment ? 5 : -5)) / total)
                 }
-                Text(BubbleFormat.duration(seconds: selected ? current : total))
-                    .font(DiguesSystemFont.font(size: 11, monospacedDigit: true))
-                    .foregroundStyle(secondary)
+                if file == nil, isDownloading, isWaitingForAttachment {
+                    Text("Waiting for attachment")
+                        .font(DiguesSystemFont.font(size: 11))
+                        .foregroundStyle(secondary)
+                        .lineLimit(1)
+                } else {
+                    Text(BubbleFormat.duration(seconds: selected ? current : total))
+                        .font(DiguesSystemFont.font(size: 11, monospacedDigit: true))
+                        .foregroundStyle(secondary)
+                }
             }
             .frame(height: 36, alignment: .top)
         }

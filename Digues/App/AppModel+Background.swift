@@ -2,6 +2,30 @@ import Chatmail
 import UIKit
 import UserNotifications
 
+/// Holds a single `UIBackgroundTaskIdentifier` while foreground IO drains pending SMTP sends before `stop_io`.
+@MainActor
+final class BackgroundDrainHandle {
+    private var taskId: UIBackgroundTaskIdentifier = .invalid
+    private(set) var isExpired = false
+
+    init() {
+        taskId = UIApplication.shared.beginBackgroundTask(withName: "DrainOutgoingMail") { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.isExpired = true
+                self.end()
+            }
+        }
+    }
+
+    func end() {
+        guard taskId != .invalid else { return }
+        let id = taskId
+        taskId = .invalid
+        UIApplication.shared.endBackgroundTask(id)
+    }
+}
+
 /// Per-reply lock holder so a background task's expiry or cleanup can only release its own `CoreIOLock` descriptor.
 @MainActor
 private final class ReplyLockHolder {
@@ -134,6 +158,24 @@ extension AppModel {
             released = true
             onLockRelease(fd)
         }
+    }
+
+    func beginBackgroundSendDrainTask() {
+        guard pendingBackgroundDrainHandle == nil else { return }
+        pendingBackgroundDrainHandle = BackgroundDrainHandle()
+    }
+
+    func takeOrBeginBackgroundSendDrainTask() -> BackgroundDrainHandle {
+        if let existing = pendingBackgroundDrainHandle {
+            pendingBackgroundDrainHandle = nil
+            return existing
+        }
+        return BackgroundDrainHandle()
+    }
+
+    func endPendingBackgroundSendDrainTask() {
+        pendingBackgroundDrainHandle?.end()
+        pendingBackgroundDrainHandle = nil
     }
 
     private func updateBadgeCount(_ client: any CoreClient) async {

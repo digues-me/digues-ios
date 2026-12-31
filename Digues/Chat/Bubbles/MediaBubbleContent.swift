@@ -21,6 +21,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
     @State private var animated: (file: String, image: UIImage)?
     /// File whose still arrived asynchronously after the first frame, to crossfade it in over 0.15 s.
     @State private var asyncLoadedFile: String?
+    @State private var isWaitingForAttachment = false
     @Environment(\.diguesTheme) private var theme
     @Environment(\.hairline) private var hairline
     @Environment(\.chatActions) private var actions
@@ -64,6 +65,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         }
     }
     private var picture: BubbleImageCache.Entry? { BubbleImageCache.entry(entry, for: message.file) }
+    private var isDownloading: Bool { message.downloadState == "InProgress" }
     private var needsDownload: Bool { message.file == nil || ["Available", "Failure"].contains(message.downloadState ?? "Done") }
 
     /// Returns the decoded GIF only when it belongs to the currently displayed GIF message.
@@ -105,6 +107,10 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
             }
         }
         .frame(width: size.width)
+        .trackAttachmentDownloadWait(
+            accountId: actions.accountId, messageId: message.id, isDownloading: needsDownload && isDownloading,
+            isWaiting: $isWaitingForAttachment
+        )
         .task(id: [message.file, String(playsGifs), String(isSpoilerRevealed)]) {
             guard let file = message.file else {
                 animated = nil
@@ -169,9 +175,24 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         .clipShape(clip)
         .overlay {
             if needsDownload {
-                overlayButton(message.downloadState == "InProgress" ? nil : "arrow.down")
+                overlayButton(isDownloading ? nil : "arrow.down")
             } else if !covered, isVideo || (message.viewType == "Gif" && !playsGifs) {
                 overlayButton("play.fill")
+            }
+        }
+        .overlay(alignment: .bottomLeading) {
+            if needsDownload, isDownloading, isWaitingForAttachment, size.width >= 150 {
+                Text("Waiting for attachment")
+                    .font(DiguesTypography.bubbleTimestamp())
+                    .foregroundStyle(theme.bubbles.mediaOverlayPillText)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .padding(.horizontal, 8)
+                    .frame(height: DiguesMetrics.Bubble.mediaOverlayPillHeight)
+                    .background(Capsule().fill(theme.bubbles.mediaOverlayPillBackground))
+                    .padding(DiguesMetrics.Bubble.mediaOverlayPillInset)
+                    .padding(.trailing, !showsFooter && showsTimestamp ? 64 : 0)
+                    .dynamicTypeSize(.large)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -201,7 +222,7 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         .onTapGesture {
             actions.lastBubbleActionAt = CACurrentMediaTime()
             if needsDownload {
-                actions.download(message)
+                if !isDownloading { actions.download(message) }
             } else if concealment == .spoiler && !isSpoilerRevealed {
                 DiguesHaptics.impact(.soft)
                 actions.mediaSpoilers.reveal(accountId: actions.accountId, messageId: message.id)
@@ -215,9 +236,11 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(isVideo ? "Video" : message.viewType == "Gif" ? "GIF" : "Photo")
         .accessibilityValue(
-            concealment == .viewOnce
-                ? (viewed ? String(localized: "Viewed") : String(localized: "View Once"))
-                : (concealment == .spoiler && !isSpoilerRevealed ? String(localized: "Spoiler") : "")
+            needsDownload && isDownloading
+                ? (isWaitingForAttachment ? String(localized: "Waiting for attachment") : String(localized: "Downloading…"))
+                : concealment == .viewOnce
+                    ? (viewed ? String(localized: "Viewed") : String(localized: "View Once"))
+                    : (concealment == .spoiler && !isSpoilerRevealed ? String(localized: "Spoiler") : "")
         )
         .accessibilityAddTraits(viewed || lockedOutgoing ? [] : .isButton)
         .accessibilityAction(named: covered && !viewed && !lockedOutgoing ? String(localized: "Reveal Spoiler") : "") {

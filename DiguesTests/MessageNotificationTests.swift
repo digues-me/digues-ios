@@ -452,6 +452,70 @@ struct MessageNotificationTests {
         CoreIOLock.release(afterHandoff)
     }
 
+    @MainActor @Test func backgroundSendDrainWaitsForConsecutiveFinishedReadsAndHandlesForegroundPauseExpiry() async {
+        // Requires two consecutive `true` reads so flushed status updates / Post-Messages don't slip through.
+        let drainCore = ReplyStubCore()
+        let answers = [false, true, false, true, true]
+        var index = 0
+        drainCore.sendingFinished = false
+        drainCore.onSendingCheck = {
+            let next = index < answers.count ? answers[index] : true
+            index += 1
+            drainCore.sendingFinished = next
+        }
+        let stoppedAfterDrain = await AppModel.drainOutgoingBeforeStop(
+            client: drainCore,
+            shouldKeepRunning: { false },
+            shouldSkipDrain: { false },
+            isExpired: { false },
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(5))
+        #expect(stoppedAfterDrain)
+        #expect(index == 5)
+
+        // Foreground return mid-drain keeps IO running without stopping.
+        let fgCore = ReplyStubCore()
+        fgCore.sendingFinished = false
+        var returnedToForeground = false
+        fgCore.onSendingCheck = { returnedToForeground = true }
+        let stoppedAfterForeground = await AppModel.drainOutgoingBeforeStop(
+            client: fgCore,
+            shouldKeepRunning: { returnedToForeground },
+            shouldSkipDrain: { false },
+            isExpired: { false },
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(5))
+        #expect(!stoppedAfterForeground)
+
+        // Explicit SyncPause skips draining and stops IO immediately without polling.
+        let pauseCore = ReplyStubCore()
+        var pausePolls = 0
+        pauseCore.onSendingCheck = { pausePolls += 1 }
+        let stoppedOnPause = await AppModel.drainOutgoingBeforeStop(
+            client: pauseCore,
+            shouldKeepRunning: { false },
+            shouldSkipDrain: { true },
+            isExpired: { false },
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(5))
+        #expect(stoppedOnPause)
+        #expect(pausePolls == 0)
+
+        // Background task expiry exits the drain immediately so `stop_io` can run.
+        let expiryCore = ReplyStubCore()
+        expiryCore.sendingFinished = false
+        var expired = false
+        expiryCore.onSendingCheck = { expired = true }
+        let stoppedOnExpiry = await AppModel.drainOutgoingBeforeStop(
+            client: expiryCore,
+            shouldKeepRunning: { false },
+            shouldSkipDrain: { false },
+            isExpired: { expired },
+            timeout: .seconds(2),
+            pollInterval: .milliseconds(5))
+        #expect(stoppedOnExpiry)
+    }
+
     @MainActor @Test func shareDeliveryStopsIOOnCancellationAndReleasesLock() async throws {
         let lockFile = FileManager.default.temporaryDirectory.appending(path: "share-cancel-\(UUID()).lock")
         defer { try? FileManager.default.removeItem(at: lockFile) }

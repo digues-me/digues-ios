@@ -857,6 +857,48 @@ struct ChatStoreTests {
         #expect(core.calls("download_full_message") == 1)
     }
 
+    @Test func downloadIgnoresInProgressAndDeduplicatesConcurrentTaps() async throws {
+        let core = FakeChatCore()
+        core.setIds([1, 2, 3])
+        core.setDownloadState(1, "InProgress")
+        core.setDownloadState(2, "Available")
+        core.setDownloadState(3, "Done")
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        await store.loadNow()
+
+        let inProgress = try #require(store.messages.first(where: { $0.id == 1 }))
+        await store.download(inProgress)
+        let done = try #require(store.messages.first(where: { $0.id == 3 }))
+        await store.download(done)
+        #expect(core.calls("download_full_message") == 0)
+        #expect(store.error == nil)
+
+        let available = try #require(store.messages.first(where: { $0.id == 2 }))
+        core.hold("download_full_message#1")
+        let firstTap = Task { await store.download(available) }
+        try await core.waitUntilHeld("download_full_message#1")
+        let secondTap = Task { await store.download(available) }
+        await secondTap.value
+        core.release("download_full_message#1")
+        await firstTap.value
+        #expect(core.calls("download_full_message") == 1)
+    }
+
+    @Test func attachmentDownloadWaitTracksPerProfileThresholdAndClears() {
+        let tracker = AttachmentDownloadWait(threshold: .seconds(15))
+        let t0 = ContinuousClock.now
+        #expect(tracker.remaining(accountId: 1, messageId: 42, now: t0) == .seconds(15))
+        #expect(!tracker.isWaiting(accountId: 1, messageId: 42, now: t0 + .seconds(14)))
+        #expect(tracker.remaining(accountId: 1, messageId: 42, now: t0 + .seconds(10)) == .seconds(5))
+        #expect(tracker.remaining(accountId: 1, messageId: 42, now: t0 + .seconds(15)) == .zero)
+        #expect(tracker.isWaiting(accountId: 1, messageId: 42, now: t0 + .seconds(15)))
+        // Same messageId in another profile stays isolated.
+        #expect(!tracker.isWaiting(accountId: 2, messageId: 42, now: t0 + .seconds(15)))
+
+        tracker.clear(accountId: 1, messageId: 42)
+        #expect(!tracker.isWaiting(accountId: 1, messageId: 42, now: t0 + .seconds(20)))
+    }
+
     @Test func deleteForAllWherePossibleSplitsMixedBatchAndSkipsUnencryptedAndUnloaded() async {
         let core = FakeChatCore()
         core.setIds([1, 2, 3, 4])

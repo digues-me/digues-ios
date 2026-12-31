@@ -66,6 +66,8 @@ final class AppModel {
     #if os(iOS)
         /// Chains background network delivery of quick notification replies so two sends don't contend on `CoreIOLock`.
         @ObservationIgnored var replyDeliveryTask: Task<Void, Never>?
+        /// Background task acquired synchronously on `.background` so iOS doesn't suspend before `reconcileIO` drains SMTP.
+        @ObservationIgnored var pendingBackgroundDrainHandle: BackgroundDrainHandle?
     #endif
     /// The Add Profile sheet of the iPhone, shown over whatever is open.
     var addProfile: AddProfileRequest?
@@ -688,6 +690,16 @@ final class AppModel {
             if scenePhase != .inactive { Task { await MessageNotification.removeQuiet() } }
             if scenePhase == .background {
                 AppDelegate.scheduleICloudBackupTask(hasOptedInProfiles: !ICloudProfile.all().isEmpty)
+                let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
+                if isIORunning, !SyncPause.shared.isOn,
+                    Self.runsIO(
+                        in: scenePhase, inCall: calls.call != nil, sharingLocation: sharing, paused: SyncPause.shared.isOn)
+                        == false
+                {
+                    beginBackgroundSendDrainTask()
+                }
+            } else {
+                endPendingBackgroundSendDrainTask()
             }
         #endif
         if scenePhase == .active, case .ready = phase {
@@ -757,11 +769,75 @@ final class AppModel {
             } else {
                 // The next start connects through the new proxy anyway.
                 reconnecting = []
-                await PresenceStore.shared.suspendAllAndWait()
-                try? await client.stopIOForAllAccounts()
-                isIORunning = false
+                if isIORunning {
+                    #if os(iOS)
+                        let drainHandle = takeOrBeginBackgroundSendDrainTask()
+                        defer { drainHandle.end() }
+                    #endif
+                    await PresenceStore.shared.suspendAllAndWait()
+                    let shouldStop = await Self.drainOutgoingBeforeStop(
+                        client: client,
+                        shouldKeepRunning: {
+                            let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
+                            return Self.runsIO(
+                                in: self.scenePhase, inCall: self.calls.call != nil, sharingLocation: sharing,
+                                paused: SyncPause.shared.isOn) == true
+                        },
+                        shouldSkipDrain: { SyncPause.shared.isOn },
+                        isExpired: {
+                            #if os(iOS)
+                                drainHandle.isExpired
+                            #else
+                                false
+                            #endif
+                        })
+                    guard shouldStop else { return }
+                    // Run uncancelled: `RPCClient.request` checks cancellation at entry and would skip `stop_io`.
+                    await Task { try? await client.stopIOForAllAccounts() }.value
+                    isIORunning = false
+                } else {
+                    #if os(iOS)
+                        endPendingBackgroundSendDrainTask()
+                    #endif
+                    await PresenceStore.shared.suspendAllAndWait()
+                    try? await client.stopIOForAllAccounts()
+                    isIORunning = false
+                }
             }
         }
+    }
+
+    /// Waits for pending SMTP sends (such as a large attachment's Post-Message) to finish before stopping IO.
+    /// Requires two consecutive `is_sending_finished == true` reads so status updates flushed after presence
+    /// suspension have time to enqueue. Returns `true` when IO should still stop, or `false` if the app returned
+    /// to a state that keeps IO running.
+    static func drainOutgoingBeforeStop(
+        client: any CoreClient,
+        shouldKeepRunning: @MainActor () -> Bool,
+        shouldSkipDrain: @MainActor () -> Bool,
+        isExpired: @MainActor () -> Bool,
+        timeout: Duration = .seconds(22),
+        pollInterval: Duration = .milliseconds(300)
+    ) async -> Bool {
+        if shouldKeepRunning() { return false }
+        if shouldSkipDrain() || isExpired() { return true }
+        let deadline = ContinuousClock.now + timeout
+        var consecutiveFinished = 0
+        while ContinuousClock.now < deadline {
+            if shouldKeepRunning() { return false }
+            if shouldSkipDrain() || isExpired() || Task.isCancelled { return true }
+            let finished = (try? await client.request("is_sending_finished", [], as: Bool.self)) == true
+            if shouldKeepRunning() { return false }
+            if shouldSkipDrain() || isExpired() || Task.isCancelled { return true }
+            if finished {
+                consecutiveFinished += 1
+                if consecutiveFinished >= 2 { return true }
+            } else {
+                consecutiveFinished = 0
+            }
+            do { try await Task.sleep(for: pollInterval) } catch { break }
+        }
+        return !shouldKeepRunning()
     }
 
     /// Reconnects one profile so a proxy change takes effect now; core reads the proxy only when it connects.
