@@ -72,13 +72,16 @@ enum HtmlCardModel {
     /// Deterministic spoken-text extraction per `webxdc-native/spec/types/html/v1.md` §4.
     nonisolated static func extractSpokenText(from html: String) -> String {
         guard !html.isEmpty else { return "" }
-        let withoutComments = html
+        let withoutComments =
+            html
             .replacingOccurrences(of: "<!--[\\s\\S]*?-->", with: "", options: .regularExpression)
             .replacingOccurrences(of: "<!doctype\\b[^>]*>", with: "", options: [.regularExpression, .caseInsensitive])
 
-        guard let tokenRe = try? NSRegularExpression(
-            pattern: "<(\\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>|([^<]+)"
-        ) else { return "" }
+        guard
+            let tokenRe = try? NSRegularExpression(
+                pattern: "<(\\/?)([a-zA-Z][a-zA-Z0-9:-]*)([^>]*)>|([^<]+)"
+            )
+        else { return "" }
 
         let skipSubtree: Set<String> = ["head", "script", "style", "template", "noscript"]
         let voidTags: Set<String> = [
@@ -163,7 +166,8 @@ enum HtmlCardModel {
         let joined = chunks.joined()
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
-        let normalized = joined
+        let normalized =
+            joined
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { line in
                 line.replacingOccurrences(of: "[ \\t\\u{000C}\\u{000B}]+", with: " ", options: .regularExpression)
@@ -172,12 +176,14 @@ enum HtmlCardModel {
             .filter { !$0.isEmpty }
             .joined(separator: "\n")
 
-        guard let cleaned = WebxdcTextSanitizer.sanitize(
-            normalized,
-            minCodePoints: 0,
-            maxCodePoints: Int.max,
-            multiline: true
-        ) else { return "" }
+        guard
+            let cleaned = WebxdcTextSanitizer.sanitize(
+                normalized,
+                minCodePoints: 0,
+                maxCodePoints: Int.max,
+                multiline: true
+            )
+        else { return "" }
 
         if cleaned.unicodeScalars.count <= maxSpokenCodePoints {
             return cleaned

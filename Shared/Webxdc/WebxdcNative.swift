@@ -13,6 +13,13 @@ struct WebxdcNativeManifest: Sendable, Equatable {
     let version: Int
     let aspectRatio: Double?
 
+    nonisolated init(schema: Int, type: String, version: Int, aspectRatio: Double? = nil) {
+        self.schema = schema
+        self.type = type
+        self.version = version
+        self.aspectRatio = aspectRatio
+    }
+
     private struct RawManifest: Decodable {
         let schema: Int
         let type: String
