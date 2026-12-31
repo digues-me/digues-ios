@@ -662,4 +662,59 @@ struct MediaSpoilerTests {
         let data = try JSONSerialization.data(withJSONObject: dict)
         return try JSONDecoder().decode(ChatMessage.self, from: data)
     }
+
+    @Test func chatStoreBlocksPinningAndUnloadedForwardingOfViewOnce() async throws {
+        let viewOnce = try makeMessage(id: 50, fromId: 2, viewType: "Image", fileName: "VIEWONCE_image.jpg")
+        let normal = try makeMessage(id: 51, fromId: 2, viewType: "Text", fileName: nil, text: "hello")
+        let core = ViewOncePinForwardCore(messages: [50: viewOnce, 51: normal])
+        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+
+        await store.setPinned(viewOnce, true)
+        #expect(core.pinnedCalls.isEmpty)
+
+        await store.setPinned(viewOnce, false)
+        #expect(core.pinnedCalls == [ViewOncePinForwardCore.PinCall(id: 50, isPinned: false)])
+
+        let forwarded = await store.forward([50, 51], to: 20)
+        #expect(forwarded)
+        #expect(core.forwardedIds == [[51]])
+    }
+}
+
+private final class ViewOncePinForwardCore: CoreClient, @unchecked Sendable {
+    struct PinCall: Equatable {
+        let id: Int
+        let isPinned: Bool
+    }
+
+    let messages: [Int: ChatMessage]
+    var pinnedCalls: [PinCall] = []
+    var forwardedIds: [[Int]] = []
+
+    init(messages: [Int: ChatMessage]) {
+        self.messages = messages
+    }
+
+    func request<R: Decodable & Sendable>(_ method: String, _ params: [any Encodable & Sendable], as: R.Type) async throws -> R {
+        switch method {
+        case "get_messages":
+            let ids = try #require(params[1] as? [Int])
+            var result: [Int: MessageResult] = [:]
+            for id in ids {
+                if let msg = messages[id] { result[id] = .message(msg) }
+            }
+            return try #require(result as? R)
+        case "set_pinned_message_state":
+            let id = try #require(params[1] as? Int)
+            let state = try #require(params[2] as? Bool)
+            pinnedCalls.append(PinCall(id: id, isPinned: state))
+            return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+        case "forward_messages":
+            let ids = try #require(params[1] as? [Int])
+            forwardedIds.append(ids)
+            return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+        default:
+            return try JSONDecoder().decode(R.self, from: Data("null".utf8))
+        }
+    }
 }

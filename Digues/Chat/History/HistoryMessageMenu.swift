@@ -233,8 +233,10 @@ final class HistoryMessageMenu: UIViewController {
             addRow(String(localized: "Edit"), icon: "square.and.pencil") { [actions, message] in actions.edit(message) }
         }
         let pinned = actions.isPinned(message)
-        addRow(pinned ? String(localized: "Unpin") : String(localized: "Pin"), icon: pinned ? "pin.slash" : "pin") {
-            [actions, message] in actions.pin(message, !pinned)
+        if pinned || !message.isViewOnce {
+            addRow(pinned ? String(localized: "Unpin") : String(localized: "Pin"), icon: pinned ? "pin.slash" : "pin") {
+                [actions, message] in actions.pin(message, !pinned)
+            }
         }
         if !actions.isSelfTalk(), !message.isInfo, !message.isViewOnce, message.id > 0 {
             let saved = actions.saveLink(message)?.savedMessageId != nil

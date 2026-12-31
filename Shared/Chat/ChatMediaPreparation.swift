@@ -42,12 +42,13 @@ extension ChatStore {
                     // extraction, Lottie parsing, and Webxdc RPCs run right after `messages` is published.
                     switch BubbleContentKind(message) {
                     case .media where message.viewType != "Video", .sticker where !message.isLottieSticker:
-                        let isSpoiler = message.isSpoiler
-                        if BubbleImageCache.cached(file) == nil || (isSpoiler && SpoilerCoverCache.cached(file) == nil) {
-                            group.addTask {
-                                if isSpoiler { _ = await SpoilerCoverCache.load(file, isVideo: false) }
-                                _ = await BubbleImageCache.load(file, isVideo: false)
+                        if message.isSpoiler {
+                            if SpoilerCoverCache.cached(file) == nil {
+                                group.addTask { _ = await SpoilerCoverCache.load(file, isVideo: false) }
+                                running += 1
                             }
+                        } else if BubbleImageCache.cached(file) == nil {
+                            group.addTask { _ = await BubbleImageCache.load(file, isVideo: false) }
                             running += 1
                         }
                     default:
@@ -63,12 +64,13 @@ extension ChatStore {
                     }
                 case .media, .sticker:
                     let isVideo = message.viewType == "Video"
-                    let isSpoiler = message.isSpoiler
-                    if BubbleImageCache.cached(file) == nil || (isSpoiler && SpoilerCoverCache.cached(file) == nil) {
-                        group.addTask {
-                            if isSpoiler { _ = await SpoilerCoverCache.load(file, isVideo: isVideo) }
-                            _ = await BubbleImageCache.load(file, isVideo: isVideo)
+                    if message.isSpoiler {
+                        if SpoilerCoverCache.cached(file) == nil {
+                            group.addTask { _ = await SpoilerCoverCache.load(file, isVideo: isVideo) }
+                            running += 1
                         }
+                    } else if BubbleImageCache.cached(file) == nil {
+                        group.addTask { _ = await BubbleImageCache.load(file, isVideo: isVideo) }
                         running += 1
                     }
                 case .voice:
