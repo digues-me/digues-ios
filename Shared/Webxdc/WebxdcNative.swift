@@ -25,6 +25,19 @@ struct WebxdcNativeManifest: Sendable, Equatable {
         let type: String
         let version: Int
         let aspectRatio: Double?
+
+        private enum CodingKeys: String, CodingKey {
+            case schema, type, version, aspectRatio
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            schema = try container.decode(Int.self, forKey: .schema)
+            type = try container.decode(String.self, forKey: .type)
+            version = try container.decode(Int.self, forKey: .version)
+            // Tolerate non-numeric `aspectRatio` extensions on non-html manifests; html v1 rejects nil.
+            aspectRatio = try? container.decodeIfPresent(Double.self, forKey: .aspectRatio)
+        }
     }
 
     nonisolated static func parse(_ data: Data) -> WebxdcNativeManifest? {
@@ -143,7 +156,7 @@ enum WebxdcNativeTrust {
             isOutgoing: Bool,
             isOneToOneChat: Bool,
             isPeerBot: Bool,
-            isAcceptedChat: Bool = true
+            isAcceptedChat: Bool = false
         ) {
             self.isOutgoing = isOutgoing
             self.isOneToOneChat = isOneToOneChat
@@ -221,7 +234,12 @@ enum WebxdcNativeTrust {
             do {
                 let manifest = try await WebxdcNativeManifest.read(fromFile: file)
                 guard let self, !Task.isCancelled else { return nil }
-                let resolved = manifest.flatMap(WebxdcNativeType.resolve)
+                var resolved = manifest.flatMap(WebxdcNativeType.resolve)
+                if case .htmlV1(let aspectRatio) = resolved {
+                    let validPackage = await Self.validateHtmlPackage(file: file, aspectRatio: aspectRatio)
+                    guard !Task.isCancelled else { return nil }
+                    if !validPackage { resolved = nil }
+                }
                 let next: Resolution = resolved.map(Resolution.supported) ?? .unsupported
                 if self.resolutions[key] != next {
                     self.resolutions[key] = next
@@ -235,6 +253,10 @@ enum WebxdcNativeTrust {
         }
         inFlight[key] = (token, task)
         return await task.value
+    }
+
+    @concurrent private nonisolated static func validateHtmlPackage(file: String, aspectRatio: Double) async -> Bool {
+        HtmlCardModel.loadPackage(fromFile: file, aspectRatio: aspectRatio) != nil
     }
 
     enum ClearHistoryError: Error {

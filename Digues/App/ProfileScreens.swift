@@ -38,6 +38,8 @@ final class ProfileScreens {
         if webxdcDock.minimized.contains(where: { $0.accountId == accountId }) { webxdcDock.reset() }
         WebxdcStore.shared.forget(accountId: accountId)
         WebxdcNativeStore.shared.forget(accountId: accountId)
+        HtmlCardSnapshotCache.shared.forget(accountId: accountId)
+        AttachmentDownloadWait.shared.forget(accountId: accountId)
         PollStore.shared.forget(accountId: accountId)
         BotRuntimeRegistry.shared.forget(accountId: accountId)
         PresenceStore.shared.forget(accountId: accountId)

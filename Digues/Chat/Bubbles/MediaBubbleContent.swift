@@ -242,9 +242,11 @@ struct MediaBubbleContent<Header: View, Footer: View>: View {
                     ? (viewed ? String(localized: "Viewed") : String(localized: "View Once"))
                     : (concealment == .spoiler && !isSpoilerRevealed ? String(localized: "Spoiler") : "")
         )
-        .accessibilityAddTraits(viewed || lockedOutgoing ? [] : .isButton)
-        .accessibilityAction(named: covered && !viewed && !lockedOutgoing ? String(localized: "Reveal Spoiler") : "") {
-            guard covered && !viewed && !lockedOutgoing else { return }
+        .accessibilityAddTraits(viewed || lockedOutgoing || (needsDownload && isDownloading) ? [] : .isButton)
+        .accessibilityAction(
+            named: covered && !viewed && !lockedOutgoing && !needsDownload ? String(localized: "Reveal Spoiler") : ""
+        ) {
+            guard covered && !viewed && !lockedOutgoing && !needsDownload else { return }
             if concealment == .spoiler {
                 DiguesHaptics.impact(.soft)
                 actions.mediaSpoilers.reveal(accountId: actions.accountId, messageId: message.id)

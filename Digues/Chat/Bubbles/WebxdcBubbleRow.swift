@@ -251,7 +251,7 @@ struct WebxdcBubbleRow<Meta: View>: View {
                 genericBubble
             }
         }
-        .task(id: message.id) {
+        .task(id: "\(message.id):\(message.file ?? "")") {
             await WebxdcStore.shared.load(accountId: actions.accountId, messageId: message.id)
             _ = await WebxdcNativeStore.shared.load(
                 accountId: actions.accountId, messageId: message.id, file: message.file)

@@ -691,7 +691,7 @@ final class AppModel {
             if scenePhase == .background {
                 AppDelegate.scheduleICloudBackupTask(hasOptedInProfiles: !ICloudProfile.all().isEmpty)
                 let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
-                if isIORunning, !SyncPause.shared.isOn,
+                if case .ready = phase, isIORunning, !SyncPause.shared.isOn,
                     Self.runsIO(
                         in: scenePhase, inCall: calls.call != nil, sharingLocation: sharing, paused: SyncPause.shared.isOn)
                         == false
@@ -745,7 +745,12 @@ final class AppModel {
             guard case .ready = phase,
                 let runsIO = Self.runsIO(
                     in: scenePhase, inCall: calls.call != nil, sharingLocation: sharing, paused: SyncPause.shared.isOn)
-            else { return }
+            else {
+                #if os(iOS)
+                    endPendingBackgroundSendDrainTask()
+                #endif
+                return
+            }
             if runsIO {
                 // From here an extension that asks leaves its fetch or sending to this process.
                 let wasRunning = isIORunning
@@ -774,7 +779,10 @@ final class AppModel {
                         let drainHandle = takeOrBeginBackgroundSendDrainTask()
                         defer { drainHandle.end() }
                     #endif
+                    // Share one budget across presence suspension and SMTP drain so `stop_io` finishes before iOS expiry.
+                    let drainDeadline = ContinuousClock.now + .seconds(18)
                     await PresenceStore.shared.suspendAllAndWait()
+                    let remaining = max(.zero, drainDeadline - .now)
                     let shouldStop = await Self.drainOutgoingBeforeStop(
                         client: client,
                         shouldKeepRunning: {
@@ -790,7 +798,8 @@ final class AppModel {
                             #else
                                 false
                             #endif
-                        })
+                        },
+                        timeout: remaining)
                     guard shouldStop else { return }
                     // Run uncancelled: `RPCClient.request` checks cancellation at entry and would skip `stop_io`.
                     await Task { try? await client.stopIOForAllAccounts() }.value

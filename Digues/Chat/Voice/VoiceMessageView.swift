@@ -122,7 +122,7 @@ struct VoiceMessageView: View {
     }
 
     private var width: CGFloat {
-        let minimum = min(120, constrainedWidth)
+        let minimum = min(url == nil && isDownloading ? 210 : 120, constrainedWidth)
         let maximum = max(minimum, constrainedWidth - 36)
         let base = minimum + (maximum - minimum) * min(1, max(0, (duration - 2) / 28))
         return canTranscribe ? min(constrainedWidth, base + 38) : base
@@ -236,9 +236,10 @@ struct VoicePlayerRow: View {
                 }
                 if file == nil, isDownloading, isWaitingForAttachment {
                     Text("Waiting for attachment")
-                        .font(DiguesSystemFont.font(size: 11))
+                        .font(DiguesTypography.bubbleTimestamp())
                         .foregroundStyle(secondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.8)
                 } else {
                     Text(BubbleFormat.duration(seconds: selected ? current : total))
                         .font(DiguesSystemFont.font(size: 11, monospacedDigit: true))

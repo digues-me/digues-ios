@@ -1,4 +1,5 @@
 import Foundation
+import ImageIO
 
 /// Validation and deterministic spoken-text extraction for `webxdc-native` `html` v1 cards.
 enum HtmlCardModel {
@@ -8,8 +9,16 @@ enum HtmlCardModel {
     nonisolated static let maxHtmlBytes = 65_536
     nonisolated static let maxEntries = 64
     nonisolated static let maxTotalUncompressedBytes = 524_288
+    nonisolated static let maxImageSide = 2_048
     nonisolated static let maxSpokenCodePoints = 2_000
     nonisolated static let scheme = "digues-html-card"
+
+    private nonisolated static let rasterImageExtensions: Set<String> = [
+        "png", "jpg", "jpeg", "webp", "gif", "heic", "heif", "bmp", "tif", "tiff", "avif",
+    ]
+    private nonisolated static let dataUriTextExtensions: Set<String> = [
+        "html", "htm", "css", "svg",
+    ]
 
     struct ValidatedPackage: Sendable {
         let aspectRatio: Double
@@ -54,6 +63,20 @@ enum HtmlCardModel {
             guard isValidArchivePath(name), entry.size >= 0 else { return nil }
             totalBytes += entry.size
             if totalBytes > maxTotalUncompressedBytes { return nil }
+            guard let entryBytes = archive.read(name, limit: maxTotalUncompressedBytes) else { return nil }
+            let ext = (name as NSString).pathExtension.lowercased()
+            if rasterImageExtensions.contains(ext) {
+                guard isWithinImageDimensionCap(entryBytes) else { return nil }
+            } else if name != "card.html", hasImageHeader(entryBytes) {
+                // Enforce the 2,048 px cap even when a raster image is disguised under a non-image extension.
+                guard isWithinImageDimensionCap(entryBytes) else { return nil }
+            }
+            if dataUriTextExtensions.contains(ext),
+                let text = String(data: entryBytes, encoding: .utf8),
+                hasOversizedDataImage(in: text)
+            {
+                return nil
+            }
         }
 
         guard let cardHtml = archive.read("card.html", limit: maxHtmlBytes),
@@ -69,12 +92,64 @@ enum HtmlCardModel {
         )
     }
 
+    private nonisolated static func hasImageHeader(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
+        return CGImageSourceGetCount(source) > 0
+    }
+
+    nonisolated static func isWithinImageDimensionCap(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return false }
+        return (1...maxImageSide).contains(width) && (1...maxImageSide).contains(height)
+    }
+
+    /// Checks inline `data:image/...;base64,...` raster payloads inside HTML, CSS, or SVG against `maxImageSide`.
+    private nonisolated static func hasOversizedDataImage(in text: String) -> Bool {
+        guard text.range(of: "data:image/", options: .caseInsensitive) != nil,
+            let re = try? NSRegularExpression(
+                pattern: "data:image/([a-z0-9.+-]+)(?:;[a-z0-9._+-]+=[a-z0-9._+-]+)*;base64,([A-Za-z0-9+/=\\s]+)",
+                options: .caseInsensitive
+            )
+        else { return false }
+        let ns = text as NSString
+        for match in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+            let subtype = ns.substring(with: match.range(at: 1)).lowercased()
+            if subtype == "svg+xml" { continue }
+            let encoded = ns.substring(with: match.range(at: 2))
+            guard let decoded = Data(base64Encoded: encoded, options: .ignoreUnknownCharacters),
+                isWithinImageDimensionCap(decoded)
+            else { return true }
+        }
+        return false
+    }
+
+    /// Strips `<!-- ... -->` comments in a single linear pass to avoid catastrophic regex backtracking.
+    private nonisolated static func stripHtmlComments(_ html: String) -> String {
+        guard html.contains("<!--") else { return html }
+        var output = ""
+        output.reserveCapacity(html.count)
+        var cursor = html.startIndex
+        while let open = html.range(of: "<!--", range: cursor..<html.endIndex) {
+            output.append(contentsOf: html[cursor..<open.lowerBound])
+            if let close = html.range(of: "-->", range: open.upperBound..<html.endIndex) {
+                cursor = close.upperBound
+            } else {
+                // Unclosed comment: discard to end of document, matching HTML5 tokenizer behavior.
+                return output
+            }
+        }
+        output.append(contentsOf: html[cursor..<html.endIndex])
+        return output
+    }
+
     /// Deterministic spoken-text extraction per `webxdc-native/spec/types/html/v1.md` §4.
     nonisolated static func extractSpokenText(from html: String) -> String {
         guard !html.isEmpty else { return "" }
         let withoutComments =
-            html
-            .replacingOccurrences(of: "<!--[\\s\\S]*?-->", with: "", options: .regularExpression)
+            stripHtmlComments(html)
             .replacingOccurrences(of: "<!doctype\\b[^>]*>", with: "", options: [.regularExpression, .caseInsensitive])
 
         guard
@@ -170,7 +245,7 @@ enum HtmlCardModel {
             joined
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { line in
-                line.replacingOccurrences(of: "[ \\t\\u{000C}\\u{000B}]+", with: " ", options: .regularExpression)
+                line.replacingOccurrences(of: "[ \t\u{000C}\u{000B}]+", with: " ", options: .regularExpression)
                     .trimmingCharacters(in: .whitespaces)
             }
             .filter { !$0.isEmpty }
@@ -244,9 +319,10 @@ enum HtmlCardModel {
             case "apos", "#39": result += "'"
             case "nbsp": result += " "
             default:
-                if ent.hasPrefix("#x"), let cp = UInt32(ent.dropFirst(2), radix: 16), let scalar = UnicodeScalar(cp) {
+                if ent.hasPrefix("#x"), let cp = UInt32(ent.dropFirst(2), radix: 16), cp > 0, let scalar = UnicodeScalar(cp) {
                     result.unicodeScalars.append(scalar)
-                } else if ent.hasPrefix("#"), let cp = UInt32(ent.dropFirst(1), radix: 10), let scalar = UnicodeScalar(cp) {
+                } else if ent.hasPrefix("#"), let cp = UInt32(ent.dropFirst(1), radix: 10), cp > 0, let scalar = UnicodeScalar(cp)
+                {
                     result.unicodeScalars.append(scalar)
                 } else {
                     result += full

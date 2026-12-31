@@ -57,4 +57,8 @@ final class AttachmentDownloadWait {
     func clear(accountId: Int, messageId: Int) {
         startedAt.removeValue(forKey: Key(accountId: accountId, messageId: messageId))
     }
+
+    func forget(accountId: Int) {
+        startedAt = startedAt.filter { $0.key.accountId != accountId }
+    }
 }

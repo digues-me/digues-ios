@@ -1344,6 +1344,7 @@ final class ChatStore {
         guard downloadingMediaIds.insert(message.id).inserted else { return }
         defer { downloadingMediaIds.remove(message.id) }
         prefetchedMediaIds.insert(message.id)
+        AttachmentDownloadWait.shared.clear(accountId: accountId, messageId: message.id)
         _ = await perform { try await client.downloadFullMessage(accountId: accountId, messageId: message.id) }
     }
 
@@ -1376,6 +1377,8 @@ final class ChatStore {
                         isAcceptedChat: isAccepted)
                 else { continue }
                 guard self.prefetchedMediaIds.insert(message.id).inserted else { continue }
+                guard self.downloadingMediaIds.insert(message.id).inserted else { continue }
+                defer { self.downloadingMediaIds.remove(message.id) }
                 do {
                     try await self.client.downloadFullMessage(accountId: self.accountId, messageId: message.id)
                     anyRequested = true

@@ -12,8 +12,11 @@ import WebKit
         let accountId: Int
         let messageId: Int
         let isDark: Bool
-        let pixelWidth: Int
         let displayScale: Int
+
+        var storageKey: NSString {
+            "\(accountId):\(messageId):\(isDark ? 1 : 0):\(displayScale)" as NSString
+        }
     }
 
     enum State {
@@ -22,37 +25,103 @@ import WebKit
         case failed
     }
 
-    private var states: [CacheKey: State] = [:]
-    private(set) var revision = 0
-    @ObservationIgnored private var inFlight: Set<CacheKey> = []
+    private final class CachedEntry: NSObject {
+        let image: UIImage
+        let spokenText: String
 
-    private init() {}
+        init(image: UIImage, spokenText: String) {
+            self.image = image
+            self.spokenText = spokenText
+        }
+    }
+
+    private static let maxCacheBytes = 48 * 1024 * 1024
+    private static let maxConcurrentRenders = 2
+    private static let transientFailureRetryDelay: Duration = .seconds(10)
+
+    @ObservationIgnored private let imageCache: NSCache<NSString, CachedEntry> = {
+        let cache = NSCache<NSString, CachedEntry>()
+        cache.totalCostLimit = maxCacheBytes
+        return cache
+    }()
+    @ObservationIgnored private var keysByAccount: [Int: Set<CacheKey>] = [:]
+    @ObservationIgnored private var generationByAccount: [Int: Int] = [:]
+    @ObservationIgnored private var failedAt: [CacheKey: ContinuousClock.Instant] = [:]
+    @ObservationIgnored private var inFlight: Set<CacheKey> = []
+    @ObservationIgnored private var activeRenders = 0
+    @ObservationIgnored private var renderWaiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+    @ObservationIgnored private var memoryWarningObserver: (any NSObjectProtocol)?
+
+    private(set) var revision = 0
+
+    private init() {
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.clearAllCachedImages()
+            }
+        }
+    }
 
     func state(for key: CacheKey) -> State? {
-        states[key]
+        if let entry = imageCache.object(forKey: key.storageKey) {
+            return .ready(entry.image, spokenText: entry.spokenText)
+        }
+        if inFlight.contains(key) {
+            return .loading
+        }
+        if failedAt[key] != nil {
+            return .failed
+        }
+        return nil
     }
 
     func forget(accountId: Int) {
-        states = states.filter { $0.key.accountId != accountId }
+        generationByAccount[accountId, default: 0] &+= 1
+        if let keys = keysByAccount.removeValue(forKey: accountId) {
+            for key in keys {
+                imageCache.removeObject(forKey: key.storageKey)
+            }
+        }
+        failedAt = failedAt.filter { $0.key.accountId != accountId }
+        revision += 1
+    }
+
+    private func clearAllCachedImages() {
+        imageCache.removeAllObjects()
+        keysByAccount.removeAll()
+        failedAt.removeAll()
         revision += 1
     }
 
     func renderIfNeeded(key: CacheKey, file: String, aspectRatio: Double) async {
-        if case .ready = states[key] { return }
-        if case .failed = states[key] { return }
+        if imageCache.object(forKey: key.storageKey) != nil { return }
+        if let lastFail = failedAt[key], (ContinuousClock.now - lastFail) < Self.transientFailureRetryDelay {
+            return
+        }
         guard !inFlight.contains(key) else { return }
-        inFlight.insert(key)
-        states[key] = .loading
-        revision += 1
-        defer { inFlight.remove(key) }
 
-        let package = await Task.detached(priority: .userInitiated) {
-            HtmlCardModel.loadPackage(fromFile: file, aspectRatio: aspectRatio)
-        }.value
+        let accountGen = generationByAccount[key.accountId, default: 0]
+        failedAt.removeValue(forKey: key)
+        inFlight.insert(key)
+        revision += 1
+        defer {
+            inFlight.remove(key)
+            revision += 1
+        }
+
+        guard await acquireRenderSlot() else { return }
+        defer { releaseRenderSlot() }
+        guard !Task.isCancelled, generationByAccount[key.accountId, default: 0] == accountGen else { return }
+
+        let package = await Self.loadPackageOffMain(file: file, aspectRatio: aspectRatio)
+        guard !Task.isCancelled, generationByAccount[key.accountId, default: 0] == accountGen else { return }
 
         guard let package else {
-            states[key] = .failed
-            revision += 1
+            failedAt[key] = .now
             return
         }
 
@@ -63,12 +132,59 @@ import WebKit
             viewportSize: CGSize(width: viewportWidth, height: viewportHeight),
             isDark: key.isDark
         )
+        guard !Task.isCancelled, generationByAccount[key.accountId, default: 0] == accountGen else { return }
+
         if let image {
-            states[key] = .ready(image, spokenText: package.spokenText)
+            let cost = max(1, Int(image.size.width * image.scale) * Int(image.size.height * image.scale) * 4)
+            imageCache.setObject(
+                CachedEntry(image: image, spokenText: package.spokenText),
+                forKey: key.storageKey,
+                cost: cost
+            )
+            keysByAccount[key.accountId, default: []].insert(key)
+            failedAt.removeValue(forKey: key)
         } else {
-            states[key] = .failed
+            failedAt[key] = .now
         }
-        revision += 1
+    }
+
+    private func acquireRenderSlot() async -> Bool {
+        if Task.isCancelled { return false }
+        if activeRenders < Self.maxConcurrentRenders {
+            activeRenders += 1
+            return true
+        }
+        let waiterId = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+                if Task.isCancelled {
+                    cont.resume(returning: false)
+                } else {
+                    renderWaiters.append((waiterId, cont))
+                }
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                guard let self, let idx = self.renderWaiters.firstIndex(where: { $0.id == waiterId }) else { return }
+                let waiter = self.renderWaiters.remove(at: idx)
+                waiter.continuation.resume(returning: false)
+            }
+        }
+    }
+
+    private func releaseRenderSlot() {
+        if !renderWaiters.isEmpty {
+            let next = renderWaiters.removeFirst()
+            next.continuation.resume(returning: true)
+        } else {
+            activeRenders = max(0, activeRenders - 1)
+        }
+    }
+
+    @concurrent private nonisolated static func loadPackageOffMain(
+        file: String, aspectRatio: Double
+    ) async -> HtmlCardModel.ValidatedPackage? {
+        HtmlCardModel.loadPackage(fromFile: file, aspectRatio: aspectRatio)
     }
 }
 
@@ -77,13 +193,33 @@ import WebKit
     private let package: HtmlCardModel.ValidatedPackage
     private var initialLoadCompleted = false
     private var loadContinuation: CheckedContinuation<Bool, Never>?
+    private var timeoutTask: Task<Void, Never>?
     private var webView: WKWebView?
 
     private static let cspHeader =
         "default-src 'none'; img-src \(HtmlCardModel.scheme): data:; style-src \(HtmlCardModel.scheme): 'unsafe-inline'; font-src \(HtmlCardModel.scheme): data:; script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'; media-src 'none'; connect-src 'none'"
 
+    /// Blocks every URL outside the card's custom scheme and inline `data:` (including `blob:`, DNS prefetch, preconnect).
+    private static let blockRules = """
+        [{"trigger": {"url-filter": ".*"}, "action": {"type": "block"}},
+         {"trigger": {"url-filter": "^\(HtmlCardModel.scheme)://card/"}, "action": {"type": "ignore-previous-rules"}},
+         {"trigger": {"url-filter": "^data:"}, "action": {"type": "ignore-previous-rules"}}]
+        """
+
+    private static var compiledRuleList: WKContentRuleList?
+
     private init(package: HtmlCardModel.ValidatedPackage) {
         self.package = package
+    }
+
+    private static func contentRuleList() async -> WKContentRuleList? {
+        if let compiledRuleList { return compiledRuleList }
+        let rules = try? await WKContentRuleListStore.default().compileContentRuleList(
+            forIdentifier: "HtmlCardBlockAllV1",
+            encodedContentRuleList: blockRules
+        )
+        compiledRuleList = rules
+        return rules
     }
 
     static func render(
@@ -96,44 +232,79 @@ import WebKit
     }
 
     private func run(viewportSize: CGSize, isDark: Bool) async -> UIImage? {
+        guard let ruleList = await Self.contentRuleList() else { return nil }
+        guard !Task.isCancelled else { return nil }
+
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.mediaTypesRequiringUserActionForPlayback = .all
+        config.userContentController.add(ruleList)
         config.setURLSchemeHandler(self, forURLScheme: HtmlCardModel.scheme)
 
         let wv = WKWebView(frame: CGRect(origin: .zero, size: viewportSize), configuration: config)
-        wv.isOpaque = false
-        wv.backgroundColor = .clear
+        // Preserve WebKit's opaque canvas so cards without an explicit background stay legible in Dark Mode.
+        wv.isOpaque = true
+        wv.backgroundColor = isDark ? .systemBackground : .white
         wv.scrollView.isScrollEnabled = false
         wv.scrollView.bounces = false
         wv.overrideUserInterfaceStyle = isDark ? .dark : .light
         wv.navigationDelegate = self
         self.webView = wv
 
+        // Host offscreen in the active window so WebKit commits layer trees and propagates appearance traits.
+        var hostContainer: UIView?
+        if let window = UIApplication.shared.activeWindow {
+            let container = UIView(
+                frame: CGRect(
+                    x: -viewportSize.width - 100, y: 0,
+                    width: viewportSize.width, height: viewportSize.height
+                )
+            )
+            container.alpha = 0.01
+            container.isUserInteractionEnabled = false
+            container.accessibilityElementsHidden = true
+            container.addSubview(wv)
+            window.addSubview(container)
+            hostContainer = container
+        }
+
         defer {
+            timeoutTask?.cancel()
+            timeoutTask = nil
             wv.stopLoading()
             wv.navigationDelegate = nil
+            wv.removeFromSuperview()
+            hostContainer?.removeFromSuperview()
             self.webView = nil
         }
 
         guard let url = URL(string: "\(HtmlCardModel.scheme)://card/card.html") else { return nil }
-        let loaded = await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
-            self.loadContinuation = cont
-            wv.load(URLRequest(url: url))
+        let loaded = await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+                self.loadContinuation = cont
+                wv.load(URLRequest(url: url))
+                self.timeoutTask = Task { @MainActor [weak self] in
+                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    self?.finishLoad(false)
+                }
+            }
+        } onCancel: {
             Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(2))
                 self?.finishLoad(false)
             }
         }
-        guard loaded else { return nil }
+        guard loaded, !Task.isCancelled else { return nil }
 
         let snapConfig = WKSnapshotConfiguration()
         snapConfig.rect = CGRect(origin: .zero, size: viewportSize)
+        snapConfig.snapshotWidth = NSNumber(value: Double(viewportSize.width))
         return try? await wv.takeSnapshot(configuration: snapConfig)
     }
 
     private func finishLoad(_ succeeded: Bool) {
+        timeoutTask?.cancel()
+        timeoutTask = nil
         if let cont = loadContinuation {
             loadContinuation = nil
             cont.resume(returning: succeeded)
@@ -148,6 +319,7 @@ import WebKit
         guard !initialLoadCompleted,
             navigationAction.targetFrame?.isMainFrame == true,
             navigationAction.request.url?.scheme == HtmlCardModel.scheme,
+            navigationAction.request.url?.host == "card",
             navigationAction.request.url?.path == "/card.html"
         else {
             decisionHandler(.cancel)
@@ -169,8 +341,15 @@ import WebKit
         finishLoad(false)
     }
 
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        finishLoad(false)
+    }
+
     func webView(_ webView: WKWebView, start urlSchemeTask: any WKURLSchemeTask) {
-        guard let url = urlSchemeTask.request.url, url.scheme == HtmlCardModel.scheme else {
+        guard let url = urlSchemeTask.request.url,
+            url.scheme == HtmlCardModel.scheme,
+            url.host == "card"
+        else {
             urlSchemeTask.didFailWithError(URLError(.unsupportedURL))
             return
         }
@@ -179,16 +358,22 @@ import WebKit
             urlSchemeTask.didFailWithError(URLError(.noPermissionsToReadFile))
             return
         }
-        let limit = rawPath == "card.html" ? HtmlCardModel.maxHtmlBytes : HtmlCardModel.maxTotalUncompressedBytes
-        guard let bytes = package.archive.read(rawPath, limit: limit) else {
-            urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
-            return
+        let bytes: Data
+        if rawPath == "card.html" {
+            bytes = package.cardHtml
+        } else {
+            guard let readBytes = package.archive.read(rawPath, limit: HtmlCardModel.maxTotalUncompressedBytes) else {
+                urlSchemeTask.didFailWithError(URLError(.fileDoesNotExist))
+                return
+            }
+            bytes = readBytes
         }
         let mime = Self.mimeType(for: rawPath)
         let headers: [String: String] = [
             "Content-Type": mime,
             "Content-Length": "\(bytes.count)",
             "Content-Security-Policy": Self.cspHeader,
+            "X-Content-Type-Options": "nosniff",
             "Cache-Control": "no-store",
         ]
         if let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers) {
@@ -233,6 +418,7 @@ struct HtmlCardBubbleRow<Meta: View>: View {
     @Environment(\.chatActions) private var actions
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.bubbleCornerRadius) private var bubbleCornerRadius
 
     private var cardWidth: CGFloat {
         min(maxWidth, 320)
@@ -247,13 +433,23 @@ struct HtmlCardBubbleRow<Meta: View>: View {
             accountId: actions.accountId,
             messageId: message.id,
             isDark: colorScheme == .dark,
-            pixelWidth: Int(cardWidth.rounded()),
             displayScale: max(1, Int(displayScale.rounded()))
         )
     }
 
+    /// Uses the immutable manifest `name`, never the mutable document title from status updates.
     private var appName: String {
-        info?.title ?? ((message.fileName ?? "") as NSString).deletingPathExtension
+        if let name = info?.name, !name.isEmpty { return name }
+        return ((message.fileName ?? "") as NSString).deletingPathExtension
+    }
+
+    private var footerColor: Color {
+        message.isOutgoing ? theme.bubbles.outgoingFileDescription : theme.bubbles.incomingFileDescription
+    }
+
+    private struct RenderTaskID: Equatable {
+        let key: HtmlCardSnapshotCache.CacheKey
+        let needsRender: Bool
     }
 
     var body: some View {
@@ -274,11 +470,11 @@ struct HtmlCardBubbleRow<Meta: View>: View {
                 case .failed:
                     VStack(spacing: 6) {
                         Image(systemName: "doc.richtext")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
+                            .font(.system(size: 22))
+                            .foregroundStyle(footerColor)
                         Text(appName)
-                            .font(.footnote.weight(.medium))
-                            .foregroundStyle(.secondary)
+                            .font(DiguesTypography.contactSubtitle)
+                            .foregroundStyle(footerColor)
                             .lineLimit(1)
                     }
                     .padding(12)
@@ -291,11 +487,11 @@ struct HtmlCardBubbleRow<Meta: View>: View {
 
             HStack(spacing: 6) {
                 Image(systemName: "square.grid.2x2")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(DiguesTypography.bubbleTimestamp())
+                    .foregroundStyle(footerColor)
                 Text(appName)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(DiguesTypography.bubbleTimestamp())
+                    .foregroundStyle(footerColor)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if showsMeta {
@@ -307,7 +503,7 @@ struct HtmlCardBubbleRow<Meta: View>: View {
             .background(message.isOutgoing ? theme.bubbles.outgoingFill : theme.bubbles.incomingFill)
         }
         .frame(width: cardWidth)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: max(8, bubbleCornerRadius - 4), style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture {
             actions.openWebxdc(message)
@@ -316,8 +512,11 @@ struct HtmlCardBubbleRow<Meta: View>: View {
         .accessibilityLabel(accessibilityText(for: state))
         .accessibilityHint(String(localized: "Opens the app"))
         .accessibilityAddTraits(.isButton)
-        .task(id: cacheKey) {
-            guard let file = message.file else { return }
+        .accessibilityAction {
+            actions.openWebxdc(message)
+        }
+        .task(id: RenderTaskID(key: cacheKey, needsRender: state == nil)) {
+            guard state == nil, let file = message.file else { return }
             await HtmlCardSnapshotCache.shared.renderIfNeeded(
                 key: cacheKey, file: file, aspectRatio: aspectRatio)
         }

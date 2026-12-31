@@ -152,6 +152,9 @@ extension ChatStore {
                                 } else if nativeType == .formV1 {
                                     await FormStore.shared.load(
                                         accountId: accountId, messageId: message.id, client: client)
+                                } else if case .htmlV1 = nativeType {
+                                    await WebxdcStore.shared.load(
+                                        accountId: accountId, messageId: message.id, client: client)
                                 } else if nativeType == nil {
                                     await Self.prepareGenericWebxdcAndPoll(
                                         accountId: accountId, messageId: message.id, client: client)
