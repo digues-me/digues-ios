@@ -25,13 +25,23 @@ struct DiguesApp: App {
                     await ICloudProfile.sweepLeftovers()
                     await appearance.prepareWallpapers()
                     await model.start()
+                    model.onRemoteLockedChats = { _, _ in
+                        model.screens.tabs?.closeDetails()
+                        model.screens.webxdcDock.reset()
+                        PrivacyCover.clearOpenLockedChats()
+                    }
                     guard case .ready = model.phase else { return }
                     await Self.warmLinkDetector()
                 }
                 // initial: a launch straight into the foreground has no later change to report.
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     model.scenePhaseChanged(phase)
-                    if phase == .active { Self.capTextSize() }
+                    if phase == .active {
+                        Self.capTextSize()
+                        if case .ready(let accountId) = model.phase {
+                            model.ensureChatLockSync(accountId: accountId).syncNow()
+                        }
+                    }
                     if phase == .background, PrivacyCover.hasOpenLockedChat {
                         model.screens.tabs?.closeDetails()
                         model.screens.webxdcDock.reset()

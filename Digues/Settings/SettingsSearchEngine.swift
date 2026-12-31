@@ -483,6 +483,16 @@ nonisolated enum SettingsSearchEngine {
         )
         items.append(
             SettingsSearchItem(
+                id: "privacy/locked-chats-icloud",
+                title: String(localized: "Sync locked chats with iCloud Drive"),
+                alternate: ["icloud", "locked chats", "lock", "sync"],
+                icon: .privacy,
+                breadcrumbs: [privacyTitle],
+                action: .privacy
+            )
+        )
+        items.append(
+            SettingsSearchItem(
                 id: "privacy/block-screenshots",
                 title: String(localized: "Block Screenshots"),
                 alternate: ["screenshot", "screen recording", "capture", "privacy"],

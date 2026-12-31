@@ -52,6 +52,7 @@ struct PrivacySettingsView: View {
                     hideInAppSwitcherRow
                     blockScreenshotsRow
                 }
+                lockedChatsSyncSection
                 Section {
                     Toggle(isOn: $relayCalls) {
                         SettingsRowText(
@@ -154,11 +155,65 @@ struct PrivacySettingsView: View {
             )
         }
         .onDisappear { download?.cancel() }
+        .task(id: accountId) {
+            _ = model.ensureChatLockSync(accountId: accountId)
+        }
         .listSectionSpacing(DiguesMetrics.Settings.sectionSpacing)
         .scrollContentBackground(.hidden)
         .background(theme.list.blocksBackground)
         .navigationTitle("Privacy and Security")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder
+    private var lockedChatsSyncSection: some View {
+        if let store = model.chatLockSync, store.accountId == accountId {
+            Section {
+                Toggle(
+                    isOn: Binding(
+                        get: { store.syncWithICloud },
+                        set: { store.syncWithICloud = $0 }
+                    )
+                ) {
+                    Text("Sync locked chats with iCloud Drive")
+                        .font(DiguesTypography.listRowTitle)
+                        .foregroundStyle(theme.list.primaryText)
+                }
+                .tint(theme.list.switchOn)
+            } header: {
+                Text("Locked Chats")
+            } footer: {
+                Text(lockedChatsSyncFooter(store))
+            }
+        }
+    }
+
+    private func lockedChatsSyncFooter(_ store: ChatLockSyncStore) -> String {
+        switch store.cloudStatus {
+        case .idle:
+            String(
+                localized:
+                    "Keep locked chats and their notification settings in sync across your iPhone and Mac. Only hashed chat identifiers are stored in iCloud Drive."
+            )
+        case .syncing:
+            String(localized: "Syncing locked chats with iCloud Drive…")
+        case .synced(let date):
+            if date == .distantPast {
+                String(localized: "Locked chats are synced with iCloud Drive.")
+            } else {
+                String(
+                    localized:
+                        "Locked chats are saved in iCloud Drive. Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
+                )
+            }
+        case .unavailable:
+            String(
+                localized:
+                    "iCloud Drive is unavailable on this device. Check that you're signed in to iCloud and iCloud Drive is turned on in Settings."
+            )
+        case .failed(let message):
+            String(localized: "Couldn't sync with iCloud Drive: \(message)")
+        }
     }
 
     private var hideInAppSwitcherRow: some View {
