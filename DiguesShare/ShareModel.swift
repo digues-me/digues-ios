@@ -383,9 +383,7 @@ final class ShareModel {
                     !url.isFileURL
                 {
                     content.text.append(url.absoluteString)
-                } else if let type = types.first(where: {
-                    $0.conforms(to: .data) && !$0.conforms(to: .plainText) && !$0.conforms(to: .url)
-                }) {
+                } else if let type = ShareHandoff.fileType(in: types, suggestedName: provider.suggestedName) {
                     content.files.append(try await file(provider, type: type))
                 } else if types.contains(where: { $0.conforms(to: .fileURL) }),
                     let url = try await provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier) as? URL
@@ -440,13 +438,7 @@ final class ShareModel {
         guard (try? source.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else {
             throw CocoaError(.fileReadUnknown)
         }
-        var name = source.lastPathComponent
-        if let suggestedName, !suggestedName.isEmpty, (name as NSString).pathExtension.isEmpty || name.hasPrefix(".") {
-            name = suggestedName + (type?.preferredFilenameExtension.map { "." + $0 } ?? "")
-        }
-        // The source app picks the name: only its last component stays, so the copy can't leave its folder.
-        name = (name.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent
-        if [".", "..", "", "/"].contains(name) { name = "file" }
+        let name = ShareHandoff.fileName(source: source, suggestedName: suggestedName, type: type)
         let dir = folder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let viewtype = viewtype(for: type)

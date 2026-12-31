@@ -1,5 +1,6 @@
 import Chatmail
 import Foundation
+import UniformTypeIdentifiers
 
 /// The app and the share extension run core on the same profiles. While the app's network runs it sends what the
 /// extension queued, so the extension starts its own only when the app doesn't answer: one message never goes twice.
@@ -130,5 +131,37 @@ enum ShareHandoff {
             await Task { try? await client.stopIOForAllAccounts() }.value
         }
         return finished
+    }
+
+    /// The provider type to copy as an attachment, or nil when the provider only carries link previews or metadata.
+    nonisolated static func fileType(in types: [UTType], suggestedName: String?) -> UTType? {
+        let candidates = types.filter {
+            if $0.identifier == "com.apple.pkpass" { return true }
+            return $0.conforms(to: .data) && !$0.conforms(to: .plainText) && !$0.conforms(to: .url)
+                && !$0.conforms(to: .propertyList) && !$0.isDynamic
+        }
+        // Previews and link metadata have no file extension; prefer a concrete type over bare `public.data`.
+        if let concrete = candidates.first(where: { $0.preferredFilenameExtension != nil || $0.identifier == "com.apple.pkpass" })
+        {
+            return concrete
+        }
+        let named = !((suggestedName ?? "") as NSString).pathExtension.isEmpty
+        return named ? candidates.first { $0 == .data } : nil
+    }
+
+    /// Safe filename for a copied attachment, adding the type's extension when the source gave none.
+    nonisolated static func fileName(source: URL, suggestedName: String?, type: UTType?) -> String {
+        var name = source.lastPathComponent
+        if let suggestedName, !suggestedName.isEmpty, (name as NSString).pathExtension.isEmpty || name.hasPrefix(".") {
+            name = suggestedName
+        }
+        // The source app picks the name: only its last component stays, so the copy can't leave its folder.
+        name = (name.replacingOccurrences(of: "\\", with: "/") as NSString).lastPathComponent
+        if [".", "..", "", "/"].contains(name) { name = "file" }
+        let ext = type?.preferredFilenameExtension ?? (type?.identifier == "com.apple.pkpass" ? "pkpass" : nil)
+        if (name as NSString).pathExtension.isEmpty || name.hasPrefix("."), let ext {
+            name += "." + ext
+        }
+        return name
     }
 }
