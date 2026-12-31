@@ -1764,6 +1764,7 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
         if scrollView.isDragging || scrollView.isDecelerating {
             lastScrollAt = CACurrentMediaTime()
         }
+        StickerDisplayClock.shared.setNeedsVisibilityCheck()
         updateStickyDate(animated: true)
         updateTopEdgeBackdrop()
         updateNewestButton()

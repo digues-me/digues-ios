@@ -207,6 +207,36 @@ struct LottieStickerTests {
     }
 
     @Test(arguments: [
+        (0.0, false, false, true),
+        (0.016, true, false, false),
+        (0.1, true, false, true),
+        (0.016, true, true, true),
+    ])
+    func displayClockChecksVisibilityWithoutIdleLag(
+        _ elapsed: CFTimeInterval, _ anyVisible: Bool, _ forced: Bool, _ expected: Bool
+    ) {
+        #expect(
+            StickerDisplayClock.shouldCheckVisibility(
+                elapsedSinceLastCheck: elapsed, anyVisible: anyVisible, forced: forced) == expected)
+    }
+
+    @Test func playerFreezesTimelineWhileOffscreenAndResumesWithoutJumping() throws {
+        let json = try #require(LottieSticker.gunzip(Self.packed, limit: 1 << 20))
+        let animation = try #require(LottieSticker.parseJSON(json))
+        let player = LottieFramesPlayer(frame: CGRect(x: 0, y: 0, width: 120, height: 120))
+        player.show(animation, key: "pause-test", playback: .loop, tier: .chat)
+        let t0 = CACurrentMediaTime()
+        let beforePause = player.elapsed(at: t0 + 0.25)
+        player.pauseForOffscreen(at: t0 + 0.25)
+        // Elapsed stays frozen while offscreen even 2 seconds later.
+        #expect(abs(player.elapsed(at: t0 + 2.25) - beforePause) < 0.001)
+        player.resumeFromOffscreen(at: t0 + 2.25)
+        // Resuming continues from the paused offset rather than jumping ahead by 2 seconds.
+        #expect(abs(player.elapsed(at: t0 + 2.25) - beforePause) < 0.001)
+        #expect(abs(player.elapsed(at: t0 + 2.50) - (beforePause + 0.25)) < 0.001)
+    }
+
+    @Test(arguments: [
         ProcessInfo.thermalStateDidChangeNotification,
         Notification.Name.NSProcessInfoPowerStateDidChange,
     ])

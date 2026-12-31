@@ -310,6 +310,7 @@ final class LottieFrames: @unchecked Sendable {
         var diskMapped: StickerDiskCache.MappedFrames?
         var triedDisk = false
         var wroteDisk = false
+        var backfilling = false
     }
 
     /// Confined exclusively to `StickerRenderPool.shared.rasterizerWorker.queue`.
@@ -433,7 +434,7 @@ final class LottieFrames: @unchecked Sendable {
         self.count = max(1, Int((animation.duration * fps).rounded()))
         self.rowPixels = (side + 15) & ~15
         self.rowBytes = rowPixels * 4
-        self.packBudget = side > 240 ? (10 << 20) : (2 << 20)
+        self.packBudget = side > 240 ? (20 << 20) : (2 << 20)
         self.decodeWorker = StickerRenderPool.shared.decodeWorker(for: animation.contentHash, highPriority: highPriority)
     }
 
@@ -446,9 +447,54 @@ final class LottieFrames: @unchecked Sendable {
         }
     }
 
+    /// Releases the ThorVG renderer once all frames are cached; otherwise keeps it warm and finishes any skipped chat frames
+    /// one hop at a time so the disk cache completes without blocking live stickers on the serial rasterizer queue.
     func releaseRendererIfIdle() {
+        let action: (release: Bool, startBackfill: Bool) = storeLock.withLock { store in
+            let complete = store.wroteDisk || store.diskMapped != nil || store.packed.count >= count
+            if complete { return (true, false) }
+            let shouldBackfill = side > 240 && count > 1 && store.packed.count >= 4 && !store.backfilling
+            if shouldBackfill { store.backfilling = true }
+            return (false, shouldBackfill)
+        }
+        if action.release {
+            StickerRenderPool.shared.rasterizerWorker.queue.async { [weak self] in
+                self?.renderer = nil
+            }
+        } else if action.startBackfill {
+            scheduleNextBackfillFrame()
+        }
+    }
+
+    private func scheduleNextBackfillFrame() {
         StickerRenderPool.shared.rasterizerWorker.queue.async { [weak self] in
-            self?.renderer = nil
+            guard let self else { return }
+            let nextMissing: Int? = self.storeLock.withLock { store in
+                if store.wroteDisk || store.diskMapped != nil || store.packed.count >= self.count {
+                    store.backfilling = false
+                    return nil
+                }
+                for index in 0..<self.count where store.packed[index] == nil {
+                    return index
+                }
+                store.backfilling = false
+                return nil
+            }
+            guard let index = nextMissing else { return }
+            let beforeCount = self.storeLock.withLock { $0.packed.count }
+            _ = self.rasterizeOnThorVG(index)
+            let shouldContinue: Bool = self.storeLock.withLock { store in
+                if store.wroteDisk || store.diskMapped != nil || store.packed.count >= self.count
+                    || store.packed.count == beforeCount
+                {
+                    store.backfilling = false
+                    return false
+                }
+                return true
+            }
+            if shouldContinue {
+                self.scheduleNextBackfillFrame()
+            }
         }
     }
 

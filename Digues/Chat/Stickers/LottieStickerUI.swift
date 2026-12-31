@@ -175,6 +175,7 @@ private struct LottieFramesView: UIViewRepresentable {
     private var key = ""
     private var frames: LottieFrames?
     private var started: CFTimeInterval = 0
+    private var pausedAt: CFTimeInterval?
     private var shown = -1
     private var pendingElapsed: CFTimeInterval?
     private var nextFrame: (index: Int, image: CGImage)?
@@ -185,6 +186,8 @@ private struct LottieFramesView: UIViewRepresentable {
 
     /// Carries the flying stand-in's phase and frame over to a chat cell built after landing (consumed once per key).
     private static var handoffs: [String: (started: CFTimeInterval, shown: Int, contents: Any?, at: CFTimeInterval)] = [:]
+    /// Remembers a chat sticker's playback phase across cell recycling so scrolling back continues instead of restarting.
+    private static var savedElapsed: [String: (elapsed: CFTimeInterval, at: CFTimeInterval)] = [:]
 
     static func recordHandoff(from standIn: LottieFramesPlayer, for key: String) {
         let now = CACurrentMediaTime()
@@ -192,9 +195,23 @@ private struct LottieFramesView: UIViewRepresentable {
         handoffs[key] = (standIn.started, standIn.shown, standIn.layer.contents, now)
     }
 
+    private static func saveElapsed(_ elapsed: CFTimeInterval, for key: String) {
+        let now = CACurrentMediaTime()
+        if savedElapsed.count >= 64 {
+            savedElapsed = savedElapsed.filter { now - $0.value.at < 300 }
+        }
+        savedElapsed[key] = (elapsed, now)
+    }
+
+    private static func takeSavedElapsed(for key: String) -> CFTimeInterval? {
+        guard let entry = savedElapsed.removeValue(forKey: key), CACurrentMediaTime() - entry.at < 300 else { return nil }
+        return entry.elapsed
+    }
+
     private func takeHandoff() -> Bool {
         guard let entry = Self.handoffs.removeValue(forKey: key), CACurrentMediaTime() - entry.at < 2 else { return false }
         started = entry.started
+        pausedAt = nil
         shown = entry.shown
         if let contents = entry.contents { layer.contents = contents }
         return true
@@ -205,7 +222,13 @@ private struct LottieFramesView: UIViewRepresentable {
     /// Elapsed playback time in seconds (fps-independent), so a grid player (30 fps) hands off cleanly to chat (60 fps).
     var currentElapsed: CFTimeInterval? {
         guard registered, started > 0 else { return nil }
-        return max(0, CACurrentMediaTime() - started)
+        return elapsed(at: CACurrentMediaTime())
+    }
+
+    func elapsed(at timestamp: CFTimeInterval) -> CFTimeInterval {
+        guard started > 0 else { return 0 }
+        let reference = pausedAt ?? timestamp
+        return max(0, reference - started)
     }
 
     /// Takes over a flying stand-in on landing: its timeline and the frame it shows, so the revealed chat cell never
@@ -213,6 +236,7 @@ private struct LottieFramesView: UIViewRepresentable {
     func adopt(_ standIn: LottieFramesPlayer) {
         pauseInFlightWork()
         started = standIn.started
+        pausedAt = nil
         shown = standIn.shown
         if let contents = standIn.layer.contents { layer.contents = contents }
         if registered {
@@ -249,6 +273,7 @@ private struct LottieFramesView: UIViewRepresentable {
     ) {
         let contentChanged = key != self.key || animation.contentHash != self.animation?.contentHash
         guard contentChanged || playback != self.playback || tier != self.tier else { return }
+        stop()
         if contentChanged {
             self.animation = animation
             self.key = key
@@ -260,8 +285,8 @@ private struct LottieFramesView: UIViewRepresentable {
         self.playback = playback
         self.tier = tier
         pendingElapsed = startingElapsed
-        stop()
         started = CACurrentMediaTime()
+        pausedAt = nil
         shown = -1
         start()
     }
@@ -282,12 +307,32 @@ private struct LottieFramesView: UIViewRepresentable {
     }
 
     func stop() {
+        if tier == .chat, playback == .loop, !key.isEmpty, started > 0, shown >= 0, let frames {
+            let reference = pausedAt ?? CACurrentMediaTime()
+            let duration = Double(frames.count) / max(1, frames.fps)
+            let elapsed = max(0, reference - started).truncatingRemainder(dividingBy: max(0.001, duration))
+            Self.saveElapsed(elapsed, for: key)
+        }
         if registered {
             registered = false
             StickerDisplayClock.shared.unregister(self)
         }
+        pausedAt = nil
         pauseInFlightWork()
         frames?.releaseRendererIfIdle()
+    }
+
+    func pauseForOffscreen(at timestamp: CFTimeInterval) {
+        if pausedAt == nil { pausedAt = timestamp }
+        pauseInFlightWork()
+    }
+
+    func resumeFromOffscreen(at timestamp: CFTimeInterval) {
+        guard let paused = pausedAt else { return }
+        pausedAt = nil
+        if started > 0 {
+            started += max(0, timestamp - paused)
+        }
     }
 
     func pauseInFlightWork() {
@@ -309,20 +354,28 @@ private struct LottieFramesView: UIViewRepresentable {
             frames = LottieFrames.shared(animation, key: key, side: side, maxFPS: maxFPS, highPriority: tier.highPriority)
             let now = CACurrentMediaTime()
             started = now
+            pausedAt = nil
             shown = -1
             if let elapsed = pendingElapsed {
                 pendingElapsed = nil
                 started = now - max(0, elapsed)
             } else if tier == .chat, takeHandoff() {
                 // The stand-in's frame stays until this view decodes the next one.
+            } else if tier == .chat, playback == .loop, let restored = Self.takeSavedElapsed(for: key) {
+                started = now - restored
             } else if let first = frames?.firstFrame.withLock({ $0 }) {
                 nextFrame = (0, first)
             }
         }
         guard !registered, frames != nil else { return }
         registered = true
-        StickerDisplayClock.shared.register(self)
-        present(at: CACurrentMediaTime())
+        let now = CACurrentMediaTime()
+        if StickerDisplayClock.shared.register(self) {
+            pausedAt = nil
+            present(at: now)
+        } else {
+            pausedAt = now
+        }
     }
 
     /// Called synchronously on the shared display link inside one batched `CATransaction`.

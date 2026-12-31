@@ -20,7 +20,8 @@ import UIKit
     private var activeRange: CAFrameRateRange?
     private var appActive = true
     private var isTicking = false
-    private var visibilityTick = 0
+    private var lastVisibilityCheck: CFTimeInterval = 0
+    private var needsVisibilityCheck = false
 
     /// Pure target frame rate range for the active players' requested rates.
     nonisolated static func frameRateRange(maxRequestedFPS: Double, anyVisible: Bool = true) -> CAFrameRateRange {
@@ -31,6 +32,13 @@ import UIKit
             return CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         }
         return CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
+    }
+
+    /// Visibility is checked every tick when idling offscreen, immediately when requested (e.g. scroll), or every 100 ms.
+    nonisolated static func shouldCheckVisibility(
+        elapsedSinceLastCheck: CFTimeInterval, anyVisible: Bool, forced: Bool
+    ) -> Bool {
+        forced || !anyVisible || elapsedSinceLastCheck >= 0.1
     }
 
     override private init() {
@@ -48,22 +56,55 @@ import UIKit
         }
     }
 
-    func register(_ player: LottieFramesPlayer) {
+    @discardableResult
+    func register(_ player: LottieFramesPlayer) -> Bool {
         let id = ObjectIdentifier(player)
+        let visible = Self.isVisibleOnScreen(player)
         if let entry = entries[id] {
             entry.player = player
-            entry.visible = Self.isVisibleOnScreen(player)
+            entry.visible = visible
         } else {
             let entry = Entry(player)
-            entry.visible = Self.isVisibleOnScreen(player)
+            entry.visible = visible
             entries[id] = entry
         }
         if !isTicking { updateLink() }
+        return visible
     }
 
     func unregister(_ player: LottieFramesPlayer) {
         entries.removeValue(forKey: ObjectIdentifier(player))
         if !isTicking { updateLink() }
+    }
+
+    /// Prompts an immediate visibility pass (e.g. from scroll) so stickers entering the viewport resume on the next vsync.
+    func setNeedsVisibilityCheck() {
+        needsVisibilityCheck = true
+        guard !isTicking, appActive, !entries.isEmpty else { return }
+        // When the link is idling at 5 Hz with no visible stickers, wake it immediately on scroll instead of waiting 200 ms.
+        let idling = (activeRange?.preferred ?? 60) < 30
+        let now = CACurrentMediaTime()
+        guard idling, now - lastVisibilityCheck >= 1.0 / 30.0 else { return }
+        lastVisibilityCheck = now
+        needsVisibilityCheck = false
+        var changed = false
+        for entry in Array(entries.values) {
+            guard let player = entry.player else {
+                changed = true
+                continue
+            }
+            let nowVisible = Self.isVisibleOnScreen(player)
+            if nowVisible != entry.visible {
+                entry.visible = nowVisible
+                changed = true
+                if nowVisible {
+                    player.resumeFromOffscreen(at: now)
+                } else {
+                    player.pauseForOffscreen(at: now)
+                }
+            }
+        }
+        if changed { updateLink() }
     }
 
     @objc private func handleResignActive() {
@@ -122,16 +163,22 @@ import UIKit
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        visibilityTick += 1
-        let checkVisibility = visibilityTick >= 6
-        if checkVisibility { visibilityTick = 0 }
+        let timestamp = link.targetTimestamp
+        let anyCurrentlyVisible = entries.values.contains { $0.visible && $0.player != nil }
+        let checkVisibility = Self.shouldCheckVisibility(
+            elapsedSinceLastCheck: timestamp - lastVisibilityCheck,
+            anyVisible: anyCurrentlyVisible,
+            forced: needsVisibilityCheck)
+        if checkVisibility {
+            lastVisibilityCheck = timestamp
+            needsVisibilityCheck = false
+        }
 
         var needsLinkUpdate = false
         isTicking = true
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        let timestamp = link.targetTimestamp
         for entry in Array(entries.values) {
             guard let player = entry.player else {
                 needsLinkUpdate = true
@@ -142,7 +189,11 @@ import UIKit
                 if nowVisible != entry.visible {
                     entry.visible = nowVisible
                     needsLinkUpdate = true
-                    if !nowVisible { player.pauseInFlightWork() }
+                    if nowVisible {
+                        player.resumeFromOffscreen(at: timestamp)
+                    } else {
+                        player.pauseForOffscreen(at: timestamp)
+                    }
                 }
             }
             guard entry.visible else { continue }
