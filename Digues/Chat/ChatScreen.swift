@@ -136,10 +136,11 @@ private struct ChatScreenContent: View {
     }
     /// Bots with `webxdc-native` support and an avatar automatically use the centered header with live status below.
     private var usesCenteredBotHeader: Bool {
-        guard search == nil, store.isOneToOneBotChat else { return false }
+        guard search == nil, store.isOneToOneBotChat || store.isSubbotChat else { return false }
         let hasAvatar = botAvatar != nil || store.chat?.profileImage != nil || seed?.avatarPath != nil
         guard hasAvatar else { return false }
         return botAvatar != nil
+            || store.isSubbotChat
             || PresenceStore.shared.hasNativeSupport(accountId: store.accountId, chatId: store.chatId)
     }
     private var effectiveHeaderStyle: ChatHeaderStyle {
@@ -201,7 +202,7 @@ private struct ChatScreenContent: View {
         else {
             return base
         }
-        return base + [.typing(reservesAvatarColumn: store.chat?.chatType == "Group")]
+        return base + [.typing(reservesAvatarColumn: store.chat?.chatType == "Group" && !store.isSubbotChat)]
     }
 
     private var typingSignalKey: String {
@@ -1062,7 +1063,7 @@ private struct ChatScreenContent: View {
                         activityKind: activityKind,
                         isOnline: isOnline,
                         reserveLiveStatusWidth: reserveLiveStatusWidth,
-                        isBotHeader: store.isOneToOneBotChat,
+                        isBotHeader: store.isOneToOneBotChat || store.isSubbotChat,
                         botAvatar: BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId),
                         presence: store.isOneToOneBotChat
                             ? PresenceStore.shared.active(accountId: store.accountId, chatId: store.chatId) : nil,

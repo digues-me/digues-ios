@@ -307,7 +307,7 @@ final class ChatStore {
     }
 
     private func syncPendingNativeGraceTimers(now: Date = .now) {
-        guard chat?.chatType == "Single", peer?.isBot == true else {
+        guard isOneToOneBotChat || isSubbotChat else {
             pendingNativeGraceGeneration &+= 1
             pendingNativeGraceTask?.cancel()
             pendingNativeGraceTask = nil
@@ -415,15 +415,16 @@ final class ChatStore {
                 liveStatusAnchorIds.insert(message.id)
             }
         }
+        let isBotDirect = isOneToOneBotChat || isSubbotChat
         let liveStatusPeerName = peer?.displayName ?? chat?.name ?? ""
         var effectiveUnreadBoundary = unreadBoundaryId
         var seenUnreadBoundary = false
         let visibleMessages = messages.filter { message in
             if message.id == unreadBoundaryId { seenUnreadBoundary = true }
             let isHiddenSilentPill =
-                isSingle && message.systemMessageType == "WebxdcInfoMessage"
+                (isSingle || isBotDirect) && message.systemMessageType == "WebxdcInfoMessage"
                 && message.parentId.map { parentId in
-                    if isPeerBot {
+                    if isBotDirect {
                         return hiddenNativeParentIds.contains(parentId)
                             || WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: parentId)?.isSilent
                                 == true
@@ -434,12 +435,12 @@ final class ChatStore {
                 isHiddenSilentPill
                 || (isWebxdcNativeBotChat
                     && Self.isHiddenAuxiliaryBotCommand(
-                        message, isSingle: isSingle, isPeerBot: isPeerBot))
+                        message, isSingle: isBotDirect, isPeerBot: isBotDirect))
                 || Self.isSilentNativeWebxdc(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
+                    message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
                     pendingWebxdcIds: pendingNativeIds)
                 || Self.isPendingNativeInteractiveCard(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
+                    message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
                     graceExpired: pendingNativeGraceExpired.contains(message.id))
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil

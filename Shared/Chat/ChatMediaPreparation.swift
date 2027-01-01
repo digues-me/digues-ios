@@ -104,7 +104,8 @@ extension ChatStore {
                             || (resolution == .supported(.askV1)
                                 && AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil)
                             || (resolution == .supported(.botAvatarV1)
-                                && BotAvatarStore.shared.avatar(accountId: accountId, chatId: message.chatId) == nil)
+                                && BotAvatarStore.shared.shouldIngest(
+                                    accountId: accountId, chatId: message.chatId, messageId: message.id))
                             || (resolution == .supported(.botConfigV1)
                                 && BotConfigStore.shared.state(accountId: accountId, messageId: message.id) == nil)
                             || (resolution == .supported(.assistantTaskV1)

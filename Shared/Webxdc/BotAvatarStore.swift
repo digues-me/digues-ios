@@ -93,7 +93,7 @@ import Observation
         for folder in folders {
             // Folder format: <chatId>-<messageId>-rev<rev>
             let parts = folder.lastPathComponent.split(separator: "-")
-            guard parts.count >= 3, let chatId = Int(parts[0]) else { continue }
+            guard parts.count >= 3, let chatId = Int(parts[0]), let folderMsgId = Int(parts[1]) else { continue }
             let posterURL = folder.appendingPathComponent("poster.png")
             let metaURL = folder.appendingPathComponent("meta.json")
             guard fm.fileExists(atPath: posterURL.path),
@@ -117,9 +117,13 @@ import Observation
             }
 
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
-            if let existing = persistedByChat[key], meta.rev <= existing.rev {
-                continue
+            let existingMsgId = messageIdByChat[key] ?? 0
+            if let existing = persistedByChat[key] {
+                if folderMsgId < existingMsgId || (folderMsgId == existingMsgId && meta.rev <= existing.rev) {
+                    continue
+                }
             }
+            messageIdByChat[key] = folderMsgId
             persistedByChat[key] = CachedChatListAvatar(
                 rev: meta.rev,
                 presentation: meta.presentation,
@@ -162,7 +166,7 @@ import Observation
             if let removed = avatars.removeValue(forKey: oldest) {
                 totalBytes -= removed.estimatedDecodedBytes
             }
-            if let oldMsgId = messageIdByChat.removeValue(forKey: oldest) {
+            if let oldMsgId = messageIdByChat[oldest] {
                 inspectedMessages.remove(WebxdcStore.Key(accountId: oldest.accountId, messageId: oldMsgId))
             }
         }
@@ -174,7 +178,9 @@ import Observation
             .appendingPathComponent("\(chatId)-\(messageId)-rev\(rev)", isDirectory: true)
     }
 
-    private func pruneOlderCachedFolders(accountId: Int, chatId: Int, keepingFolderName: String, installedRev: Int) {
+    private func pruneOlderCachedFolders(
+        accountId: Int, chatId: Int, keepingFolderName: String, installedMessageId: Int, installedRev: Int
+    ) {
         let accountDir = cacheRoot.appendingPathComponent("\(accountId)", isDirectory: true)
         let prefix = "\(chatId)-"
         guard
@@ -184,7 +190,13 @@ import Observation
         for folder in folders {
             let name = folder.lastPathComponent
             guard name.hasPrefix(prefix), name != keepingFolderName, !name.hasSuffix("-rev0") else { continue }
-            if let revRange = name.range(of: "-rev", options: .backwards),
+            let parts = name.split(separator: "-")
+            let folderMsgId = parts.count >= 3 ? (Int(parts[1]) ?? 0) : 0
+            if folderMsgId > installedMessageId {
+                continue
+            }
+            if folderMsgId == installedMessageId,
+                let revRange = name.range(of: "-rev", options: .backwards),
                 let folderRev = Int(name[revRange.upperBound...]),
                 folderRev > installedRev
             {
@@ -194,7 +206,18 @@ import Observation
         }
     }
 
-    /// Validates and ingests an `.avatar.xdc` message if it passes trust rules and has a higher `rev`.
+    func shouldIngest(accountId: Int, chatId: Int, messageId: Int) -> Bool {
+        let msgKey = WebxdcStore.Key(accountId: accountId, messageId: messageId)
+        guard !inspectedMessages.contains(msgKey) else { return false }
+        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        let knownMsgId = messageIdByChat[chatKey] ?? 0
+        if knownMsgId > 0, messageId < knownMsgId {
+            return false
+        }
+        return true
+    }
+
+    /// Validates and ingests an `.avatar.xdc` message if it passes trust rules and is newer than the active avatar.
     func ingest(
         accountId: Int,
         chatId: Int,
@@ -234,6 +257,12 @@ import Observation
     ) async {
         let msgKey = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         guard !inspectedMessages.contains(msgKey) else { return }
+        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        let preKnownMsgId = messageIdByChat[chatKey] ?? 0
+        if preKnownMsgId > 0, messageId < preKnownMsgId {
+            inspectedMessages.insert(msgKey)
+            return
+        }
 
         let startedAccountGen = accountGenerations[accountId] ?? 0
         let task: Task<BotAvatar?, Never>
@@ -270,9 +299,17 @@ import Observation
         }
 
         inspectedMessages.insert(msgKey)
-        let chatKey = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
         let knownRev = max(avatars[chatKey]?.rev ?? 0, persistedByChat[chatKey]?.rev ?? 0)
-        if loaded.rev < knownRev || (avatars[chatKey] != nil && loaded.rev <= knownRev) {
+        let knownMsgId = messageIdByChat[chatKey] ?? 0
+        if knownMsgId > 0, messageId < knownMsgId {
+            if let oldPosterURL = loaded.posterURL {
+                try? FileManager.default.removeItem(at: oldPosterURL.deletingLastPathComponent())
+            }
+            return
+        }
+        if (knownMsgId == 0 || messageId == knownMsgId)
+            && (loaded.rev < knownRev || (avatars[chatKey] != nil && loaded.rev <= knownRev))
+        {
             if let oldPosterURL = loaded.posterURL {
                 try? FileManager.default.removeItem(at: oldPosterURL.deletingLastPathComponent())
             }
@@ -328,7 +365,8 @@ import Observation
             if let keptPoster = finalAvatar.posterURL, fm.fileExists(atPath: keptPoster.path) {
                 let keptDirName = keptPoster.deletingLastPathComponent().lastPathComponent
                 pruneOlderCachedFolders(
-                    accountId: accountId, chatId: chatId, keepingFolderName: keptDirName, installedRev: finalAvatar.rev)
+                    accountId: accountId, chatId: chatId, keepingFolderName: keptDirName,
+                    installedMessageId: messageId, installedRev: finalAvatar.rev)
                 persistedByChat[chatKey] = CachedChatListAvatar(
                     rev: finalAvatar.rev,
                     presentation: finalAvatar.presentation,

@@ -125,10 +125,17 @@ extension AppModel {
             let profile =
                 profiles.profiles.count > 1 && NotificationPreferences.showsProfileName()
                 ? profiles.name(of: accountId) : nil
+            // Without sender details the banner names no one, so it shows no picture either.
+            let sender =
+                showsSender
+                ? await MessageNotification.sender(
+                    for: info, chat: chat, accountId: accountId, msgId: msgId, client: client)
+                : nil
             // Only name the receiving profile when multiple profiles exist and the user opted in.
             let content = MessageNotification.content(
                 info, accountId: accountId, chatId: chatId, msgId: msgId, profile: profile, preview: showsSender,
-                hideBody: !showsBody, allowsReply: !isLocked && MessageNotification.allowsReply(chat))
+                hideBody: !showsBody, allowsReply: !isLocked && MessageNotification.allowsReply(chat),
+                suppressGroupSender: chat.chatType == "Group" && sender == nil)
             let now = ContinuousClock.now
             if NotificationPreferences.playsSound(),
                 !NotificationPreferences.isSilent(accountId: accountId, chatId: chatId),
@@ -143,12 +150,6 @@ extension AppModel {
                 }
             #endif
             let id = MessageNotification.identifier(accountId: accountId, msgId: msgId)
-            // Without sender details the banner names no one, so it shows no picture either.
-            let sender =
-                showsSender
-                ? await MessageNotification.sender(
-                    for: info, chat: chat, accountId: accountId, msgId: msgId, client: client)
-                : nil
             let shown =
                 showsSender
                 ? await withAvatar(content, accountId: accountId, id: id, chat: chat, sender: sender, profile: profile)

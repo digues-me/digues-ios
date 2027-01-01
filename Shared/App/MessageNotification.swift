@@ -48,12 +48,13 @@ enum MessageNotification {
     /// `hideBody` keeps the sender/chat identity while replacing the message or attachment text with a generic label.
     static func content(
         _ info: MessageNotificationInfo, accountId: Int, chatId: Int, msgId: Int, profile: String?, preview: Bool,
-        hideBody: Bool = false, allowsReply: Bool = false
+        hideBody: Bool = false, allowsReply: Bool = false, suppressGroupSender: Bool = false
     ) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         if preview {
+            let effectivePrefix = suppressGroupSender ? nil : info.summaryPrefix
             let header =
-                if let prefix = info.summaryPrefix, !prefix.isEmpty {
+                if let prefix = effectivePrefix, !prefix.isEmpty {
                     NotificationNames.groupHeader(sender: prefix, chat: info.chatName)
                 } else {
                     info.chatName
@@ -64,7 +65,7 @@ enum MessageNotification {
                 content.body = String(localized: "New message", bundle: bundle)
             } else {
                 content.body =
-                    MessageMarkup.actionPreview(info.summaryText, by: info.summaryPrefix ?? info.chatName)
+                    MessageMarkup.actionPreview(info.summaryText, by: effectivePrefix ?? info.chatName)
                     ?? MessageMarkup.preview(info.summaryText)
                 if allowsReply { content.categoryIdentifier = replyCategory }
             }
@@ -556,13 +557,14 @@ extension MessageNotification {
                             ? await resolvingSummary(
                                 rawInfo, accountId: message.accountId, msgId: message.msgId, client: client)
                             : rawInfo
-                        content = self.content(
-                            info, accountId: message.accountId, chatId: message.chatId, msgId: message.msgId, profile: profile,
-                            preview: showsSender, hideBody: !showsBody, allowsReply: !isLocked && allowsReply(chat))
                         if showsSender {
                             messageSender = await sender(
                                 for: info, chat: chat, accountId: message.accountId, msgId: message.msgId, client: client)
                         }
+                        content = self.content(
+                            info, accountId: message.accountId, chatId: message.chatId, msgId: message.msgId, profile: profile,
+                            preview: showsSender, hideBody: !showsBody, allowsReply: !isLocked && allowsReply(chat),
+                            suppressGroupSender: chat.chatType == "Group" && messageSender == nil)
                     }
                     bannerId = identifier(accountId: message.accountId, msgId: message.msgId)
                 }
