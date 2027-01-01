@@ -1,7 +1,7 @@
 import Chatmail
 import SwiftUI
 
-/// Native inline bubble for `webxdc-native` `bot-config` v1 cards, opening the native bot settings sheet.
+/// Native inline fallback bubble (`A1` + `H1`) for `webxdc-native` `bot-config` v1 cards.
 struct BotConfigBubbleRow<Meta: View>: View {
     let message: ChatMessage
     let state: BotConfigReducedState
@@ -9,7 +9,6 @@ struct BotConfigBubbleRow<Meta: View>: View {
     let showsMeta: Bool
     @ViewBuilder let meta: Meta
 
-    @Environment(\.diguesTheme) private var theme
     @Environment(\.chatActions) private var actions
     @State private var showingSheet = false
 
@@ -17,57 +16,11 @@ struct BotConfigBubbleRow<Meta: View>: View {
 
     var body: some View {
         if let snapshot {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
-                    BotHeaderAvatarView(
-                        chat: actions.chatInfo(),
-                        seed: actions.chatSeed(),
-                        size: 28,
-                        avatar: BotAvatarStore.shared.avatar(accountId: actions.accountId, chatId: message.chatId),
-                        presence: nil
-                    )
-
-                    Text(snapshot.title)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(theme.bubbles.incomingText)
-                        .lineLimit(2)
-
-                    Spacer(minLength: 0)
-                }
-
-                if let notice = snapshot.notice {
-                    Text(notice)
-                        .font(.caption)
-                        .foregroundStyle(theme.bubbles.incomingSecondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                if snapshot.state == .closed {
-                    Text(String(localized: "Closed"))
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(theme.bubbles.incomingSecondaryText)
-                } else {
-                    Button {
-                        showingSheet = true
-                    } label: {
-                        Text(String(localized: "Open settings"))
-                            .font(.subheadline.weight(.semibold))
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(theme.bubbles.incomingAccentText)
-                    .controlSize(.small)
-                }
-
-                if showsMeta {
-                    HStack {
-                        Spacer(minLength: 0)
-                        meta
-                    }
-                }
-            }
-            .padding(12)
-            .frame(maxWidth: min(maxWidth, 320), alignment: .leading)
+            NativeHairlineCardHost(
+                model: cardModel(for: snapshot),
+                maxWidth: maxWidth
+            )
+            .transaction { $0.animation = nil }
             .sheet(isPresented: $showingSheet) {
                 BotConfigSheet(
                     chat: actions.chatInfo(),
@@ -80,6 +33,29 @@ struct BotConfigBubbleRow<Meta: View>: View {
                 )
             }
         }
+    }
+
+    private func cardModel(for snapshot: BotConfigSnapshot) -> NativeHairlineCardModel {
+        if snapshot.state == .closed {
+            return NativeHairlineCardModel(
+                title: snapshot.title,
+                outcome: NativeCardOutcome(
+                    symbolName: "minus.circle", text: String(localized: "Closed"), tone: .neutral)
+            )
+        }
+        let openAction = NativeCardAction(
+            id: "open-settings",
+            title: String(localized: "Open settings"),
+            role: .primary
+        ) {
+            showingSheet = true
+        }
+        return NativeHairlineCardModel(
+            title: snapshot.title,
+            body: snapshot.notice,
+            actionRows: [NativeCardActionRow([openAction])],
+            prefersFullWidth: true
+        )
     }
 }
 

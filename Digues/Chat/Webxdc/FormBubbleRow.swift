@@ -2,8 +2,8 @@ import Chatmail
 import SwiftUI
 import UIKit
 
-/// Native inline chat card for `webxdc-native` `form` v1.
-/// Keeps fixed height in the chat feed and opens a pure UIKit `.insetGrouped` sheet for editing.
+/// Native inline chat card (`A1` + `H1`) for `webxdc-native` `form` v1.
+/// Keeps a minimal bubble in the chat feed and opens pure UIKit `.insetGrouped` sheets for editing and viewing answers.
 struct FormBubbleRow<Meta: View>: View {
     let message: ChatMessage
     let state: FormReducedState
@@ -11,20 +11,9 @@ struct FormBubbleRow<Meta: View>: View {
     let showsMeta: Bool
     @ViewBuilder let meta: Meta
 
-    static func minimumWidth(for maxWidth: CGFloat) -> CGFloat { min(268, max(0, maxWidth)) }
-
-    @Environment(\.diguesTheme) private var theme
     @Environment(\.chatActions) private var actions
-
-    @State private var showSheet = false
-
-    private var isOutgoing: Bool { message.isOutgoing }
-    private var primaryText: Color { isOutgoing ? theme.bubbles.outgoingText : theme.bubbles.incomingText }
-    private var secondaryText: Color { isOutgoing ? theme.bubbles.outgoingSecondaryText : theme.bubbles.incomingSecondaryText }
-    private var accent: Color { isOutgoing ? theme.bubbles.outgoingAccentControl : theme.bubbles.incomingAccentText }
-    private var accentInk: Color {
-        accent == Color(hex: 0xFFFFFF) ? theme.bubbles.outgoingFill : DiguesTheme.textColor(over: [accent])
-    }
+    @State private var showEditSheet = false
+    @State private var showSummarySheet = false
 
     var body: some View {
         if let snapshot = state.snapshot {
@@ -34,128 +23,89 @@ struct FormBubbleRow<Meta: View>: View {
             }()
             let isTerminal = snapshot.state.isTerminal || isExpiredNow
 
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Image(systemName: iconName(for: snapshot.state, isExpiredNow: isExpiredNow))
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isTerminal ? secondaryText : accent)
-                    Text(snapshot.title ?? String(localized: "Form"))
-                        .font(DiguesFont(size: 15, weight: .semibold))
-                        .foregroundStyle(primaryText)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-
-                if let prompt = snapshot.prompt {
-                    Text(prompt)
-                        .font(DiguesFont(size: 13.5))
-                        .foregroundStyle(secondaryText)
-                        .lineLimit(2)
-                }
-
-                if snapshot.state == .submitted, let values = snapshot.values {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(snapshot.fields) { field in
-                            if let val = values[field.id] {
-                                Text("\(field.label): \(val.displayText)")
-                                    .font(DiguesFont(size: 13))
-                                    .foregroundStyle(secondaryText)
-                                    .lineLimit(1)
-                            }
-                        }
-                    }
-                } else if !isTerminal {
-                    Text(statusLine(snapshot: snapshot))
-                        .font(DiguesFont(size: 12.5, weight: .medium))
-                        .foregroundStyle(snapshot.hasAnyError ? Color.red : secondaryText)
-                        .lineLimit(1)
-
-                    HStack(spacing: 8) {
-                        Button {
-                            DiguesHaptics.tap()
-                            showSheet = true
-                        } label: {
-                            Text(snapshot.submitLabel ?? String(localized: "Fill in"))
-                                .font(DiguesFont(size: 14, weight: .semibold))
-                                .foregroundStyle(accentInk)
-                                .frame(maxWidth: .infinity, minHeight: 34)
-                                .background(accent, in: .capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(state.pendingAction != nil || !actions.canSend())
-                    }
-                } else {
-                    Text(terminalLabel(snapshot.state, isExpiredNow: isExpiredNow))
-                        .font(DiguesFont(size: 12.5, weight: .medium))
-                        .foregroundStyle(secondaryText)
-                }
-
-                if showsMeta {
-                    meta.frame(maxWidth: .infinity, alignment: .trailing)
-                }
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .frame(minWidth: Self.minimumWidth(for: maxWidth))
+            NativeHairlineCardHost(
+                model: cardModel(for: snapshot, isTerminal: isTerminal, isExpiredNow: isExpiredNow),
+                maxWidth: maxWidth
+            )
             .transaction { $0.animation = nil }
-            .sheet(isPresented: $showSheet) {
-                FormSheetPresenter(
-                    accountId: actions.accountId,
-                    messageId: message.id,
-                    snapshot: snapshot,
-                    onDismiss: { showSheet = false }
-                )
+            .sheet(isPresented: $showEditSheet) {
+                NativeUIKitSheetPresenter {
+                    FormSheetViewController(
+                        accountId: actions.accountId,
+                        messageId: message.id,
+                        snapshot: snapshot,
+                        onDismiss: { showEditSheet = false }
+                    )
+                }
+            }
+            .sheet(isPresented: $showSummarySheet) {
+                NativeUIKitSheetPresenter {
+                    FormSummarySheetViewController(
+                        snapshot: snapshot,
+                        onDismiss: { showSummarySheet = false }
+                    )
+                }
             }
         }
     }
 
-    private func iconName(for state: FormState, isExpiredNow: Bool) -> String {
-        if isExpiredNow || state == .expired { return "clock" }
-        switch state {
-        case .open: return "list.clipboard"
-        case .submitted: return "checkmark.circle.fill"
-        case .cancelled: return "minus.circle"
-        case .expired: return "clock"
+    private func cardModel(
+        for snapshot: FormSnapshot, isTerminal: Bool, isExpiredNow: Bool
+    ) -> NativeHairlineCardModel {
+        let heading = snapshot.title ?? String(localized: "Form")
+
+        if snapshot.state == .submitted {
+            let hasValues = !(snapshot.values?.isEmpty ?? true)
+            let outcome = NativeCardOutcome(
+                symbolName: "checkmark",
+                text: String(localized: "Submitted"),
+                tone: .positive,
+                showsDisclosure: hasValues
+            )
+            return NativeHairlineCardModel(
+                title: heading,
+                outcome: outcome,
+                onTapCard: hasValues ? { showSummarySheet = true } : nil
+            )
         }
-    }
 
-    private func statusLine(snapshot: FormSnapshot) -> String {
-        if state.pendingAction != nil { return String(localized: "Sending…") }
-        if let err = snapshot.error { return err }
-        if snapshot.fields.contains(where: { $0.error != nil }) {
-            return String(localized: "Please check highlighted fields")
+        if isTerminal {
+            let outcome: NativeCardOutcome =
+                if isExpiredNow || snapshot.state == .expired {
+                    NativeCardOutcome(symbolName: "clock", text: String(localized: "Expired"), tone: .neutral)
+                } else {
+                    NativeCardOutcome(symbolName: "minus.circle", text: String(localized: "Cancelled"), tone: .neutral)
+                }
+            return NativeHairlineCardModel(title: heading, outcome: outcome)
         }
-        return String(localized: "\(snapshot.fields.count) fields")
-    }
 
-    private func terminalLabel(_ state: FormState, isExpiredNow: Bool) -> String {
-        if isExpiredNow || state == .expired { return String(localized: "Expired") }
-        switch state {
-        case .submitted: return String(localized: "Submitted")
-        case .cancelled: return String(localized: "Cancelled")
-        case .expired: return String(localized: "Expired")
-        case .open: return ""
+        let errorText: String? =
+            if let err = snapshot.error {
+                err
+            } else if snapshot.fields.contains(where: { $0.error != nil }) {
+                String(localized: "Please check highlighted fields")
+            } else {
+                nil
+            }
+
+        let isPending = state.pendingAction != nil
+        let fillAction = NativeCardAction(
+            id: "fill",
+            title: isPending ? String(localized: "Sending…") : (snapshot.submitLabel ?? String(localized: "Fill in")),
+            role: .primary,
+            isEnabled: !isPending && actions.canSend()
+        ) {
+            showEditSheet = true
         }
-    }
-}
 
-private struct FormSheetPresenter: UIViewControllerRepresentable {
-    let accountId: Int
-    let messageId: Int
-    let snapshot: FormSnapshot
-    let onDismiss: () -> Void
-
-    func makeUIViewController(context: Context) -> UINavigationController {
-        let controller = FormSheetViewController(
-            accountId: accountId,
-            messageId: messageId,
-            snapshot: snapshot,
-            onDismiss: onDismiss
+        return NativeHairlineCardModel(
+            title: heading,
+            body: snapshot.prompt,
+            errorText: errorText,
+            actionRows: [NativeCardActionRow([fillAction])],
+            prefersFullWidth: true
         )
-        return UINavigationController(rootViewController: controller)
     }
-
-    func updateUIViewController(_ uiViewController: UINavigationController, context: Context) {}
 }
 
 /// Pure UIKit `.insetGrouped` sheet for editing `form` v1 fields without layout shift in the chat list.
@@ -202,16 +152,15 @@ final class FormSheetViewController: UITableViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         title = snapshot.title ?? String(localized: "Form")
+        navigationItem.largeTitleDisplayMode = .never
         tableView.keyboardDismissMode = .interactive
 
         navigationItem.leftBarButtonItem = UIBarButtonItem(
-            title: String(localized: "Cancel"),
-            style: .plain,
-            target: self,
-            action: #selector(handleCancel)
+            systemItem: .close,
+            primaryAction: UIAction { [weak self] _ in self?.handleCancel() }
         )
         navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: snapshot.submitLabel ?? String(localized: "Send"),
+            title: String(localized: "Send"),
             style: .prominent,
             target: self,
             action: #selector(handleSubmit)
@@ -230,7 +179,7 @@ final class FormSheetViewController: UITableViewController {
         navigationItem.rightBarButtonItem?.isEnabled = valid && !isSubmitting
     }
 
-    @objc private func handleCancel() {
+    private func handleCancel() {
         FormStore.shared.saveDraft(values, accountId: accountId, messageId: messageId)
         onDismiss()
     }
@@ -249,6 +198,13 @@ final class FormSheetViewController: UITableViewController {
                 self.onDismiss()
             } else {
                 self.updateSubmitEnabled()
+                let alert = UIAlertController(
+                    title: nil,
+                    message: String(localized: "Could not send message."),
+                    preferredStyle: .alert
+                )
+                alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default))
+                self.present(alert, animated: true)
             }
         }
     }
@@ -267,6 +223,8 @@ final class FormSheetViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         let field = snapshot.fields[section]
+        // Toggles show their label inside the row itself, so never duplicate it in the section header.
+        if case .toggle = field.kind { return nil }
         return field.required ? "\(field.label) *" : field.label
     }
 
@@ -278,63 +236,63 @@ final class FormSheetViewController: UITableViewController {
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let field = snapshot.fields[indexPath.section]
-        let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
-        cell.selectionStyle = .none
-
         switch field.kind {
-        case .text(_, _, let inputHint, _):
+        case .text(_, let maxLen, let hint, _):
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            cell.selectionStyle = .none
             let tf = UITextField()
-            tf.translatesAutoresizingMaskIntoConstraints = false
-            tf.textContentType = nil
-            tf.isSecureTextEntry = false
             tf.placeholder = field.hint ?? field.label
-            switch inputHint {
-            case .email: tf.keyboardType = .emailAddress
-            case .url: tf.keyboardType = .URL
-            case .phone: tf.keyboardType = .phonePad
-            case nil: tf.keyboardType = .default
-            }
             if case .text(let s) = values[field.id] { tf.text = s }
-            tf.addAction(
-                UIAction { [weak self, weak tf] _ in
-                    guard let self else { return }
-                    let trimmed = (tf?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    if trimmed.isEmpty {
-                        self.values.removeValue(forKey: field.id)
-                    } else {
-                        self.values[field.id] = .text(trimmed)
-                    }
-                    self.updateSubmitEnabled()
-                },
-                for: .editingChanged
-            )
-            cell.contentView.addSubview(tf)
-            NSLayoutConstraint.activate([
-                tf.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
-                tf.trailingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.trailingAnchor),
-                tf.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 10),
-                tf.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10),
-            ])
-
-        case .number:
-            let tf = UITextField()
-            tf.translatesAutoresizingMaskIntoConstraints = false
-            tf.keyboardType = .decimalPad
-            tf.textContentType = nil
-            tf.placeholder = field.label
-            if case .number(let n) = values[field.id] {
-                if let intVal = Int64(exactly: n) {
-                    tf.text = String(intVal)
-                } else {
-                    tf.text = String(n)
-                }
+            tf.clearButtonMode = .whileEditing
+            switch hint {
+            case .email:
+                tf.keyboardType = .emailAddress
+                tf.autocapitalizationType = .none
+            case .url:
+                tf.keyboardType = .URL
+                tf.autocapitalizationType = .none
+            case .phone:
+                tf.keyboardType = .phonePad
+            case nil:
+                break
             }
+            tf.translatesAutoresizingMaskIntoConstraints = false
+            tf.addAction(
+                UIAction { [weak self, weak tf] _ in
+                    guard let self, let text = tf?.text else { return }
+                    let trimmed = String(text.prefix(maxLen))
+                    if trimmed != text { tf?.text = trimmed }
+                    self.values[field.id] = .text(trimmed)
+                    self.updateSubmitEnabled()
+                },
+                for: .editingChanged
+            )
+            cell.contentView.addSubview(tf)
+            NSLayoutConstraint.activate([
+                tf.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
+                tf.trailingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.trailingAnchor),
+                tf.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 11),
+                tf.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -11),
+            ])
+            return cell
+
+        case .number(let minVal, let maxVal, _, _):
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            cell.selectionStyle = .none
+            let tf = UITextField()
+            tf.keyboardType = .decimalPad
+            var placeholderParts: [String] = []
+            if let minVal { placeholderParts.append("≥ \(FormValue.number(minVal).displayText)") }
+            if let maxVal { placeholderParts.append("≤ \(FormValue.number(maxVal).displayText)") }
+            tf.placeholder = placeholderParts.isEmpty ? "0" : placeholderParts.joined(separator: ", ")
+            if case .number(let n) = values[field.id] { tf.text = FormValue.number(n).displayText }
+            tf.translatesAutoresizingMaskIntoConstraints = false
             tf.addAction(
                 UIAction { [weak self, weak tf] _ in
                     guard let self else { return }
-                    let text = (tf?.text ?? "").replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)
-                    if let n = Double(text), n.isFinite {
-                        self.values[field.id] = .number(n)
+                    let raw = (tf?.text ?? "").replacingOccurrences(of: ",", with: ".")
+                    if let parsed = Double(raw), parsed.isFinite {
+                        self.values[field.id] = .number(parsed)
                     } else {
                         self.values.removeValue(forKey: field.id)
                     }
@@ -346,12 +304,17 @@ final class FormSheetViewController: UITableViewController {
             NSLayoutConstraint.activate([
                 tf.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
                 tf.trailingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.trailingAnchor),
-                tf.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 10),
-                tf.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -10),
+                tf.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 11),
+                tf.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -11),
             ])
+            return cell
 
         case .toggle:
-            cell.textLabel?.text = field.label
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            cell.selectionStyle = .none
+            var config = cell.defaultContentConfiguration()
+            config.text = field.label
+            cell.contentConfiguration = config
             let sw = UISwitch()
             if case .toggle(let b) = values[field.id] { sw.isOn = b }
             sw.addAction(
@@ -363,66 +326,124 @@ final class FormSheetViewController: UITableViewController {
                 for: .valueChanged
             )
             cell.accessoryView = sw
+            return cell
 
         case .choice(let options, _, _):
-            let option = options[indexPath.row]
-            cell.selectionStyle = .default
-            cell.textLabel?.text = option.label
-            cell.detailTextLabel?.text = option.description
-            let selected: [String] = {
-                if case .choice(let arr) = values[field.id] { return arr }
+            let opt = options[indexPath.row]
+            let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
+            var config = cell.defaultContentConfiguration()
+            config.text = opt.label
+            config.secondaryText = opt.description
+            cell.contentConfiguration = config
+            let selected: Set<String> = {
+                if case .choice(let arr) = values[field.id] { return Set(arr) }
                 return []
             }()
-            cell.accessoryType = selected.contains(option.id) ? .checkmark : .none
+            cell.accessoryType = selected.contains(opt.id) ? .checkmark : .none
+            return cell
 
         case .date(let withTime, _, _, _):
+            let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
+            cell.selectionStyle = .none
             let picker = UIDatePicker()
-            picker.translatesAutoresizingMaskIntoConstraints = false
             picker.datePickerMode = withTime ? .dateAndTime : .date
             picker.preferredDatePickerStyle = .compact
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = withTime ? "yyyy-MM-dd'T'HH:mm" : "yyyy-MM-dd"
-            if case .date(let s) = values[field.id], let parsed = formatter.date(from: s) {
-                picker.date = parsed
+            picker.translatesAutoresizingMaskIntoConstraints = false
+            let fmt = Self.dateFormatter(withTime: withTime)
+            if case .date(let str) = values[field.id], let d = fmt.date(from: str) {
+                picker.date = d
+            } else {
+                values[field.id] = .date(fmt.string(from: picker.date))
             }
             picker.addAction(
                 UIAction { [weak self, weak picker] _ in
                     guard let self, let picker else { return }
-                    self.values[field.id] = .date(formatter.string(from: picker.date))
+                    self.values[field.id] = .date(fmt.string(from: picker.date))
                     self.updateSubmitEnabled()
                 },
                 for: .valueChanged
             )
-            cell.textLabel?.text = field.label
-            cell.accessoryView = picker
+            cell.contentView.addSubview(picker)
+            NSLayoutConstraint.activate([
+                picker.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
+                picker.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 6),
+                picker.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -6),
+            ])
+            return cell
         }
-
-        return cell
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         let field = snapshot.fields[indexPath.section]
         guard case .choice(let options, let selection, _) = field.kind else { return }
-        let chosen = options[indexPath.row].id
+        let opt = options[indexPath.row]
         var current: [String] = {
             if case .choice(let arr) = values[field.id] { return arr }
             return []
         }()
         if selection == .single {
-            current = current == [chosen] && !field.required ? [] : [chosen]
-        } else if let idx = current.firstIndex(of: chosen) {
+            current = [opt.id]
+        } else if let idx = current.firstIndex(of: opt.id) {
             current.remove(at: idx)
         } else {
-            current.append(chosen)
+            current.append(opt.id)
         }
-        if current.isEmpty {
-            values.removeValue(forKey: field.id)
-        } else {
-            values[field.id] = .choice(current)
-        }
+        values[field.id] = .choice(current)
         tableView.reloadSections(IndexSet(integer: indexPath.section), with: .none)
         updateSubmitEnabled()
+    }
+
+    private static func dateFormatter(withTime: Bool) -> DateFormatter {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.dateFormat = withTime ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd"
+        return f
+    }
+}
+
+/// Pure UIKit read-only sheet displaying submitted `form` v1 answers when tapping the collapsed card.
+final class FormSummarySheetViewController: UITableViewController {
+    private let snapshot: FormSnapshot
+    private let onDismiss: () -> Void
+    private let rows: [(label: String, value: String)]
+
+    init(snapshot: FormSnapshot, onDismiss: @escaping () -> Void) {
+        self.snapshot = snapshot
+        self.onDismiss = onDismiss
+        let values = snapshot.values ?? [:]
+        self.rows = snapshot.fields.compactMap { field in
+            guard let val = values[field.id] else { return nil }
+            return (field.label, val.displayText)
+        }
+        super.init(style: .insetGrouped)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = snapshot.title ?? String(localized: "Form")
+        navigationItem.largeTitleDisplayMode = .never
+        navigationItem.leftBarButtonItem = UIBarButtonItem(
+            systemItem: .close,
+            primaryAction: UIAction { [weak self] _ in self?.onDismiss() }
+        )
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        rows.count
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = UITableViewCell(style: .value1, reuseIdentifier: nil)
+        cell.selectionStyle = .none
+        var cfg = cell.defaultContentConfiguration()
+        cfg.text = rows[indexPath.row].label
+        cfg.secondaryText = rows[indexPath.row].value
+        cell.contentConfiguration = cfg
+        return cell
     }
 }

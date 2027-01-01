@@ -86,7 +86,7 @@ nonisolated struct TaskPhraseScheduler: Equatable, Sendable {
     }
 }
 
-/// Razor-sharp vector 13 pt arc spinner (replaces blurry scaled `UIActivityIndicatorView`).
+/// Crisp vector 14 pt arc spinner (replaces blurry scaled `UIActivityIndicatorView`).
 private final class CrispArcSpinnerView: UIView {
     private let trackLayer = CAShapeLayer()
     private let arcLayer = CAShapeLayer()
@@ -173,23 +173,12 @@ private final class CrispArcSpinnerView: UIView {
     }
 }
 
-/// Refined iOS 26 Stop capsule pill (`stop.fill` + "Stop") with an expanded 44x44 pt hit target.
-private final class TaskStopPillButton: UIButton {
+/// Quiet red text Stop button with expanded 44x44 pt hit target (`B2`).
+private final class TaskStopTextButton: UIButton {
     override init(frame: CGRect) {
         super.init(frame: frame)
-        var cfg = UIButton.Configuration.filled()
-        cfg.cornerStyle = .capsule
-        cfg.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 9, bottom: 4, trailing: 10)
-        cfg.imagePadding = 4
-        let symCfg = UIImage.SymbolConfiguration(pointSize: 7.5, weight: .bold)
-        cfg.image = UIImage(systemName: "stop.fill", withConfiguration: symCfg)
-        cfg.attributedTitle = AttributedString(
-            String(localized: "Stop"),
-            attributes: AttributeContainer([
-                .font: UIFontMetrics(forTextStyle: .caption1).scaledFont(
-                    for: .systemFont(ofSize: 12, weight: .semibold))
-            ]))
-        configuration = cfg
+        setTitle(String(localized: "Stop"), for: .normal)
+        titleLabel?.adjustsFontForContentSizeCategory = true
         setContentHuggingPriority(.required, for: .horizontal)
         setContentCompressionResistancePriority(.required, for: .horizontal)
         accessibilityLabel = String(localized: "Stop")
@@ -204,119 +193,46 @@ private final class TaskStopPillButton: UIButton {
         return bounds.insetBy(dx: insetX, dy: insetY).contains(point)
     }
 
-    func applyTint(_ danger: UIColor, traitCollection: UITraitCollection) {
-        guard var cfg = configuration else { return }
-        let resolved = danger.resolvedColor(with: traitCollection)
-        cfg.baseForegroundColor = resolved
-        cfg.baseBackgroundColor = resolved.withAlphaComponent(0.14)
-        configuration = cfg
+    func applyStyle(color: UIColor, traits: UITraitCollection) {
+        titleLabel?.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .systemFont(ofSize: 13.5, weight: .semibold), compatibleWith: traits)
+        setTitleColor(color, for: .normal)
+        setTitleColor(color.withAlphaComponent(0.45), for: .highlighted)
     }
 }
 
-/// Pure UIKit `D1 · Missatge viu` card for `webxdc-native` `assistant-task` v1.
-/// Fits content tightly with zero dead vertical voids: 1-2 line title, subtle Stop capsule pill,
-/// crisp 13 pt vector arc spinner / SF Symbol inline with the status phrase, and baseline-aligned timestamp.
+/// Pure UIKit bubbleless full-width service strip (`B2`) for `webxdc-native` `assistant-task` v1.
+/// Active and terminal states share the same left-aligned strip geometry (zero layout jump):
+/// icon/spinner on left, 1-2 line title + 1-2 line status/result/error, and Stop on the right only while active.
 final class AssistantTaskCardUIView: UIView {
-    struct Palette: Equatable {
-        let titleColor: UIColor
-        let secondaryColor: UIColor
-        let accentColor: UIColor
-        let dangerColor: UIColor
-    }
-
-    private let titleLabel = UILabel()
-    private let stopButton = TaskStopPillButton(type: .system)
+    private let activeContainer = UIView()
     private let glyphSlot = UIView()
     private let arcSpinner = CrispArcSpinnerView()
     private let stateGlyphView = UIImageView()
-    private let phraseClipView = UIView()
+    private let textStack = UIStackView()
+    private let titleLabel = UILabel()
     private let statusLabel = UILabel()
+    private let stopButton = TaskStopTextButton(type: .system)
 
-    private var titleTrailingToStop: NSLayoutConstraint?
-    private var titleTrailingToEdge: NSLayoutConstraint?
-    private var phraseTrailingConstraint: NSLayoutConstraint?
+    private var textTrailingToStop: NSLayoutConstraint?
+    private var textTrailingToEdge: NSLayoutConstraint?
 
     private var scheduler = TaskPhraseScheduler()
     private var rotationTimer: Timer?
     private var isActive = false
     private var currentState: AssistantTaskState?
     private var currentStopPending = false
-    private var currentPalette: Palette?
+    private var currentPalette: NativeCardPalette?
     private var onStop: (() -> Void)?
 
-    private static func titleFont(for traits: UITraitCollection) -> UIFont {
-        UIFontMetrics(forTextStyle: .callout).scaledFont(
-            for: .systemFont(ofSize: 15.5, weight: .semibold), compatibleWith: traits)
-    }
-
-    private static func phraseFont(for traits: UITraitCollection) -> UIFont {
-        UIFontMetrics(forTextStyle: .footnote).scaledFont(
-            for: .systemFont(ofSize: 13.5, weight: .regular), compatibleWith: traits)
-    }
-
-    private static func stopPillWidth(for traits: UITraitCollection) -> CGFloat {
-        let font = UIFontMetrics(forTextStyle: .caption1).scaledFont(
-            for: .systemFont(ofSize: 12, weight: .semibold), compatibleWith: traits)
-        let textW = ceil((String(localized: "Stop") as NSString).size(withAttributes: [.font: font]).width)
-        return textW + 44
-    }
-
-    /// Computes tight, exact content size matching actual title + current phrase (zero dead void).
-    static func preferredContentSize(
-        title: String,
-        statusText: String,
-        statusCandidates: [String] = [],
-        maxWidth: CGFloat,
-        showsStop: Bool,
-        showsMeta: Bool,
-        traits: UITraitCollection
-    ) -> CGSize {
-        let tFont = titleFont(for: traits)
-        let pFont = phraseFont(for: traits)
-        let stopW = showsStop ? stopPillWidth(for: traits) + 12 : 0
-        let metaW: CGFloat = showsMeta ? 42 : 0
-        let candidates = statusCandidates.isEmpty ? [statusText] : statusCandidates
-
-        let naturalTitleW = ceil((title as NSString).size(withAttributes: [.font: tFont]).width) + stopW + 8
-        let widestStatusW =
-            candidates.map { ceil(($0 as NSString).size(withAttributes: [.font: pFont]).width) }.max() ?? 0
-        let naturalStatusW = 14 + 6 + widestStatusW + metaW + 4
-        let targetWidth = min(maxWidth, max(showsStop ? 228 : 184, max(naturalTitleW, naturalStatusW)))
-
-        let titleAvail = max(100, targetWidth - stopW)
-        let titleRect = (title as NSString).boundingRect(
-            with: CGSize(width: titleAvail, height: ceil(tFont.lineHeight * 2) + 2),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: tFont],
-            context: nil
-        )
-        let titleLines = min(2, max(1, Int(ceil(titleRect.height / max(1, tFont.lineHeight) - 0.15))))
-        let titleH = max(showsStop ? 24 : 0, ceil(tFont.lineHeight * CGFloat(titleLines)))
-
-        let statusAvail = max(100, targetWidth - 20 - metaW)
-        let maxStatusLines =
-            candidates.map { candidate in
-                let rect = (candidate as NSString).boundingRect(
-                    with: CGSize(width: statusAvail, height: ceil(pFont.lineHeight * 2) + 2),
-                    options: [.usesLineFragmentOrigin, .usesFontLeading],
-                    attributes: [.font: pFont],
-                    context: nil
-                )
-                return min(2, max(1, Int(ceil(rect.height / max(1, pFont.lineHeight) - 0.15))))
-            }.max() ?? 1
-        let statusH = ceil(pFont.lineHeight * CGFloat(maxStatusLines))
-
-        return CGSize(width: targetWidth, height: titleH + 4 + statusH)
-    }
+    private static let activeSideInset: CGFloat = 12
+    private static let activeVerticalInset: CGFloat = 10
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         backgroundColor = .clear
         isOpaque = false
         setupViews()
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: AssistantTaskCardUIView, _) in
-            view.refreshColors()
-        }
     }
 
     @available(*, unavailable)
@@ -342,20 +258,14 @@ final class AssistantTaskCardUIView: UIView {
     }
 
     private func setupViews() {
-        titleLabel.font = Self.titleFont(for: traitCollection)
-        titleLabel.adjustsFontForContentSizeCategory = true
-        titleLabel.numberOfLines = 2
-        titleLabel.lineBreakMode = .byTruncatingTail
-        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(titleLabel)
-
-        stopButton.addTarget(self, action: #selector(handleStopTap), for: .touchUpInside)
-        stopButton.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stopButton)
+        // Active full-width strip
+        activeContainer.layer.cornerRadius = 12
+        activeContainer.layer.cornerCurve = .continuous
+        activeContainer.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(activeContainer)
 
         glyphSlot.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(glyphSlot)
+        activeContainer.addSubview(glyphSlot)
 
         arcSpinner.translatesAutoresizingMaskIntoConstraints = false
         glyphSlot.addSubview(arcSpinner)
@@ -364,37 +274,40 @@ final class AssistantTaskCardUIView: UIView {
         stateGlyphView.translatesAutoresizingMaskIntoConstraints = false
         glyphSlot.addSubview(stateGlyphView)
 
-        phraseClipView.clipsToBounds = true
-        phraseClipView.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(phraseClipView)
+        textStack.axis = .vertical
+        textStack.spacing = 2
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+        activeContainer.addSubview(textStack)
 
-        statusLabel.font = Self.phraseFont(for: traitCollection)
-        statusLabel.adjustsFontForContentSizeCategory = true
+        titleLabel.numberOfLines = 2
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(titleLabel)
+
         statusLabel.numberOfLines = 2
         statusLabel.lineBreakMode = .byTruncatingTail
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        phraseClipView.addSubview(statusLabel)
+        statusLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(statusLabel)
 
-        let toStop = titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: stopButton.leadingAnchor, constant: -10)
-        let toEdge = titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)
-        titleTrailingToStop = toStop
-        titleTrailingToEdge = toEdge
+        stopButton.addTarget(self, action: #selector(handleStopTap), for: .touchUpInside)
+        stopButton.translatesAutoresizingMaskIntoConstraints = false
+        activeContainer.addSubview(stopButton)
 
-        let phraseTrail = phraseClipView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -42)
-        phraseTrailingConstraint = phraseTrail
+        let toStop = textStack.trailingAnchor.constraint(equalTo: stopButton.leadingAnchor, constant: -10)
+        let toEdge = textStack.trailingAnchor.constraint(equalTo: activeContainer.trailingAnchor, constant: -Self.activeSideInset)
+        textTrailingToStop = toStop
+        textTrailingToEdge = toEdge
 
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 1),
+            activeContainer.leadingAnchor.constraint(equalTo: leadingAnchor),
+            activeContainer.trailingAnchor.constraint(equalTo: trailingAnchor),
+            activeContainer.topAnchor.constraint(equalTo: topAnchor),
+            activeContainer.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            stopButton.trailingAnchor.constraint(equalTo: trailingAnchor),
-            stopButton.topAnchor.constraint(equalTo: topAnchor),
-            stopButton.heightAnchor.constraint(equalToConstant: 24),
-
-            glyphSlot.leadingAnchor.constraint(equalTo: leadingAnchor),
-            glyphSlot.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 6),
-            glyphSlot.widthAnchor.constraint(equalToConstant: 13),
-            glyphSlot.heightAnchor.constraint(equalToConstant: 13),
+            glyphSlot.leadingAnchor.constraint(equalTo: activeContainer.leadingAnchor, constant: Self.activeSideInset),
+            glyphSlot.centerYAnchor.constraint(equalTo: activeContainer.centerYAnchor),
+            glyphSlot.widthAnchor.constraint(equalToConstant: 16),
+            glyphSlot.heightAnchor.constraint(equalToConstant: 16),
 
             arcSpinner.leadingAnchor.constraint(equalTo: glyphSlot.leadingAnchor),
             arcSpinner.trailingAnchor.constraint(equalTo: glyphSlot.trailingAnchor),
@@ -406,15 +319,12 @@ final class AssistantTaskCardUIView: UIView {
             stateGlyphView.topAnchor.constraint(equalTo: glyphSlot.topAnchor),
             stateGlyphView.bottomAnchor.constraint(equalTo: glyphSlot.bottomAnchor),
 
-            phraseClipView.leadingAnchor.constraint(equalTo: glyphSlot.trailingAnchor, constant: 6),
-            phraseClipView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
-            phraseTrail,
-            phraseClipView.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
+            textStack.leadingAnchor.constraint(equalTo: glyphSlot.trailingAnchor, constant: 10),
+            textStack.topAnchor.constraint(equalTo: activeContainer.topAnchor, constant: Self.activeVerticalInset),
+            textStack.bottomAnchor.constraint(equalTo: activeContainer.bottomAnchor, constant: -Self.activeVerticalInset),
 
-            statusLabel.leadingAnchor.constraint(equalTo: phraseClipView.leadingAnchor),
-            statusLabel.trailingAnchor.constraint(equalTo: phraseClipView.trailingAnchor),
-            statusLabel.topAnchor.constraint(equalTo: phraseClipView.topAnchor),
-            statusLabel.bottomAnchor.constraint(equalTo: phraseClipView.bottomAnchor),
+            stopButton.trailingAnchor.constraint(equalTo: activeContainer.trailingAnchor, constant: -Self.activeSideInset),
+            stopButton.centerYAnchor.constraint(equalTo: activeContainer.centerYAnchor),
         ])
     }
 
@@ -423,46 +333,72 @@ final class AssistantTaskCardUIView: UIView {
         effectiveStatusLine: String?,
         effectivePhrases: [String]?,
         isStopPending: Bool,
-        showsMeta: Bool,
-        palette: Palette,
+        hasWallpaper: Bool,
+        palette: NativeCardPalette,
         onStop: @escaping () -> Void
     ) {
         self.onStop = onStop
         currentPalette = palette
-        titleLabel.text = snapshot.title
-        phraseTrailingConstraint?.constant = showsMeta ? -42 : 0
 
         let active = snapshot.state.isActive
         let previousState = currentState
-        let previousStopPending = currentStopPending
         currentState = snapshot.state
         currentStopPending = isStopPending
         isActive = active
 
-        let showStop = active && snapshot.canStop && !isStopPending
-        stopButton.isHidden = !showStop
-        stopButton.isUserInteractionEnabled = showStop
-        titleTrailingToStop?.isActive = showStop
-        titleTrailingToEdge?.isActive = !showStop
-
-        refreshColors()
-        updateInlineGlyph(
-            for: snapshot.state,
-            isStopPending: isStopPending,
-            palette: palette,
-            animated: previousState != nil && (previousState != snapshot.state || previousStopPending != isStopPending)
-        )
+        let traits = traitCollection
+        activeContainer.backgroundColor = palette.serviceStripFill
+        titleLabel.font = Self.titleFont(traits: traits)
+        titleLabel.text = snapshot.title
+        statusLabel.font = Self.phraseFont(traits: traits)
 
         if !active {
             cancelTimersAndAnimations()
+            arcSpinner.stopAnimating()
             scheduler.reset()
-            setStatusText(Self.terminalLabel(for: snapshot.state), animated: previousState?.isActive == true)
+
+            stopButton.isHidden = true
+            stopButton.isUserInteractionEnabled = false
+            textTrailingToStop?.isActive = false
+            textTrailingToEdge?.isActive = true
+
+            let (symbol, iconColor, statusColor) = terminalStyle(for: snapshot.state, palette: palette)
+            stateGlyphView.isHidden = false
+            let symCfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .semibold)
+            stateGlyphView.image = UIImage(systemName: symbol, withConfiguration: symCfg)
+            stateGlyphView.tintColor = iconColor
+
+            titleLabel.textColor = snapshot.state == .stopped ? palette.secondaryText : palette.primaryText
+            statusLabel.textColor = statusColor
+            statusLabel.text = Self.terminalDetail(for: snapshot)
             return
+        }
+
+        titleLabel.textColor = palette.primaryText
+        statusLabel.textColor = palette.secondaryText
+
+        let showStop = snapshot.canStop && !isStopPending
+        stopButton.isHidden = !showStop
+        stopButton.isUserInteractionEnabled = showStop
+        stopButton.applyStyle(color: palette.destructive, traits: traits)
+        textTrailingToStop?.isActive = showStop
+        textTrailingToEdge?.isActive = !showStop
+
+        if isStopPending || snapshot.state == .running {
+            stateGlyphView.isHidden = true
+            arcSpinner.tint = isStopPending ? palette.secondaryText : palette.accent
+            arcSpinner.startAnimating()
+        } else {
+            arcSpinner.stopAnimating()
+            stateGlyphView.isHidden = false
+            let cfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            stateGlyphView.image = UIImage(systemName: "hourglass", withConfiguration: cfg)
+            stateGlyphView.tintColor = .systemOrange
         }
 
         if isStopPending {
             cancelTimersAndAnimations()
-            setStatusText(String(localized: "Stopping…"), animated: previousState != nil)
+            statusLabel.text = String(localized: "Stopping…")
             return
         }
 
@@ -478,9 +414,9 @@ final class AssistantTaskCardUIView: UIView {
         let immediate = snapshot.state == .waiting || previousState == .waiting
         let update = scheduler.setBatch(incomingPhrases, now: CACurrentMediaTime(), immediate: immediate)
         if let phrase = update.newPhrase {
-            setStatusText(phrase, animated: previousState != nil)
+            statusLabel.text = phrase
         } else if statusLabel.text == nil || statusLabel.text?.isEmpty == true {
-            setStatusText(scheduler.displayedPhrase ?? incomingPhrases[0], animated: false)
+            statusLabel.text = scheduler.displayedPhrase ?? incomingPhrases[0]
         }
         if let nextFire = update.nextFireIn {
             scheduleTimer(after: nextFire)
@@ -489,105 +425,116 @@ final class AssistantTaskCardUIView: UIView {
         }
     }
 
-    private func refreshColors() {
-        guard let palette = currentPalette else { return }
-        titleLabel.textColor = palette.titleColor
-        stopButton.applyTint(palette.dangerColor, traitCollection: traitCollection)
-        statusLabel.textColor = currentState == .failed ? palette.dangerColor : palette.secondaryColor
-        arcSpinner.tint = currentStopPending ? palette.secondaryColor : palette.accentColor
-        if let state = currentState {
-            stateGlyphView.tintColor = glyphTint(for: state, palette: palette)
-        }
-    }
-
-    private func glyphTint(for state: AssistantTaskState, palette: Palette) -> UIColor {
+    private func terminalStyle(
+        for state: AssistantTaskState, palette: NativeCardPalette
+    ) -> (symbol: String, iconColor: UIColor, statusColor: UIColor) {
         switch state {
-        case .running: palette.accentColor
-        case .waiting: .systemOrange
-        case .done: .systemGreen
-        case .stopped: palette.secondaryColor
-        case .failed: palette.dangerColor
-        }
-    }
-
-    private func updateInlineGlyph(
-        for state: AssistantTaskState,
-        isStopPending: Bool,
-        palette: Palette,
-        animated: Bool
-    ) {
-        if isStopPending || state == .running {
-            stateGlyphView.isHidden = true
-            arcSpinner.tint = isStopPending ? palette.secondaryColor : palette.accentColor
-            arcSpinner.startAnimating()
-            return
-        }
-        arcSpinner.stopAnimating()
-        stateGlyphView.isHidden = false
-        let symbolName: String
-        let pointSize: CGFloat
-        let weight: UIImage.SymbolWeight
-        switch state {
-        case .running: return
-        case .waiting:
-            symbolName = "hourglass"
-            pointSize = 11.5
-            weight = .semibold
         case .done:
-            symbolName = "checkmark"
-            pointSize = 11.5
-            weight = .bold
-        case .stopped:
-            symbolName = "stop.fill"
-            pointSize = 9
-            weight = .semibold
+            return ("checkmark.circle.fill", palette.positive, palette.secondaryText)
         case .failed:
-            symbolName = "exclamationmark.circle.fill"
-            pointSize = 12
-            weight = .semibold
+            return ("exclamationmark.circle.fill", palette.destructive, palette.destructive)
+        case .stopped, .running, .waiting:
+            return ("stop.circle.fill", palette.secondaryText, palette.secondaryText)
         }
-        let cfg = UIImage.SymbolConfiguration(pointSize: pointSize, weight: weight)
-        guard let image = UIImage(systemName: symbolName, withConfiguration: cfg) else { return }
-        stateGlyphView.tintColor = glyphTint(for: state, palette: palette)
-        if animated && !UIAccessibility.isReduceMotionEnabled {
-            stateGlyphView.setSymbolImage(image, contentTransition: .replace)
+    }
+
+    static func terminalDetail(for snapshot: AssistantTaskSnapshot) -> String {
+        switch snapshot.state {
+        case .done:
+            if let summary = snapshot.resultSummary, !summary.isEmpty { return summary }
+            return String(localized: "Done")
+        case .failed:
+            if let reason = snapshot.statusLine, !reason.isEmpty { return reason }
+            return String(localized: "Failed")
+        case .stopped:
+            if let reason = snapshot.statusLine, !reason.isEmpty { return reason }
+            return String(localized: "Stopped")
+        case .running, .waiting:
+            return ""
+        }
+    }
+
+    static func preferredHeight(
+        snapshot: AssistantTaskSnapshot,
+        effectiveStatusLine: String?,
+        effectivePhrases: [String]?,
+        isStopPending: Bool,
+        showsStop: Bool,
+        width: CGFloat,
+        traits: UITraitCollection
+    ) -> CGFloat {
+        let tFont = titleFont(traits: traits)
+        let pFont = phraseFont(traits: traits)
+        let stopFont = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .systemFont(ofSize: 13.5, weight: .semibold), compatibleWith: traits)
+        let stopW: CGFloat =
+            (snapshot.state.isActive && showsStop)
+            ? ceil((String(localized: "Stop") as NSString).size(withAttributes: [.font: stopFont]).width) + 10
+            : 0
+        let textAvail = max(100, width - activeSideInset * 2 - 16 - 10 - stopW)
+
+        let titleRect = (snapshot.title as NSString).boundingRect(
+            with: CGSize(width: textAvail, height: ceil(tFont.lineHeight * 2) + 2),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: tFont],
+            context: nil
+        )
+        let candidates: [String]
+        if snapshot.state.isTerminal {
+            candidates = [terminalDetail(for: snapshot)]
+        } else if isStopPending {
+            candidates = [String(localized: "Stopping…")]
+        } else if let phrases = effectivePhrases, !phrases.isEmpty {
+            candidates = phrases
+        } else if let line = effectiveStatusLine, !line.isEmpty {
+            candidates = [line]
         } else {
-            stateGlyphView.image = image
+            candidates = [fallbackActiveLabel(for: snapshot.state)]
         }
+        let statusH =
+            candidates.map { candidate -> CGFloat in
+                let rect = (candidate as NSString).boundingRect(
+                    with: CGSize(width: textAvail, height: ceil(pFont.lineHeight * 2) + 2),
+                    options: [.usesLineFragmentOrigin, .usesFontLeading],
+                    attributes: [.font: pFont],
+                    context: nil
+                )
+                return ceil(rect.height)
+            }.max() ?? ceil(pFont.lineHeight)
+
+        return max(48, ceil(titleRect.height) + 2 + statusH + activeVerticalInset * 2)
     }
 
     private func remainingFireInterval() -> TimeInterval? {
-        guard isActive && !currentStopPending else { return nil }
+        guard isActive, !currentStopPending else { return nil }
+        let now = CACurrentMediaTime()
         if scheduler.queuedBatch != nil {
-            let elapsed = CACurrentMediaTime() - scheduler.displayedAt
+            let elapsed = now - scheduler.displayedAt
             return max(0.2, TaskPhraseScheduler.minimumInterBatchDwell - elapsed)
         }
         guard scheduler.currentIndex + 1 < scheduler.currentBatch.count,
             let phrase = scheduler.displayedPhrase
         else { return nil }
-        let elapsed = CACurrentMediaTime() - scheduler.displayedAt
-        return max(0.2, TaskPhraseScheduler.dwellDuration(for: phrase) - elapsed)
+        let dwell = TaskPhraseScheduler.dwellDuration(for: phrase)
+        return max(0.2, dwell - (now - scheduler.displayedAt))
     }
 
-    private func scheduleTimer(after delay: TimeInterval) {
+    private func scheduleTimer(after interval: TimeInterval) {
         rotationTimer?.invalidate()
-        rotationTimer = nil
-        guard isActive && !currentStopPending, window != nil else { return }
-        let timer = Timer(timeInterval: delay, repeats: false) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.advancePhrase()
-            }
+        guard window != nil else { return }
+        let timer = Timer(timeInterval: max(0.2, interval), repeats: false) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.handleTimerFired() }
         }
         RunLoop.main.add(timer, forMode: .common)
         rotationTimer = timer
     }
 
-    private func advancePhrase() {
+    private func handleTimerFired() {
         rotationTimer = nil
-        guard isActive && !currentStopPending else { return }
+        guard isActive, !currentStopPending else { return }
         let update = scheduler.tick(now: CACurrentMediaTime())
         if let phrase = update.newPhrase {
-            setStatusText(phrase, animated: true)
+            statusLabel.text = phrase
         }
         if let nextFire = update.nextFireIn {
             scheduleTimer(after: nextFire)
@@ -597,41 +544,6 @@ final class AssistantTaskCardUIView: UIView {
     private func cancelTimersAndAnimations() {
         rotationTimer?.invalidate()
         rotationTimer = nil
-        statusLabel.layer.removeAllAnimations()
-    }
-
-    private func setStatusText(_ text: String, animated: Bool) {
-        guard statusLabel.text != text else { return }
-        guard animated, window != nil else {
-            statusLabel.text = text
-            return
-        }
-        if UIAccessibility.isReduceMotionEnabled {
-            UIView.transition(with: statusLabel, duration: 0.2, options: .transitionCrossDissolve) {
-                self.statusLabel.text = text
-            }
-            return
-        }
-        let outgoingSnapshot = statusLabel.snapshotView(afterScreenUpdates: false)
-        if let outgoing = outgoingSnapshot {
-            outgoing.frame = statusLabel.frame
-            phraseClipView.addSubview(outgoing)
-        }
-        statusLabel.text = text
-        statusLabel.alpha = 0
-        statusLabel.transform = CGAffineTransform(translationX: 0, y: 4)
-        UIView.animate(
-            withDuration: 0.28,
-            delay: 0,
-            options: [.curveEaseInOut, .allowUserInteraction]
-        ) {
-            outgoingSnapshot?.alpha = 0
-            outgoingSnapshot?.transform = CGAffineTransform(translationX: 0, y: -4)
-            self.statusLabel.alpha = 1
-            self.statusLabel.transform = .identity
-        } completion: { _ in
-            outgoingSnapshot?.removeFromSuperview()
-        }
     }
 
     @objc private func handleStopTap() {
@@ -639,54 +551,25 @@ final class AssistantTaskCardUIView: UIView {
         onStop?()
     }
 
-    static func previewStatusCandidates(
-        snapshot: AssistantTaskSnapshot,
-        effectiveStatusLine: String?,
-        effectivePhrases: [String]?,
-        isStopPending: Bool
-    ) -> [String] {
-        if !snapshot.state.isActive { return [terminalLabel(for: snapshot.state)] }
-        if isStopPending { return [String(localized: "Stopping…")] }
-        let nonEmpty = (effectivePhrases ?? []).filter { !$0.isEmpty }
-        if !nonEmpty.isEmpty { return nonEmpty }
-        if let line = effectiveStatusLine, !line.isEmpty { return [line] }
-        return [fallbackActiveLabel(for: snapshot.state)]
-    }
-
-    static func previewStatusText(
-        snapshot: AssistantTaskSnapshot,
-        effectiveStatusLine: String?,
-        effectivePhrases: [String]?,
-        isStopPending: Bool
-    ) -> String {
-        previewStatusCandidates(
-            snapshot: snapshot,
-            effectiveStatusLine: effectiveStatusLine,
-            effectivePhrases: effectivePhrases,
-            isStopPending: isStopPending
-        ).first ?? fallbackActiveLabel(for: snapshot.state)
-    }
-
     private static func fallbackActiveLabel(for state: AssistantTaskState) -> String {
         switch state {
-        case .running: String(localized: "Working…")
         case .waiting: String(localized: "Waiting…")
-        case .done, .stopped, .failed: terminalLabel(for: state)
+        case .running, .done, .stopped, .failed: String(localized: "Working…")
         }
     }
 
-    private static func terminalLabel(for state: AssistantTaskState) -> String {
-        switch state {
-        case .done: String(localized: "Done")
-        case .stopped: String(localized: "Stopped")
-        case .failed: String(localized: "Failed")
-        case .running: String(localized: "Working…")
-        case .waiting: String(localized: "Waiting…")
-        }
+    private static func titleFont(traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .systemFont(ofSize: 13.5, weight: .semibold), compatibleWith: traits)
+    }
+
+    private static func phraseFont(traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .caption1).scaledFont(
+            for: .systemFont(ofSize: 12.5, weight: .regular), compatibleWith: traits)
     }
 }
 
-/// Thin SwiftUI bubble host for `AssistantTaskCardUIView` (`D1 · Missatge viu`) inside `WebxdcBubbleRow`.
+/// Thin SwiftUI host for `AssistantTaskCardUIView` (`B2` bubbleless full-width service strip).
 struct AssistantTaskBubbleRow<Meta: View>: View {
     let message: ChatMessage
     let state: AssistantTaskReducedState
@@ -702,55 +585,34 @@ struct AssistantTaskBubbleRow<Meta: View>: View {
             let isStopPending = AssistantTaskStore.shared.isStopPending(
                 accountId: actions.accountId, messageId: message.id)
             let showStop = snapshot.state.isActive && snapshot.canStop && !isStopPending && actions.canSend()
-            let statusCandidates = AssistantTaskCardUIView.previewStatusCandidates(
+            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
+            let width = max(200, maxWidth)
+            let height = AssistantTaskCardUIView.preferredHeight(
                 snapshot: snapshot,
                 effectiveStatusLine: state.effectiveStatusLine,
                 effectivePhrases: state.effectivePhrases,
-                isStopPending: isStopPending
-            )
-            let statusPreview = statusCandidates.first ?? ""
-            let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(dynamicTypeSize))
-            let maxInnerWidth = max(200, min(maxWidth, 318) - 4)
-            let size = AssistantTaskCardUIView.preferredContentSize(
-                title: snapshot.title,
-                statusText: statusPreview,
-                statusCandidates: statusCandidates,
-                maxWidth: maxInnerWidth,
+                isStopPending: isStopPending,
                 showsStop: showStop,
-                showsMeta: showsMeta,
+                width: width,
                 traits: traits
             )
 
-            ZStack(alignment: .bottomTrailing) {
-                AssistantTaskCardRepresentable(
-                    snapshot: snapshot,
-                    effectiveStatusLine: state.effectiveStatusLine,
-                    effectivePhrases: state.effectivePhrases,
-                    isStopPending: isStopPending,
-                    showsMeta: showsMeta,
-                    palette: AssistantTaskCardUIView.Palette(
-                        titleColor: UIColor(theme.bubbles.incomingText),
-                        secondaryColor: UIColor(theme.bubbles.incomingSecondaryText),
-                        accentColor: UIColor(theme.bubbles.incomingAccentText),
-                        dangerColor: .systemRed
-                    ),
-                    onStop: {
-                        guard actions.canSend() else { return }
-                        Task {
-                            await AssistantTaskStore.shared.requestStop(
-                                accountId: actions.accountId, messageId: message.id)
-                        }
+            AssistantTaskCardRepresentable(
+                snapshot: snapshot,
+                effectiveStatusLine: state.effectiveStatusLine,
+                effectivePhrases: state.effectivePhrases,
+                isStopPending: isStopPending,
+                hasWallpaper: theme.wallpaper.hasWallpaper,
+                palette: NativeCardPalette.incoming(theme: theme),
+                onStop: {
+                    guard actions.canSend() else { return }
+                    Task {
+                        await AssistantTaskStore.shared.requestStop(
+                            accountId: actions.accountId, messageId: message.id)
                     }
-                )
-                .frame(width: size.width, height: size.height)
-
-                if showsMeta {
-                    meta
                 }
-            }
-            .padding(.horizontal, 2)
-            .padding(.vertical, 1)
-            .frame(maxWidth: maxWidth, alignment: .leading)
+            )
+            .frame(width: width, height: height)
         }
     }
 }
@@ -760,8 +622,8 @@ private struct AssistantTaskCardRepresentable: UIViewRepresentable {
     let effectiveStatusLine: String?
     let effectivePhrases: [String]?
     let isStopPending: Bool
-    let showsMeta: Bool
-    let palette: AssistantTaskCardUIView.Palette
+    let hasWallpaper: Bool
+    let palette: NativeCardPalette
     let onStop: () -> Void
 
     func makeUIView(context: Context) -> AssistantTaskCardUIView {
@@ -771,7 +633,7 @@ private struct AssistantTaskCardRepresentable: UIViewRepresentable {
             effectiveStatusLine: effectiveStatusLine,
             effectivePhrases: effectivePhrases,
             isStopPending: isStopPending,
-            showsMeta: showsMeta,
+            hasWallpaper: hasWallpaper,
             palette: palette,
             onStop: onStop
         )
@@ -784,7 +646,7 @@ private struct AssistantTaskCardRepresentable: UIViewRepresentable {
             effectiveStatusLine: effectiveStatusLine,
             effectivePhrases: effectivePhrases,
             isStopPending: isStopPending,
-            showsMeta: showsMeta,
+            hasWallpaper: hasWallpaper,
             palette: palette,
             onStop: onStop
         )

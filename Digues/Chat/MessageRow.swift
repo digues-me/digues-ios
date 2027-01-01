@@ -235,9 +235,10 @@ struct MessageRow: View {
             } else if reservesAvatarColumn {
                 Color.clear.frame(width: DiguesMetrics.Bubble.groupAvatarColumnWidth, height: 1)
             }
+            let isBubblelessRow = kind == .emoji || kind == .sticker || isNativeAssistantTask
             OutsideReactionsLayout(
                 isOutgoing: message.isOutgoing,
-                isBubbleless: kind == .emoji || kind == .sticker,
+                isBubbleless: isBubblelessRow,
                 outerInset: kind == .emoji && StickerLibrary.shared.animatedEmojiPath(for: shownText) == nil
                     ? tailGutter : 0
             ) {
@@ -251,7 +252,10 @@ struct MessageRow: View {
                 if reactionsOutsideBubble { reactionChips }
             }
             .background(HistoryExtractedMarker())
-            .frame(maxWidth: maxBubbleWidth, alignment: message.isOutgoing ? .trailing : .leading)
+            .frame(
+                maxWidth: isNativeAssistantTask ? .infinity : maxBubbleWidth,
+                alignment: isNativeAssistantTask ? .center : (message.isOutgoing ? .trailing : .leading)
+            )
             if isFailed {
                 // 29pt column: 6pt gap, 22pt marker, 1pt trailing breathing room.
                 failedMarker
@@ -259,12 +263,41 @@ struct MessageRow: View {
                     .padding(.trailing, 1)
                     .padding(.bottom, 7)
             }
-            if !message.isOutgoing { Spacer(minLength: 0) }
+            if !message.isOutgoing && !isNativeAssistantTask { Spacer(minLength: 0) }
         }
         .padding(.horizontal, metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn))
         .padding(.top, metrics.rowTopInset(for: effectivePosition))
         .padding(.bottom, metrics.rowBottomInset(for: effectivePosition))
         .padding(.vertical, kind == .sticker || kind == .emoji ? DiguesMetrics.Bubble.backgroundInset : 0)
+    }
+
+    private var isNativeAssistantTask: Bool {
+        guard message.viewType == "Webxdc", !message.isOutgoing, actions.isOneToOneBotChat(),
+            (message.downloadState ?? "Done") == "Done",
+            WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .assistantTaskV1,
+            AssistantTaskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
+        else { return false }
+        return true
+    }
+
+    private var isNativeEdgeToEdgeCard: Bool {
+        guard message.viewType == "Webxdc", !message.isOutgoing, actions.isOneToOneBotChat(),
+            (message.downloadState ?? "Done") == "Done",
+            shownText.isEmpty, !hasHeader,
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id)
+        else { return false }
+        switch nativeType {
+        case .askV1:
+            return AskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
+        case .secretV1:
+            return SecretStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
+        case .formV1:
+            return FormStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
+        case .botConfigV1:
+            return BotConfigStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
+        case .presenceV1, .botAvatarV1, .assistantTaskV1, .htmlV1:
+            return false
+        }
     }
 
     private var fileFooterInsets: EdgeInsets {
@@ -373,47 +406,68 @@ struct MessageRow: View {
                 if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
             }
         case .file:
-            let contentMaxWidth = max(0, maxBubbleWidth - 21 - tailGutter)
-            // A file caption uses the same text edges and final baseline as an ordinary message.
-            BubbleColumnLayout {
-                if hasHeader {
-                    header
-                        .padding(.leading, metrics.textSideInset - 9)
-                        .padding(.trailing, metrics.textSideInset - 12)
-                        .padding(.top, headerTop - 15)
-                        .padding(.bottom, quote != nil ? 15 : 10)
-                        .fillsBubbleColumn()
-                }
-                if message.viewType == "Webxdc" {
-                    WebxdcBubbleRow(
-                        message: message, maxWidth: contentMaxWidth,
-                        showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
-                    ) { meta }
-                    .fillsBubbleColumn()
-                } else if message.viewType == "Vcard" || actions.vcard(message) != nil {
-                    VCardBubbleRow(
-                        message: message, showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
-                    ) { meta }
-                    .fillsBubbleColumn()
-                } else {
-                    FileBubbleRow(message: message) {
-                        if shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp { meta }
+            if isNativeAssistantTask {
+                let fullStripWidth = max(
+                    200,
+                    metrics.containerWidth - metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn) * 2
+                )
+                WebxdcBubbleRow(
+                    message: message, maxWidth: fullStripWidth,
+                    showsMeta: false
+                ) { meta }
+            } else if isNativeEdgeToEdgeCard {
+                let edgeWidth = max(0, maxBubbleWidth)
+                WebxdcBubbleRow(
+                    message: message, maxWidth: edgeWidth,
+                    showsMeta: false
+                ) { meta }
+                .background(theme.bubbles.incomingFill)
+                .clipShape(
+                    RoundedRectangle(cornerRadius: DiguesMetrics.Bubble.mainRadius, style: .continuous)
+                )
+            } else {
+                let contentMaxWidth = max(0, maxBubbleWidth - 21 - tailGutter)
+                // A file caption uses the same text edges and final baseline as an ordinary message.
+                BubbleColumnLayout {
+                    if hasHeader {
+                        header
+                            .padding(.leading, metrics.textSideInset - 9)
+                            .padding(.trailing, metrics.textSideInset - 12)
+                            .padding(.top, headerTop - 15)
+                            .padding(.bottom, quote != nil ? 15 : 10)
+                            .fillsBubbleColumn()
                     }
-                    .fillsBubbleColumn()
-                }
-                if !shownText.isEmpty || !reactions.isEmpty {
-                    bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
-                        .padding(fileFooterInsets)
+                    if message.viewType == "Webxdc" {
+                        WebxdcBubbleRow(
+                            message: message, maxWidth: contentMaxWidth,
+                            showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
+                        ) { meta }
                         .fillsBubbleColumn()
+                    } else if message.viewType == "Vcard" || actions.vcard(message) != nil {
+                        VCardBubbleRow(
+                            message: message, showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
+                        ) { meta }
+                        .fillsBubbleColumn()
+                    } else {
+                        FileBubbleRow(message: message) {
+                            if shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp { meta }
+                        }
+                        .fillsBubbleColumn()
+                    }
+                    if !shownText.isEmpty || !reactions.isEmpty {
+                        bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
+                            .padding(fileFooterInsets)
+                            .fillsBubbleColumn()
+                    }
                 }
+                .padding(
+                    EdgeInsets(
+                        top: 15, leading: 9, bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
+                        trailing: 12)
+                )
+                .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+                .background(BubbleBackground(direction: direction, position: effectivePosition))
             }
-            .padding(
-                EdgeInsets(
-                    top: 15, leading: 9, bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
-                    trailing: 12)
-            )
-            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-            .background(BubbleBackground(direction: direction, position: effectivePosition))
         case .location:
             let caption = message.isLiveLocationStart || shownText.isEmpty ? nil : shownText
             let showsFooter =
