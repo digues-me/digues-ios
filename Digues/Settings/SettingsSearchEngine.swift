@@ -10,7 +10,6 @@ enum SettingsSearchIcon: Hashable, Sendable {
     case addProfile
     case devices
     case backup
-    case sendCopies
     case relays
     case proxy
     case offlineMode
@@ -40,7 +39,6 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .addProfile: "plus"
         case .devices: "laptopcomputer.and.iphone"
         case .backup: "externaldrive.fill"
-        case .sendCopies: "arrow.triangle.2.circlepath"
         case .relays: "server.rack"
         case .proxy: "network"
         case .offlineMode: "airplane"
@@ -72,7 +70,6 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .addProfile: .blue
         case .devices: .green
         case .backup: .orange
-        case .sendCopies: .blue
         case .relays: .teal
         case .proxy: .gray
         case .offlineMode: .orange
@@ -161,7 +158,6 @@ enum SettingsSearchAction: Hashable, Sendable {
     case addProfile
     case linkDevice
     case backup
-    case sendCopiesToMyDevices
     case relays
     case proxy
     case offlineMode
@@ -347,15 +343,6 @@ nonisolated enum SettingsSearchEngine {
                 alternate: ["icloud", "export", "recovery", "key", "restore", "file"],
                 icon: .backup,
                 action: .backup
-            )
-        )
-        items.append(
-            SettingsSearchItem(
-                id: "account/bcc-self",
-                title: String(localized: "Send Copies to My Devices"),
-                alternate: ["bcc", "sync", "multi-device"],
-                icon: .sendCopies,
-                action: .sendCopiesToMyDevices
             )
         )
 

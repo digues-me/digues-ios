@@ -81,7 +81,7 @@ struct SettingsSearchTests {
         let uniqueIds = Set(items.map(\.id))
         #expect(uniqueIds.count == items.count)
         #expect(items.contains { $0.id == "language/system" })
-        #expect(items.contains { $0.id == "account/bcc-self" })
+        #expect(!items.contains { $0.id == "account/bcc-self" })
         #expect(items.contains { $0.id == "account/add-profile" })
     }
 

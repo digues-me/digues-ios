@@ -293,21 +293,10 @@ struct SettingsView: View {
             // Offering the profile to another device stops its network, and with it the call.
             .disabled(model.calls.call?.accountId == accountId)
             TabNavigationLink {
-                BackupView(accountId: accountId, address: profile.address, events: events)
+                BackupView(accountId: accountId, address: profile.address, events: events, folderStore: folderStore)
             } label: {
                 BackupRow(address: profile.address)
             }
-            ProfileConfigToggle(client: client, accountId: accountId, key: "bcc_self") {
-                Label {
-                    SettingsRowText(
-                        "Send Copies to My Devices", detail: "Keep on if you use this profile on other devices")
-                } icon: {
-                    SettingsIconBadge(systemName: "arrow.triangle.2.circlepath", color: .blue)
-                }
-            }
-            .id("settings.bccSelf")
-            .listRowBackground(
-                highlightedRowId == "settings.bccSelf" ? theme.list.highlightedBackground : theme.list.blockCardBackground)
         } header: {
             Text("Account")
         }
@@ -378,26 +367,6 @@ struct SettingsView: View {
                 appearanceDestination
             } label: {
                 SettingsRow(title: "Appearance", icon: "paintbrush.fill", color: .cyan)
-            }
-            TabNavigationLink {
-                HomeButtonsSettingsView()
-            } label: {
-                SettingsRow(title: "Chat List Buttons", icon: "square.grid.2x2.fill", color: .purple)
-            }
-            TabNavigationLink {
-                ChatHeaderSettingsView()
-            } label: {
-                SettingsRow(title: "Chat Header", icon: "rectangle.topthird.inset.filled", color: .blue)
-            }
-            TabNavigationLink {
-                ComposerSettingsView()
-            } label: {
-                SettingsRow(title: "Message Bar", icon: "ellipsis.message.fill", color: .green)
-            }
-            TabNavigationLink {
-                AttachmentBarSettingsView(client: client, accountId: accountId)
-            } label: {
-                SettingsRow(title: "Attachment Bar", icon: "paperclip", color: .orange, detail: attachmentBarValue)
             }
             TabNavigationLink {
                 StickerSettingsView()
@@ -495,11 +464,6 @@ struct SettingsView: View {
         return String(localized: "On")
     }
 
-    private var attachmentBarValue: String {
-        AttachmentBar.shared.entries.map(\.displayName)
-            .formatted(.list(type: .and, width: .narrow))
-    }
-
     @ViewBuilder
     private var editSections: some View {
         Section {
@@ -586,7 +550,7 @@ struct SettingsView: View {
     }
 
     private var appearanceDestination: some View {
-        AppearanceSettingsView(profile: profile)
+        AppearanceSettingsView(profile: profile, client: client, accountId: accountId)
     }
 
     private var searchItems: [SettingsSearchItem] {
@@ -624,9 +588,7 @@ struct SettingsView: View {
         case .linkDevice:
             router?.push(AddSecondDeviceView(client: client, accountId: accountId, events: events))
         case .backup:
-            router?.push(BackupView(accountId: accountId, address: profile.address, events: events))
-        case .sendCopiesToMyDevices:
-            focusSettingsRow("settings.bccSelf")
+            router?.push(BackupView(accountId: accountId, address: profile.address, events: events, folderStore: folderStore))
         case .relays:
             router?.push(RelaysView(client: client, accountId: accountId, events: events))
         case .proxy:
@@ -920,7 +882,8 @@ private struct BackupRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            SettingsRow(title: "Backup", icon: "externaldrive.fill", color: .orange, detail: hasError ? nil : detail)
+            SettingsRow(
+                title: "Backup and Sync", icon: "externaldrive.fill", color: .orange, detail: hasError ? nil : detail)
             if hasError {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
