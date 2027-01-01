@@ -10,6 +10,21 @@ import Observation
         let presentation: BotAvatarManifest.Presentation
         let posterURL: URL
         let idleVideoURL: URL?
+        let idleWebPURL: URL?
+
+        init(
+            rev: Int,
+            presentation: BotAvatarManifest.Presentation,
+            posterURL: URL,
+            idleVideoURL: URL?,
+            idleWebPURL: URL? = nil
+        ) {
+            self.rev = rev
+            self.presentation = presentation
+            self.posterURL = posterURL
+            self.idleVideoURL = idleVideoURL
+            self.idleWebPURL = idleWebPURL
+        }
     }
 
     static let shared = BotAvatarStore()
@@ -53,7 +68,8 @@ import Observation
                 rev: live.rev,
                 presentation: live.presentation,
                 posterURL: posterURL,
-                idleVideoURL: live.idleVideoURL
+                idleVideoURL: live.idleVideoURL,
+                idleWebPURL: live.idleWebPURL
             )
         }
         guard let cached = persistedByChat[key],
@@ -92,6 +108,13 @@ import Observation
                     idleURL = candidate
                 }
             }
+            var idleWebPURL: URL? = nil
+            if let idleWebPFile = meta.idleWebPFile {
+                let candidate = folder.appendingPathComponent(idleWebPFile)
+                if fm.fileExists(atPath: candidate.path) {
+                    idleWebPURL = candidate
+                }
+            }
 
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             if let existing = persistedByChat[key], meta.rev <= existing.rev {
@@ -101,7 +124,8 @@ import Observation
                 rev: meta.rev,
                 presentation: meta.presentation,
                 posterURL: posterURL,
-                idleVideoURL: idleURL
+                idleVideoURL: idleURL,
+                idleWebPURL: idleWebPURL
             )
             hydratedAny = true
         }
@@ -263,7 +287,10 @@ import Observation
             let oldDir = oldPosterURL.deletingLastPathComponent()
             let finalDir = cacheDirectory(accountId: accountId, chatId: chatId, messageId: messageId, rev: loaded.rev)
             let fm = FileManager.default
-            let alreadyInstalled = fm.fileExists(atPath: finalDir.appendingPathComponent("poster.png").path)
+            let alreadyInstalled =
+                fm.fileExists(atPath: finalDir.appendingPathComponent("poster.png").path)
+                && (loaded.idleWebPURL == nil
+                    || fm.fileExists(atPath: finalDir.appendingPathComponent("idle.webp").path))
             if oldDir != finalDir {
                 if alreadyInstalled {
                     try? fm.removeItem(at: oldDir)
@@ -282,11 +309,15 @@ import Observation
                             remappedStates[kind] = clip
                         }
                     }
+                    let remappedWebP = loaded.idleWebPURL.map {
+                        finalDir.appendingPathComponent($0.lastPathComponent)
+                    }
                     finalAvatar = BotAvatar(
                         rev: loaded.rev,
                         presentation: loaded.presentation,
                         posterImage: loaded.posterImage,
                         posterURL: finalDir.appendingPathComponent("poster.png"),
+                        idleWebPURL: remappedWebP.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil },
                         states: remappedStates,
                         estimatedDecodedBytes: loaded.estimatedDecodedBytes
                     )
@@ -302,7 +333,8 @@ import Observation
                     rev: finalAvatar.rev,
                     presentation: finalAvatar.presentation,
                     posterURL: keptPoster,
-                    idleVideoURL: finalAvatar.idleVideoURL
+                    idleVideoURL: finalAvatar.idleVideoURL,
+                    idleWebPURL: finalAvatar.idleWebPURL
                 )
             }
         }
@@ -326,7 +358,8 @@ import Observation
         let startedGen = accountGenerations[accountId] ?? 0
         let pending = knownBotChatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
-            return !scannedChats.contains(key) && persistedByChat[key] == nil && avatars[key] == nil
+            let needsIdleUpgrade = persistedByChat[key].map { $0.idleVideoURL == nil && $0.idleWebPURL == nil } ?? true
+            return !scannedChats.contains(key) && avatars[key] == nil && needsIdleUpgrade
         }
         guard !pending.isEmpty else { return }
 
@@ -334,6 +367,30 @@ import Observation
             guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedGen else { return }
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             scannedChats.insert(key)
+
+            guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
+                !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
+                let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
+            else { continue }
+            let distinct = Set(contactIds)
+            let isGroup = chat.chatType == "Group"
+            if isGroup, distinct.count > 2, BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+                BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
+                continue
+            }
+            let eligibleMembership: Bool =
+                if isGroup {
+                    distinct.count == 2 && distinct.contains(1)
+                        && !BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId)
+                } else {
+                    chat.chatType == "Single"
+                        && (distinct.count == 1 || (distinct.count == 2 && distinct.contains(1)))
+                }
+            guard eligibleMembership,
+                let botContactId = distinct.first(where: { $0 != 1 }),
+                let botPeer = try? await client.peerContact(accountId: accountId, contactId: botContactId),
+                botPeer.isBot
+            else { continue }
 
             guard
                 let webxdcIds = try? await client.request(
@@ -348,6 +405,7 @@ import Observation
             for id in recentIds.reversed() {
                 guard case .message(let msg) = byId[id],
                     !msg.isOutgoing,
+                    msg.sender.id == botContactId,
                     msg.viewType == "Webxdc",
                     (msg.downloadState ?? "Done") == "Done",
                     let file = msg.file,
@@ -363,7 +421,12 @@ import Observation
                     isOneToOne: true,
                     isPeerBot: true
                 )
-                if persistedByChat[key] != nil { break }
+                if avatars[key] != nil {
+                    if isGroup {
+                        BotProfileIndex.shared.markSubbotChat(accountId: accountId, chatId: chatId)
+                    }
+                    break
+                }
             }
         }
     }
@@ -376,7 +439,8 @@ import Observation
         let startedGen = accountGenerations[accountId] ?? 0
         let pending = chatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
-            return !scannedChats.contains(key) && persistedByChat[key] == nil && avatars[key] == nil
+            let needsIdleUpgrade = persistedByChat[key].map { $0.idleVideoURL == nil && $0.idleWebPURL == nil } ?? true
+            return !scannedChats.contains(key) && avatars[key] == nil && needsIdleUpgrade
         }
         guard !pending.isEmpty else { return }
 
@@ -385,9 +449,19 @@ import Observation
             guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedGen else { return }
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
-                chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
-                let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self),
-                let peerId = contactIds.first(where: { $0 != 1 }),
+                !chat.isSelfTalk, !chat.isDeviceChat, !chat.isContactRequest,
+                chat.chatType == "Single"
+                    || (chat.chatType == "Group"
+                        && !BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId)),
+                let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
+            else {
+                scannedChats.insert(key)
+                continue
+            }
+            let distinct = Set(contactIds)
+            let isEligibleGroup = chat.chatType == "Group" && distinct.count == 2 && distinct.contains(1)
+            guard chat.chatType == "Single" || isEligibleGroup,
+                let peerId = distinct.first(where: { $0 != 1 }),
                 let peer = try? await client.peerContact(accountId: accountId, contactId: peerId),
                 peer.isBot
             else {

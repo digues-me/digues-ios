@@ -378,7 +378,8 @@ private struct ChatScreenContent: View {
                 if let search {
                     ChatSearchPanel(
                         client: session.client, accountId: store.accountId, chatId: store.chatId,
-                        isGroup: store.chat?.chatType == "Group", knownMembers: infoStore?.members ?? [], search: search,
+                        isGroup: store.chat?.chatType == "Group" && !store.isSubbotChat, knownMembers: infoStore?.members ?? [],
+                        search: search,
                         sideInset: searchSideInset, closeToKeyboard: keyboardHold.isPresented,
                         jump: { jumpTarget = $0 },
                         openDay: { id in
@@ -1806,7 +1807,7 @@ private struct ChatScreenContent: View {
             return try? await session.client.request(
                 "get_message_read_receipt_count", [store.accountId, message.id], as: Int.self)
         }
-        actions.isGroup = { [weak store] in store?.chat?.chatType == "Group" }
+        actions.isGroup = { [weak store] in store?.chat?.chatType == "Group" && store?.isSubbotChat != true }
         actions.isMultiUser = { [weak store] in
             let type = store?.chat?.chatType
             return type == "Group" || type == "OutBroadcast"

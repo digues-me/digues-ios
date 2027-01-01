@@ -225,10 +225,23 @@ enum MessageNotification {
     }
 
     /// Resolves the group message sender's contact info so the notification can show their photo or initials.
+    /// Known 2-member private subbots omit the parent bot sender so notifications show the subbot's own name and photo.
     static func sender(
         for info: MessageNotificationInfo, chat: ChatInfo, accountId: Int, msgId: Int, client: any CoreClient
     ) async -> NotificationSender? {
         guard chat.chatType != "Single", let prefix = info.summaryPrefix, !prefix.isEmpty else { return nil }
+        if chat.chatType == "Group" {
+            let key = "\(accountId):\(chat.id)"
+            let subbots = AppGroup.defaults?.stringArray(forKey: "digues.bots.subbotChats.v1") ?? []
+            if subbots.contains(key),
+                let contactIds = try? await client.request("get_chat_contacts", [accountId, chat.id], as: [Int].self)
+            {
+                let distinct = Set(contactIds)
+                if distinct.count == 2, distinct.contains(1) {
+                    return nil
+                }
+            }
+        }
         let message = try? await client.getMessage(accountId: accountId, messageId: msgId)
         let isOverridden = message?.overrideSenderName != nil
         return NotificationSender(

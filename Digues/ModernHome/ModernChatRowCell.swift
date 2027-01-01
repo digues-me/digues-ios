@@ -537,7 +537,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private func configureAvatar(_ model: Model, theme: DiguesTheme) {
         if !model.isArchivedRow, !model.isRequestsRow, !model.isSelfTalk, !model.isDeviceTalk, !model.isContactRequest,
             let botAvatar = model.botAvatar,
-            botAvatar.presentation == .floating || botAvatar.idleVideoURL != nil
+            botAvatar.presentation == .floating || botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil
         {
             if loadedBotAvatar != botAvatar {
                 if let posterImage = UIImage.downsampled(contentsOfFile: botAvatar.posterURL.path, maxPixelSize: 300) {
@@ -545,10 +545,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
                     botAvatarView.configure(
                         posterImage: posterImage,
                         videoURL: botAvatar.idleVideoURL,
+                        idleWebPURL: botAvatar.idleWebPURL,
                         floating: botAvatar.presentation == .floating)
                 } else {
                     loadedBotAvatar = nil
-                    botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+                    botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
                 }
             }
             if loadedBotAvatar != nil {
@@ -561,7 +562,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
-            botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
         }
         botAvatarView.isHidden = true
         avatarContainer.isHidden = false
@@ -792,6 +793,10 @@ final class ModernChatRowCell: UICollectionViewListCell {
             let senderName =
                 isOutgoing ? (selfName ?? item.summaryText1) : (item.summaryText1.isEmpty ? item.name : item.summaryText1)
             let action = (isLocked || isDraft) ? nil : MessageMarkup.actionPreview(item.summaryText2, by: senderName)
+            let isSubbot =
+                accountId.map {
+                    item.chatType == "Group" && BotProfileIndex.shared.isKnownSubbotChat(accountId: $0, chatId: item.id)
+                } ?? false
             let preview: String
             if isLocked {
                 preview = String(localized: "Locked chat")
@@ -799,7 +804,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 preview = action
             } else if isDraft {
                 preview = item.summaryText2
-            } else if !item.summaryText1.isEmpty, item.chatType == "Group", item.summaryText1 != selfName {
+            } else if !item.summaryText1.isEmpty, item.chatType == "Group", !isSubbot, item.summaryText1 != selfName {
                 preview = "\(item.summaryText1): \(cleanedText)"
             } else {
                 preview = cleanedText

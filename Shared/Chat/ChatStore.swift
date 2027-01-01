@@ -394,13 +394,13 @@ final class ChatStore {
     }
 
     private func buildHistoryItems() -> [HistoryItem] {
-        let group = chat?.chatType == "Group"
+        let group = chat?.chatType == "Group" && !isSubbotChat
         let isSingle = chat?.chatType == "Single"
         let isPeerBot = peer?.isBot == true
         let pendingNativeIds = pendingWebxdcIds
         var hiddenNativeParentIds: Set<Int> = []
         var liveStatusAnchorIds: Set<Int> = []
-        if isSingle, isPeerBot {
+        if isOneToOneBotChat {
             for message in messages
             where Self.isSilentNativeWebxdc(
                 message, accountId: accountId, isSingle: true, isPeerBot: true, pendingWebxdcIds: pendingNativeIds)
@@ -1274,11 +1274,47 @@ final class ChatStore {
             return peer?.isBot == true
         }
         if chat.chatType == "Group" {
+            if BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId) {
+                return false
+            }
             // Strictly 2-member private bot topic group (self + 1 bot, zero other humans)
-            // so no human member can spoof native bot cards or presence.
-            return members.count == 2 && members.filter(\.isBot).count == 1
+            // verified from resolved core membership so no human member can spoof native bot cards.
+            return members.count == 2
+                && members.contains(where: { $0.id == 1 })
+                && members.filter(\.isBot).count == 1
         }
         return false
+    }
+
+    /// Synchronous frame-0 subbot presentation check (uses cached `BotProfileIndex` while members load,
+    /// without granting native WebXDC authorization before membership resolves).
+    var isSubbotChat: Bool {
+        guard let chat, chat.chatType == "Group", !chat.isSelfTalk, !chat.isDeviceChat else { return false }
+        if BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId) {
+            return false
+        }
+        if !members.isEmpty {
+            guard isOneToOneBotChat else { return false }
+        }
+        if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+            return true
+        }
+        guard isOneToOneBotChat else { return false }
+        if BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil {
+            return true
+        }
+        if let msgId = BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId),
+            BotConfigStore.shared.state(accountId: accountId, messageId: msgId)?.snapshot?.isSubbot == true
+        {
+            return true
+        }
+        return false
+    }
+
+    /// The parent bot contact backing this subbot (for discreet attribution in PeerInfoScreen).
+    var subbotParentBot: PeerContact? {
+        guard isSubbotChat else { return nil }
+        return members.first(where: { $0.id != 1 && $0.isBot })
     }
 
     /// True when this is a 1:1 chat with a bot that supports `webxdc-native`.
@@ -2037,12 +2073,37 @@ final class ChatStore {
             }
             // A send or a second jump supersedes the page that was being prepared.
             guard generation == localGeneration, destination == includedId, version == pageRevision else { return reload() }
-            if let resolvedMembers, !resolvedMembers.isEmpty {
+            if let resolvedMembers {
                 if members != resolvedMembers { members = resolvedMembers }
                 resolvedMemberIds = memberIds
                 if resolvedMembers.contains(where: \.isBot) {
                     BotProfileIndex.shared.markHasBots(accountId: accountId)
                     BotRuntimeRegistry.shared.ensureRuntime(accountId: accountId, client: client)
+                }
+                if chat.chatType == "Group" {
+                    let distinctIds = Set(memberIds)
+                    // Decide revocation strictly from authoritative `memberIds` (never from a partial contact lookup).
+                    if distinctIds.count > 2 || (distinctIds.count == 2 && !distinctIds.contains(1)) {
+                        if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+                            BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
+                            PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
+                        }
+                    } else if distinctIds.count == 2, distinctIds.contains(1),
+                        resolvedMembers.count == distinctIds.count
+                    {
+                        if resolvedMembers.filter(\.isBot).count != 1 {
+                            if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+                                BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
+                                PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
+                            }
+                        } else if BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
+                            || (BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId).flatMap {
+                                BotConfigStore.shared.state(accountId: accountId, messageId: $0)?.snapshot?.isSubbot
+                            } == true)
+                        {
+                            BotProfileIndex.shared.markSubbotChat(accountId: accountId, chatId: chatId)
+                        }
+                    }
                 }
             }
             let nextSaveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }

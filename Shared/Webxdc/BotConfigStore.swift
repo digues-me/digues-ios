@@ -212,8 +212,14 @@ import Observation
                 }
             }
             if let resolvedChatId = chatId ?? chatByKey[key] {
-                if result.state.snapshot != nil {
+                if let snap = result.state.snapshot {
                     PresenceStore.shared.markNativeSupported(accountId: accountId, chatId: resolvedChatId)
+                    if snap.isSubbot,
+                        let info = try? await client?.getBasicChatInfo(accountId: accountId, chatId: resolvedChatId),
+                        info.chatType == "Group", !info.isContactRequest
+                    {
+                        BotProfileIndex.shared.markSubbotChat(accountId: accountId, chatId: resolvedChatId)
+                    }
                 }
                 let chatKey = ChatKey(accountId: accountId, chatId: resolvedChatId)
                 let udKey = Self.persistedKey(accountId: accountId, chatId: resolvedChatId)

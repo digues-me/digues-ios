@@ -411,23 +411,47 @@ final class ChatListStore {
                 else { return nil }
                 return (chat.id, contactId)
             }
-            if !singleDirectChats.isEmpty {
+            let knownSubbotGroupIds = chats.compactMap { row -> Int? in
+                guard let chat = row.chat,
+                    chat.chatType == "Group",
+                    !chat.isContactRequest,
+                    BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chat.id)
+                else { return nil }
+                return chat.id
+            }
+            if !singleDirectChats.isEmpty || !knownSubbotGroupIds.isEmpty {
                 botAvatarScanTask?.cancel()
                 let acct = accountId
                 let rpc = client
                 let reloadEdit = edit
                 let uncheckedIds = singleDirectChats.map(\.contactId)
                 botAvatarScanTask = Task { @MainActor [weak self] in
-                    let contacts = await rpc.peerContacts(accountId: acct, ids: uncheckedIds)
+                    let contacts = uncheckedIds.isEmpty ? [] : await rpc.peerContacts(accountId: acct, ids: uncheckedIds)
                     guard let self, !Task.isCancelled, reloadEdit == self.edits else { return }
                     for contact in contacts {
                         self.checkedDirectContactIds.insert(contact.id)
                     }
                     let botContactIds = Set(contacts.filter(\.isBot).map(\.id))
-                    let botChatIds =
+                    let directBotChatIds =
                         singleDirectChats
                         .filter { botContactIds.contains($0.contactId) }
                         .map(\.chatId)
+                    var verifiedSubbotGroupIds: [Int] = []
+                    for subbotChatId in knownSubbotGroupIds {
+                        guard !Task.isCancelled, reloadEdit == self.edits else { return }
+                        guard
+                            let ids = try? await rpc.request("get_chat_contacts", [acct, subbotChatId], as: [Int].self)
+                        else { continue }
+                        let distinct = Set(ids)
+                        if distinct.count > 2 || (distinct.count == 2 && !distinct.contains(1)) {
+                            BotProfileIndex.shared.revokeSubbotChat(accountId: acct, chatId: subbotChatId)
+                            continue
+                        }
+                        if distinct.count == 2, distinct.contains(1) {
+                            verifiedSubbotGroupIds.append(subbotChatId)
+                        }
+                    }
+                    let botChatIds = Array(Set(directBotChatIds + verifiedSubbotGroupIds))
                     guard !botChatIds.isEmpty else { return }
                     for chatId in botChatIds {
                         BotProfileIndex.shared.markBotChat(accountId: acct, chatId: chatId)
@@ -523,8 +547,14 @@ final class ChatListStore {
         return Self.patched(chat, ["summaryText2": text])
     }
 
-    private static func isSilentNativeSummaryCandidate(_ chat: ChatListItem, lastMessageType: String?) -> Bool {
-        guard chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceTalk else { return false }
+    private static func isSilentNativeSummaryCandidate(
+        _ chat: ChatListItem, lastMessageType: String?, accountId: Int
+    ) -> Bool {
+        guard !chat.isSelfTalk, !chat.isDeviceTalk else { return false }
+        let eligible =
+            chat.chatType == "Single"
+            || (chat.chatType == "Group" && BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chat.id))
+        guard eligible else { return false }
         if lastMessageType == "Webxdc" { return true }
         // Core formats pending and downloaded Webxdc summaries in the chat list as `"📱 <manifest name>"`.
         if chat.summaryText2.hasPrefix("📱 ") { return true }
@@ -535,19 +565,26 @@ final class ChatListStore {
 
     /// Returns nil on RPC failure so a transient read error is never cached as an ordinary message preview.
     private func isSingleWebxdcNativeBotChat(chatId: Int) async -> Bool? {
-        guard let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
+        guard let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: chatId),
+            let contactIds = try? await client.request("get_chat_contacts", [accountId, chatId], as: [Int].self)
         else { return nil }
-        var isBot = false
-        for contactId in contactIds where contactId > 9 {
-            guard let peer = try? await client.peerContact(accountId: accountId, contactId: contactId) else {
-                return nil
+        let distinct = Set(contactIds)
+        // Core omits SELF (1) for Single chats; Group subbots must have strictly SELF + 1 bot.
+        let eligibleMembership: Bool =
+            if chat.chatType == "Group" {
+                distinct.count == 2 && distinct.contains(1)
+                    && !BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId)
+            } else {
+                chat.chatType == "Single"
+                    && (distinct.count == 1 || (distinct.count == 2 && distinct.contains(1)))
             }
-            if peer.isBot {
-                isBot = true
-                break
-            }
+        guard eligibleMembership,
+            let peerId = distinct.first(where: { $0 != 1 })
+        else { return false }
+        guard let peer = try? await client.peerContact(accountId: accountId, contactId: peerId) else {
+            return nil
         }
-        guard isBot else { return false }
+        guard peer.isBot else { return false }
         return PresenceStore.shared.hasNativeSupport(accountId: accountId, chatId: chatId)
             || BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
             || BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId) != nil
@@ -659,7 +696,8 @@ final class ChatListStore {
             guard let msgId = chat.lastMessageId else { continue }
             let isEmpty = chat.summaryText2.isEmpty
             let msgType = messageTypes[chat.id]
-            let isSilentCandidate = Self.isSilentNativeSummaryCandidate(chat, lastMessageType: msgType)
+            let isSilentCandidate = Self.isSilentNativeSummaryCandidate(
+                chat, lastMessageType: msgType, accountId: accountId)
             let trimmedSummary = chat.summaryText2.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
             let isAuxCommandCandidate =
                 chat.chatType == "Single"

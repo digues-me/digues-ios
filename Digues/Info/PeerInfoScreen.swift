@@ -41,6 +41,7 @@ struct PeerInfoScreen: View {
     @State private var bioExpanded = false
     @State private var bioHeights = (shown: CGFloat(0), full: CGFloat(0))
     @State private var editingGroup = false
+    @State private var creatingSubbot = false
     @State private var descriptionExpanded = false
     @State private var descriptionHeights = (shown: CGFloat(0), full: CGFloat(0))
     @State private var addressesExpanded = false
@@ -60,7 +61,7 @@ struct PeerInfoScreen: View {
     @Environment(AppModel.self) private var model
 
     private enum Confirmation: Identifiable, Hashable {
-        case clear, block, leave, remove(PeerContact)
+        case clear, block, leave, deleteSubbot, remove(PeerContact)
         var id: Self { self }
     }
 
@@ -109,8 +110,19 @@ struct PeerInfoScreen: View {
     private var chat: ChatInfo? { chatStore?.chat }
     private var peer: PeerContact? { chatStore?.peer ?? store.contact }
     private var displayName: String { chat?.name ?? peer?.displayName ?? "" }
-    private var isGroup: Bool { chat?.chatType == "Group" }
+    private var isSubbot: Bool { chatStore?.isSubbotChat ?? false }
+    private var isRawGroup: Bool { chat?.chatType == "Group" }
+    private var isGroup: Bool { isRawGroup && !isSubbot }
+    private var subbotParentBot: PeerContact? {
+        guard isSubbot else { return nil }
+        return chatStore?.subbotParentBot ?? store.members.first(where: { $0.id != 1 && $0.isBot })
+    }
+    private var canCreateSubbot: Bool {
+        guard let chat, let chatStore, chat.chatType == "Single", chat.canSend != false else { return false }
+        return chatStore.isOneToOneBotChat
+    }
     private var hasDescription: Bool {
+        guard !isSubbot else { return false }
         let type = chat?.chatType
         return type == "Group" || type == "OutBroadcast" || type == "InBroadcast"
     }
@@ -136,7 +148,7 @@ struct PeerInfoScreen: View {
         return peer?.id
     }
     private var canEditGroup: Bool {
-        guard let chat else { return false }
+        guard let chat, !isSubbot else { return false }
         return (chat.chatType == "Group" || chat.chatType == "OutBroadcast") && chat.canSend != false
     }
     private var groupInvite: (() async throws -> String)? {
@@ -226,6 +238,13 @@ struct PeerInfoScreen: View {
             if let chat {
                 GroupEditSheet(store: store, chat: chat) { chatStore?.reload() }
             }
+        }
+        .sheet(isPresented: $creatingSubbot) {
+            NewSubbotSheet(parentBotName: displayName, onDismiss: { creatingSubbot = false }) { name, instructions, image in
+                try await createSubbot(name: name, instructions: instructions, image: image)
+            }
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
         .diguesAlert(photoDialogTitle, isPresented: $choosingPhoto, layout: .vertical) {
             var actions: [DiguesAlertAction] = [
@@ -331,11 +350,13 @@ struct PeerInfoScreen: View {
             Text(encryptionError ?? "")
         }
         .modifier(LiveUpdates(events: session.events, store: store))
-        .onAppear { store.reload(isGroup: isGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer) }
-        .onChange(of: isGroup) { store.reload(isGroup: isGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer) }
-        .onChange(of: hasDescription) { store.reload(isGroup: isGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer) }
+        .onAppear { store.reload(isGroup: isRawGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer) }
+        .onChange(of: isRawGroup) { store.reload(isGroup: isRawGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer) }
+        .onChange(of: hasDescription) {
+            store.reload(isGroup: isRawGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer)
+        }
         .onChange(of: sharedGroupsPeer) {
-            store.reload(isGroup: isGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer)
+            store.reload(isGroup: isRawGroup, hasDescription: hasDescription, peerId: sharedGroupsPeer)
         }
         .onDisappear {
             openChatTask?.cancel()
@@ -654,7 +675,11 @@ struct PeerInfoScreen: View {
                     }
                     Button("Clear Messages", systemImage: "eraser") { confirmation = .clear }
                         .disabled(chatStore.historyItems.isEmpty)
-                    if isGroup {
+                    if isSubbot {
+                        Button("Delete Subbot", systemImage: "trash", role: .destructive) {
+                            confirmation = .deleteSubbot
+                        }
+                    } else if isGroup {
                         Button("Leave Group", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             confirmation = .leave
                         }
@@ -865,13 +890,66 @@ struct PeerInfoScreen: View {
     @ViewBuilder private var infoCard: some View {
         let addresses = peerAddresses
         let description = shownDescription
-        if !addresses.isEmpty || description != nil {
+        let parentBot = subbotParentBot
+        if !addresses.isEmpty || description != nil || parentBot != nil || canCreateSubbot {
             VStack(spacing: 0) {
+                if let parentBot {
+                    Button {
+                        openPrivateChat(contactId: parentBot.id)
+                    } label: {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Managed by")
+                                    .font(DiguesTypography.chatListPreview)
+                                    .foregroundStyle(theme.list.secondaryText)
+                                Text(verbatim: parentBot.displayName)
+                                    .font(DiguesTypography.peerInfoSubtitle)
+                                    .foregroundStyle(theme.accent)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(theme.list.secondaryText)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressDim)
+                }
+                if canCreateSubbot {
+                    if parentBot != nil { Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16) }
+                    Button {
+                        creatingSubbot = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "sparkles")
+                                .font(DiguesTypography.peerInfoSubtitle)
+                                .foregroundStyle(theme.accent)
+                            Text("New Subbot")
+                                .font(DiguesTypography.listRowTitle)
+                                .foregroundStyle(theme.accent)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(theme.list.secondaryText)
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.pressDim)
+                }
                 if !addresses.isEmpty {
+                    if parentBot != nil || canCreateSubbot {
+                        Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                    }
                     addressesRow(addresses)
                 }
                 if let description {
-                    if !addresses.isEmpty { Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16) }
+                    if !addresses.isEmpty || parentBot != nil || canCreateSubbot {
+                        Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                    }
                     descriptionRow(description)
                 }
             }
@@ -1716,6 +1794,7 @@ struct PeerInfoScreen: View {
         case .block:
             (chat?.name ?? peer?.displayName).map { String(localized: "Block \($0)?") } ?? String(localized: "Block this user?")
         case .leave: String(localized: "Leave this group?")
+        case .deleteSubbot: String(localized: "Delete this subbot?")
         case .remove(let member): String(localized: "Remove \(member.displayName) from this group?")
         case nil: ""
         }
@@ -1725,6 +1804,7 @@ struct PeerInfoScreen: View {
         switch kind {
         case .clear: String(localized: "Deletes all messages in this chat on all your devices. You can't undo this.")
         case .block: String(localized: "You won't get their messages or calls. They aren't told.")
+        case .deleteSubbot: String(localized: "Archives this subbot and leaves its chat.")
         case .leave, .remove: nil
         }
     }
@@ -1734,6 +1814,7 @@ struct PeerInfoScreen: View {
         case .clear: String(localized: "Clear Messages")
         case .block: String(localized: "Block Contact")
         case .leave: String(localized: "Leave Group")
+        case .deleteSubbot: String(localized: "Delete Subbot")
         case .remove: String(localized: "Remove")
         }
     }
@@ -1744,12 +1825,58 @@ struct PeerInfoScreen: View {
             case .clear: await store.clearHistory()
             case .block: if let peer { await store.setBlocked(peer, true) }
             case .leave: await store.leaveGroup()
+            case .deleteSubbot:
+                if let chatStore {
+                    let archived = await chatStore.sendAuxiliaryCommand("/subbot-archive")
+                    guard archived else {
+                        memberError = String(localized: "Could not archive subbot. Try again.")
+                        return
+                    }
+                }
+                await store.leaveGroup()
             case .remove(let member):
                 do { try await store.removeMember(member.id) } catch { memberError = error.localizedDescription }
             }
             chatStore?.reload()
             store.reload()
         }
+    }
+
+    private func createSubbot(name: String, instructions: String, image: UIImage?) async throws {
+        guard let chatStore else { return }
+        let command = instructions.isEmpty ? "/subbot \(name)" : "/subbot \(name)\n\(instructions)"
+        var tempURL: URL?
+        defer {
+            if let tempURL { try? FileManager.default.removeItem(at: tempURL) }
+        }
+        var payload: [String: String] = ["text": command]
+        if let image {
+            let encoded = try await Self.encodeSubbotPhoto(image)
+            tempURL = encoded
+            payload["viewtype"] = "Image"
+            payload["file"] = encoded.path
+        }
+        _ = try await session.client.request("send_msg", [chatStore.accountId, chatStore.chatId, payload], as: Int.self)
+        chatStore.reload()
+    }
+
+    @concurrent private static func encodeSubbotPhoto(_ image: UIImage) async throws -> URL {
+        let maxSide: CGFloat = 1024
+        let size = image.size
+        let scale = min(1, maxSide / max(size.width, size.height, 1))
+        let targetSize = CGSize(width: max(1, round(size.width * scale)), height: max(1, round(size.height * scale)))
+        let renderer = UIGraphicsImageRenderer(size: targetSize)
+        let resized = renderer.image { _ in
+            image.draw(in: CGRect(origin: .zero, size: targetSize))
+        }
+        guard let data = resized.jpegData(compressionQuality: 0.85) else {
+            throw NSError(
+                domain: "Digues.Subbot", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: String(localized: "Could not encode photo.")])
+        }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("subbot-\(UUID().uuidString).jpg")
+        try data.write(to: url, options: .atomic)
+        return url
     }
 }
 

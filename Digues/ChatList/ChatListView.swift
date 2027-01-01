@@ -704,9 +704,13 @@ struct ChatListRow: View {
             let isOutgoing = (20...28).contains(item.summaryStatus)  // DC_STATE_OUT_*
             let name = isOutgoing ? selfName ?? item.summaryText1 : item.summaryText1.isEmpty ? item.name : item.summaryText1
             let action = isDraft ? nil : MessageMarkup.actionPreview(item.summaryText2, by: name)
-            // A draft, or a group's sender, gets a line of its own above a one-line message; a 1:1 chat shows the text bare.
+            let isSubbot =
+                accountId.map {
+                    item.chatType == "Group" && BotProfileIndex.shared.isKnownSubbotChat(accountId: $0, chatId: item.id)
+                } ?? false
+            // A draft, or a group's sender, gets a line of its own above a one-line message; a 1:1 chat or subbot shows the text bare.
             let header =
-                action == nil && !item.summaryText1.isEmpty && (isDraft || item.chatType == "Group")
+                action == nil && !item.summaryText1.isEmpty && (isDraft || (item.chatType == "Group" && !isSubbot))
             let inlineMedia = isDraft ? nil : mediaPreview
             if let action {
                 VStack(alignment: .leading, spacing: 3) {
@@ -953,17 +957,24 @@ struct ChatListAvatar: View {
             AvatarView(style: .savedMessages, size: size)
         } else if let accountId, !item.isContactRequest,
             let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
-            cached.presentation == .floating || (animateIdle && cached.idleVideoURL != nil),
+            cached.presentation == .floating
+                || (animateIdle && (cached.idleVideoURL != nil || cached.idleWebPURL != nil)),
             let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)
         {
             let isFloating = cached.presentation == .floating
             Group {
-                if animateIdle, let idleURL = cached.idleVideoURL {
-                    BotAvatarListIdleView(posterImage: posterImage, videoURL: idleURL, floating: isFloating)
+                if animateIdle, cached.idleVideoURL != nil || cached.idleWebPURL != nil {
+                    BotAvatarListIdleView(
+                        posterImage: posterImage,
+                        videoURL: cached.idleVideoURL,
+                        idleWebPURL: cached.idleWebPURL,
+                        floating: isFloating
+                    )
                 } else if isFloating {
                     Image(uiImage: posterImage)
                         .resizable()
                         .scaledToFit()
+                        .scaleEffect(1.16)
                 } else {
                     Image(uiImage: posterImage)
                         .resizable()
@@ -971,7 +982,13 @@ struct ChatListAvatar: View {
                 }
             }
             .frame(width: size, height: size)
-            .clipShape(isFloating ? AnyShape(Rectangle()) : AnyShape(Circle()))
+            .mask {
+                if isFloating {
+                    Rectangle().frame(width: size * 1.4, height: size * 1.4)
+                } else {
+                    Circle()
+                }
+            }
             .shadow(
                 color: isFloating ? .black.opacity(colorScheme == .dark ? 0.08 : 0.14) : .clear,
                 radius: isFloating ? 3 : 0,
