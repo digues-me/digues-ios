@@ -196,47 +196,60 @@ struct WebxdcBubbleRow<Meta: View>: View {
         return aspectRatio
     }
 
-    var body: some View {
-        Group {
-            if let info, let pollState, !needsDownload, state != "InProgress" {
+    /// Type-erased native dispatch so Debug builds don't allocate an 8-way `_ConditionalContent` stack frame per row.
+    private var nativeContent: AnyView {
+        if let info, let pollState, !needsDownload, state != "InProgress" {
+            return AnyView(
                 PollBubbleRow(message: message, info: info, state: pollState, maxWidth: maxWidth, showsMeta: showsMeta) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeAskState {
+            )
+        } else if let nativeAskState {
+            return AnyView(
                 AskBubbleRow(message: message, state: nativeAskState, maxWidth: maxWidth, showsMeta: showsMeta) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeBotConfigState {
+            )
+        } else if let nativeBotConfigState {
+            return AnyView(
                 BotConfigBubbleRow(
                     message: message, state: nativeBotConfigState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeAssistantTaskState {
+            )
+        } else if let nativeAssistantTaskState {
+            return AnyView(
                 AssistantTaskBubbleRow(
                     message: message, state: nativeAssistantTaskState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeSecretState {
+            )
+        } else if let nativeSecretState {
+            return AnyView(
                 SecretBubbleRow(
                     message: message, state: nativeSecretState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeFormState {
+            )
+        } else if let nativeFormState {
+            return AnyView(
                 FormBubbleRow(
                     message: message, state: nativeFormState, maxWidth: maxWidth, showsMeta: showsMeta
                 ) {
                     meta
                 }
                 .id(message.id)
-            } else if let nativeHtmlAspectRatio {
+            )
+        } else if let nativeHtmlAspectRatio {
+            return AnyView(
                 HtmlCardBubbleRow(
                     message: message,
                     aspectRatio: nativeHtmlAspectRatio,
@@ -247,54 +260,58 @@ struct WebxdcBubbleRow<Meta: View>: View {
                     meta
                 }
                 .id(message.id)
-            } else {
-                genericBubble
+            )
+        } else {
+            return AnyView(genericBubble)
+        }
+    }
+
+    var body: some View {
+        nativeContent
+            .task(id: "\(message.id):\(message.file ?? "")") {
+                await WebxdcStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                _ = await WebxdcNativeStore.shared.load(
+                    accountId: actions.accountId, messageId: message.id, file: message.file)
+                if PollSchema.isDiguesPoll(WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)) {
+                    await PollStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                }
             }
-        }
-        .task(id: "\(message.id):\(message.file ?? "")") {
-            await WebxdcStore.shared.load(accountId: actions.accountId, messageId: message.id)
-            _ = await WebxdcNativeStore.shared.load(
-                accountId: actions.accountId, messageId: message.id, file: message.file)
-            if PollSchema.isDiguesPoll(WebxdcStore.shared.info(accountId: actions.accountId, messageId: message.id)) {
-                await PollStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            .task(id: nativeCheckKey) {
+                guard nativeCheckKey != nil else { return }
+                let nativeType = await WebxdcNativeStore.shared.load(
+                    accountId: actions.accountId, messageId: message.id, file: message.file)
+                if nativeType != nil {
+                    PresenceStore.shared.markNativeSupported(accountId: actions.accountId, chatId: message.chatId)
+                }
+                if nativeType == .askV1 {
+                    await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                } else if nativeType == .botConfigV1 {
+                    await BotConfigStore.shared.load(
+                        accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
+                } else if nativeType == .assistantTaskV1,
+                    WebxdcNativeTrust.allows(.assistantTaskV1, in: nativeTrustContext)
+                {
+                    await AssistantTaskStore.shared.load(
+                        accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
+                } else if nativeType == .secretV1,
+                    WebxdcNativeTrust.allows(.secretV1, in: nativeTrustContext)
+                {
+                    await SecretStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                } else if nativeType == .formV1,
+                    WebxdcNativeTrust.allows(.formV1, in: nativeTrustContext)
+                {
+                    await FormStore.shared.load(accountId: actions.accountId, messageId: message.id)
+                }
             }
-        }
-        .task(id: nativeCheckKey) {
-            guard nativeCheckKey != nil else { return }
-            let nativeType = await WebxdcNativeStore.shared.load(
-                accountId: actions.accountId, messageId: message.id, file: message.file)
-            if nativeType != nil {
-                PresenceStore.shared.markNativeSupported(accountId: actions.accountId, chatId: message.chatId)
+            .task(id: stickerPackKey) {
+                if stickerPackKey != nil { await actions.loadStickerPack(message) }
             }
-            if nativeType == .askV1 {
-                await AskStore.shared.load(accountId: actions.accountId, messageId: message.id)
-            } else if nativeType == .botConfigV1 {
-                await BotConfigStore.shared.load(
-                    accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
-            } else if nativeType == .assistantTaskV1,
-                WebxdcNativeTrust.allows(.assistantTaskV1, in: nativeTrustContext)
-            {
-                await AssistantTaskStore.shared.load(
-                    accountId: actions.accountId, chatId: message.chatId, messageId: message.id)
-            } else if nativeType == .secretV1,
-                WebxdcNativeTrust.allows(.secretV1, in: nativeTrustContext)
-            {
-                await SecretStore.shared.load(accountId: actions.accountId, messageId: message.id)
-            } else if nativeType == .formV1,
-                WebxdcNativeTrust.allows(.formV1, in: nativeTrustContext)
-            {
-                await FormStore.shared.load(accountId: actions.accountId, messageId: message.id)
+            .task(id: stickerCatalogKey) {
+                if stickerCatalogKey != nil { await actions.loadStickerCatalog(message) }
             }
-        }
-        .task(id: stickerPackKey) {
-            if stickerPackKey != nil { await actions.loadStickerPack(message) }
-        }
-        .task(id: stickerCatalogKey) {
-            if stickerCatalogKey != nil { await actions.loadStickerCatalog(message) }
-        }
-        .trackAttachmentDownloadWait(
-            accountId: actions.accountId, messageId: message.id, isDownloading: isDownloading,
-            isWaiting: $isWaitingForAttachment)
+            .trackAttachmentDownloadWait(
+                accountId: actions.accountId, messageId: message.id, isDownloading: isDownloading,
+                isWaiting: $isWaitingForAttachment)
     }
 
     private var genericBubble: some View {

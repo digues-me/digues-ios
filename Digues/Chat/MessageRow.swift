@@ -336,238 +336,198 @@ struct MessageRow: View {
         .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
     }
 
-    @ViewBuilder private var bubble: some View {
+    /// Type-erased per-kind dispatch so Debug builds don't allocate a 9-way `_ConditionalContent` stack frame on every row.
+    private var bubble: AnyView {
         switch kind {
         case .sticker:
-            StickerContent(message: message, status: status, showsTimestamp: showsInlineTimestamp)
+            AnyView(StickerContent(message: message, status: status, showsTimestamp: showsInlineTimestamp))
         case .emoji:
-            if let path = StickerLibrary.shared.animatedEmojiPath(for: shownText) {
-                let side = MediaSizing.stickerMaxSide
-                LottieStickerView(path: path)
-                    .accessibilityElement()
-                    .accessibilityLabel(Text(verbatim: shownText.trimmingCharacters(in: .whitespacesAndNewlines)))
-                    .frame(width: side, height: side)
-                    .overlay(alignment: .bottomTrailing) {
-                        if showsInlineTimestamp {
-                            MediaTimestampPill(
-                                date: message.date, isEdited: message.isEdited ?? false, status: status, isSaved: isSaved,
-                                isBlurred: true)
-                        }
-                    }
-            } else {
-                largeEmoji
-            }
+            AnyView(emojiBubble)
         case .media where album.count > 1:
-            let showsFooter = !shownText.isEmpty || (!reactions.isEmpty && !reactionsOutsideBubble)
-            let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
-            let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
-            AlbumBubbleContent(
-                messages: album,
-                maxWidth: maxBubbleWidth - 2 * inset - tailGutter,
-                clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
-                showsHeader: hasHeader,
-                showsFooter: showsFooter,
-                status: status,
-                showsTimestamp: showsInlineTimestamp
-            ) {
-                header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
-            } footer: {
-                bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
-            }
-            .padding(inset)
-            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-            .background {
-                if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
-            }
+            AnyView(albumBubble)
         case .media:
-            let showsFooter = !shownText.isEmpty || (!reactions.isEmpty && !reactionsOutsideBubble)
-            let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
-            let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
-            MediaBubbleContent(
-                message: message,
-                maxWidth: maxBubbleWidth - 2 * inset - tailGutter,
-                clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
-                showsHeader: hasHeader,
-                showsFooter: showsFooter,
-                status: status,
-                showsTimestamp: showsInlineTimestamp
-            ) {
-                header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
-            } footer: {
-                bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
-            }
-            .padding(inset)
-            // Keep media out of the tail gutter that BubbleShape reserves on the tail side.
-            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-            .background {
-                if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
-            }
+            AnyView(singleMediaBubble)
         case .file:
-            if isNativeAssistantTask {
-                let taskMaxWidth = max(120, maxBubbleWidth - 24 - tailGutter)
-                VStack(alignment: .leading, spacing: 4) {
-                    if hasHeader {
-                        header
-                    }
-                    WebxdcBubbleRow(
-                        message: message, maxWidth: taskMaxWidth,
-                        showsMeta: false
-                    ) { meta }
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 9)
-                .background(theme.bubbles.incomingFill)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .overlay {
-                    if let stroke = theme.bubbles.incomingStroke {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(stroke, lineWidth: hairline)
-                    }
-                }
-                .padding(.leading, tailGutter)
-            } else if isNativeEdgeToEdgeCard {
-                let edgeWidth = max(0, maxBubbleWidth - tailGutter)
-                VStack(alignment: .leading, spacing: 0) {
-                    if hasHeader {
-                        header
-                            .padding(.leading, 14)
-                            .padding(.trailing, 14)
-                            .padding(.top, 10)
-                            .padding(.bottom, -6)
-                    }
-                    WebxdcBubbleRow(
-                        message: message, maxWidth: edgeWidth,
-                        showsMeta: false
-                    ) { meta }
-                }
-                .background(theme.bubbles.incomingFill)
-                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                .overlay {
-                    if let stroke = theme.bubbles.incomingStroke {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(stroke, lineWidth: hairline)
-                    }
-                }
-                .padding(.leading, tailGutter)
-            } else {
-                let contentMaxWidth = max(0, maxBubbleWidth - 21 - tailGutter)
-                // A file caption uses the same text edges and final baseline as an ordinary message.
-                BubbleColumnLayout {
-                    if hasHeader {
-                        header
-                            .padding(.leading, metrics.textSideInset - 9)
-                            .padding(.trailing, metrics.textSideInset - 12)
-                            .padding(.top, headerTop - 15)
-                            .padding(.bottom, quote != nil ? 15 : 10)
-                            .fillsBubbleColumn()
-                    }
-                    if message.viewType == "Webxdc" {
-                        WebxdcBubbleRow(
-                            message: message, maxWidth: contentMaxWidth,
-                            showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
-                        ) { meta }
-                        .fillsBubbleColumn()
-                    } else if message.viewType == "Vcard" || actions.vcard(message) != nil {
-                        VCardBubbleRow(
-                            message: message, showsMeta: shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp
-                        ) { meta }
-                        .fillsBubbleColumn()
-                    } else {
-                        FileBubbleRow(message: message) {
-                            if shownText.isEmpty && reactions.isEmpty && showsInlineTimestamp { meta }
-                        }
-                        .fillsBubbleColumn()
-                    }
-                    if !shownText.isEmpty || !reactions.isEmpty {
-                        bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
-                            .padding(fileFooterInsets)
-                            .fillsBubbleColumn()
-                    }
-                }
-                .padding(
-                    EdgeInsets(
-                        top: 15, leading: 9, bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
-                        trailing: 12)
+            AnyView(
+                MessageFileBubble(
+                    message: message,
+                    isNativeAssistantTask: isNativeAssistantTask,
+                    isNativeEdgeToEdgeCard: isNativeEdgeToEdgeCard,
+                    hasHeader: hasHeader,
+                    hasQuote: quote != nil,
+                    headerTop: headerTop,
+                    maxBubbleWidth: maxBubbleWidth,
+                    direction: direction,
+                    effectivePosition: effectivePosition,
+                    shownText: shownText,
+                    hasReactions: !reactions.isEmpty,
+                    showsInlineTimestamp: showsInlineTimestamp,
+                    textSideInset: metrics.textSideInset,
+                    fileFooterInsets: fileFooterInsets,
+                    hasVcard: actions.vcard(message) != nil,
+                    header: { header },
+                    meta: { meta },
+                    footer: { bodyAndFooter(text: shownText.isEmpty ? nil : shownText) }
                 )
-                .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-                .background(BubbleBackground(direction: direction, position: effectivePosition))
-            }
-        case .location:
-            let caption = message.isLiveLocationStart || shownText.isEmpty ? nil : shownText
-            let showsFooter =
-                message.isLiveLocationStart || caption != nil
-                || (!reactions.isEmpty && !reactionsOutsideBubble)
-            let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
-            let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
-            LocationBubbleContent(
-                message: message,
-                width: min(270, maxBubbleWidth - 2 * inset - tailGutter),
-                clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
-                showsHeader: hasHeader,
-                showsFooter: showsFooter,
-                status: status,
-                showsTimestamp: showsInlineTimestamp
-            ) {
-                header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
-            } footer: {
-                bodyAndFooter(text: caption)
-            }
-            .padding(inset)
-            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-            .background {
-                if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
-            }
-        case .call:
-            textColumn { CallBubbleRow(message: message, info: actions.callInfo(message)) }
-                .background(BubbleBackground(direction: direction, position: effectivePosition))
-        case .voice:
-            BubbleColumnLayout {
-                if hasHeader {
-                    // The header keeps a 15pt top inset: 15pt below a reply, 10pt below a name.
-                    header.padding(.top, headerTop - 15).padding(.bottom, quote != nil ? 15 : 10).fillsBubbleColumn()
-                }
-                VoiceMessageView(
-                    message: message, constrainedWidth: maxBubbleWidth - 21 - tailGutter, showsTimestamp: showsInlineTimestamp)
-                if !shownText.isEmpty || !reactions.isEmpty {
-                    bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
-                        .padding(shownText.isEmpty ? EdgeInsets(top: 5, leading: 0, bottom: 0, trailing: 0) : fileFooterInsets)
-                        .fillsBubbleColumn()
-                }
-            }
-            .padding(
-                EdgeInsets(
-                    top: 15, leading: 9, bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
-                    trailing: 12)
             )
-            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
-            .background(BubbleBackground(direction: direction, position: effectivePosition))
+        case .location:
+            AnyView(locationBubble)
+        case .call:
+            AnyView(
+                textColumn { CallBubbleRow(message: message, info: actions.callInfo(message)) }
+                    .background(BubbleBackground(direction: direction, position: effectivePosition))
+            )
+        case .voice:
+            AnyView(voiceBubble)
         case .text:
-            textColumn {
-                if let preview = shownPreview {
-                    // Link preview sits above the message text at an 8pt concentric inset, with the text and
-                    // inline timestamp cleanly below it.
-                    VStack(alignment: .leading, spacing: 6) {
-                        LinkPreviewBlock(
-                            preview: preview, isOutgoing: message.isOutgoing,
-                            maxWidth: max(0, maxBubbleWidth - 16 - tailGutter)
-                        )
-                        .padding(.horizontal, -4)
-                        .padding(.top, hasHeader ? 0 : 2)
-                        bodyAndFooter(text: bodyText, fillsWidth: true)
+            AnyView(textBubble)
+        }
+    }
+
+    @ViewBuilder private var emojiBubble: some View {
+        if let path = StickerLibrary.shared.animatedEmojiPath(for: shownText) {
+            let side = MediaSizing.stickerMaxSide
+            LottieStickerView(path: path)
+                .accessibilityElement()
+                .accessibilityLabel(Text(verbatim: shownText.trimmingCharacters(in: .whitespacesAndNewlines)))
+                .frame(width: side, height: side)
+                .overlay(alignment: .bottomTrailing) {
+                    if showsInlineTimestamp {
+                        MediaTimestampPill(
+                            date: message.date, isEdited: message.isEdited ?? false, status: status, isSaved: isSaved,
+                            isBlurred: true)
                     }
-                    .padding(.bottom, 2)
-                } else {
-                    bodyAndFooter(text: bodyText, fillsWidth: false)
                 }
+        } else {
+            largeEmoji
+        }
+    }
+
+    private var albumBubble: some View {
+        let showsFooter = !shownText.isEmpty || (!reactions.isEmpty && !reactionsOutsideBubble)
+        let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
+        let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
+        return AlbumBubbleContent(
+            messages: album,
+            maxWidth: maxBubbleWidth - 2 * inset - tailGutter,
+            clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
+            showsHeader: hasHeader,
+            showsFooter: showsFooter,
+            status: status,
+            showsTimestamp: showsInlineTimestamp
+        ) {
+            header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
+        } footer: {
+            bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
+        }
+        .padding(inset)
+        .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+        .background {
+            if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
+        }
+    }
+
+    private var singleMediaBubble: some View {
+        let showsFooter = !shownText.isEmpty || (!reactions.isEmpty && !reactionsOutsideBubble)
+        let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
+        let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
+        return MediaBubbleContent(
+            message: message,
+            maxWidth: maxBubbleWidth - 2 * inset - tailGutter,
+            clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
+            showsHeader: hasHeader,
+            showsFooter: showsFooter,
+            status: status,
+            showsTimestamp: showsInlineTimestamp
+        ) {
+            header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
+        } footer: {
+            bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
+        }
+        .padding(inset)
+        // Keep media out of the tail gutter that BubbleShape reserves on the tail side.
+        .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+        .background {
+            if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
+        }
+    }
+
+    private var locationBubble: some View {
+        let caption = message.isLiveLocationStart || shownText.isEmpty ? nil : shownText
+        let showsFooter =
+            message.isLiveLocationStart || caption != nil
+            || (!reactions.isEmpty && !reactionsOutsideBubble)
+        let hidesBackground = hidesMediaBackground(showsFooter: showsFooter)
+        let inset = hidesBackground ? DiguesMetrics.Bubble.backgroundInset : DiguesMetrics.Bubble.mediaInset
+        return LocationBubbleContent(
+            message: message,
+            width: min(270, maxBubbleWidth - 2 * inset - tailGutter),
+            clip: mediaClip(hidesBackground: hidesBackground, showsFooter: showsFooter),
+            showsHeader: hasHeader,
+            showsFooter: showsFooter,
+            status: status,
+            showsTimestamp: showsInlineTimestamp
+        ) {
+            header.padding(.top, headerTop - inset).padding(.bottom, headerBottomGap)
+        } footer: {
+            bodyAndFooter(text: caption)
+        }
+        .padding(inset)
+        .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+        .background {
+            if !hidesBackground { BubbleBackground(direction: direction, position: mediaPosition) }
+        }
+    }
+
+    private var voiceBubble: some View {
+        BubbleColumnLayout {
+            if hasHeader {
+                // The header keeps a 15pt top inset: 15pt below a reply, 10pt below a name.
+                header.padding(.top, headerTop - 15).padding(.bottom, quote != nil ? 15 : 10).fillsBubbleColumn()
             }
-            .background(BubbleBackground(direction: direction, position: effectivePosition))
-            .task(id: previewURL) {
-                guard let url = previewURL, linkPreview?.url != url else { return }
-                if let cached = LinkPreviewStore.cached(url) { linkPreview = cached; return }
-                let loaded = await LinkPreviewStore.load(url)
-                // The history animates the row's new height (ChatHistoryViewController.updateHeight).
-                if !Task.isCancelled { linkPreview = loaded }
+            VoiceMessageView(
+                message: message, constrainedWidth: maxBubbleWidth - 21 - tailGutter, showsTimestamp: showsInlineTimestamp)
+            if !shownText.isEmpty || !reactions.isEmpty {
+                bodyAndFooter(text: shownText.isEmpty ? nil : shownText)
+                    .padding(shownText.isEmpty ? EdgeInsets(top: 5, leading: 0, bottom: 0, trailing: 0) : fileFooterInsets)
+                    .fillsBubbleColumn()
             }
+        }
+        .padding(
+            EdgeInsets(
+                top: 15, leading: 9, bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
+                trailing: 12)
+        )
+        .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+        .background(BubbleBackground(direction: direction, position: effectivePosition))
+    }
+
+    private var textBubble: some View {
+        textColumn {
+            if let preview = shownPreview {
+                // Link preview sits above the message text at an 8pt concentric inset, with the text and
+                // inline timestamp cleanly below it.
+                VStack(alignment: .leading, spacing: 6) {
+                    LinkPreviewBlock(
+                        preview: preview, isOutgoing: message.isOutgoing,
+                        maxWidth: max(0, maxBubbleWidth - 16 - tailGutter)
+                    )
+                    .padding(.horizontal, -4)
+                    .padding(.top, hasHeader ? 0 : 2)
+                    bodyAndFooter(text: bodyText, fillsWidth: true)
+                }
+                .padding(.bottom, 2)
+            } else {
+                bodyAndFooter(text: bodyText, fillsWidth: false)
+            }
+        }
+        .background(BubbleBackground(direction: direction, position: effectivePosition))
+        .task(id: previewURL) {
+            guard let url = previewURL, linkPreview?.url != url else { return }
+            if let cached = LinkPreviewStore.cached(url) { linkPreview = cached; return }
+            let loaded = await LinkPreviewStore.load(url)
+            // The history animates the row's new height (ChatHistoryViewController.updateHeight).
+            if !Task.isCancelled { linkPreview = loaded }
         }
     }
 
@@ -788,6 +748,138 @@ private struct OwnedReaction: Identifiable {
     let owner: ChatMessage
     let reaction: MessageReactions.Reaction
     var id: String { "\(owner.id)-\(reaction.emoji)" }
+}
+
+/// Extracted from `MessageRow.bubble` so file and native WebXDC branches keep their own stack frames in Debug builds.
+private struct MessageFileBubble<Header: View, Meta: View, Footer: View>: View {
+    let message: ChatMessage
+    let isNativeAssistantTask: Bool
+    let isNativeEdgeToEdgeCard: Bool
+    let hasHeader: Bool
+    let hasQuote: Bool
+    let headerTop: CGFloat
+    let maxBubbleWidth: CGFloat
+    let direction: BubbleDirection
+    let effectivePosition: BubbleMergePosition
+    let shownText: String
+    let hasReactions: Bool
+    let showsInlineTimestamp: Bool
+    let textSideInset: CGFloat
+    let fileFooterInsets: EdgeInsets
+    let hasVcard: Bool
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let meta: () -> Meta
+    @ViewBuilder let footer: () -> Footer
+
+    @Environment(\.diguesTheme) private var theme
+    @Environment(\.hairline) private var hairline
+    @Environment(\.bubbleCornerRadius) private var cornerRadius
+    @Environment(\.bubbleTailGutter) private var tailGutter
+
+    var body: some View {
+        if isNativeAssistantTask {
+            NativeWebxdcCardShell(
+                message: message,
+                isTask: true,
+                hasHeader: hasHeader,
+                maxBubbleWidth: maxBubbleWidth,
+                header: header
+            )
+        } else if isNativeEdgeToEdgeCard {
+            NativeWebxdcCardShell(
+                message: message,
+                isTask: false,
+                hasHeader: hasHeader,
+                maxBubbleWidth: maxBubbleWidth,
+                header: header
+            )
+        } else {
+            let contentMaxWidth = max(0, maxBubbleWidth - 21 - tailGutter)
+            // A file caption uses the same text edges and final baseline as an ordinary message.
+            BubbleColumnLayout {
+                if hasHeader {
+                    header()
+                        .padding(.leading, textSideInset - 9)
+                        .padding(.trailing, textSideInset - 12)
+                        .padding(.top, headerTop - 15)
+                        .padding(.bottom, hasQuote ? 15 : 10)
+                        .fillsBubbleColumn()
+                }
+                if message.viewType == "Webxdc" {
+                    WebxdcBubbleRow(
+                        message: message, maxWidth: contentMaxWidth,
+                        showsMeta: shownText.isEmpty && !hasReactions && showsInlineTimestamp
+                    ) { meta() }
+                    .fillsBubbleColumn()
+                } else if message.viewType == "Vcard" || hasVcard {
+                    VCardBubbleRow(
+                        message: message, showsMeta: shownText.isEmpty && !hasReactions && showsInlineTimestamp
+                    ) { meta() }
+                    .fillsBubbleColumn()
+                } else {
+                    FileBubbleRow(message: message) {
+                        if shownText.isEmpty && !hasReactions && showsInlineTimestamp { meta() }
+                    }
+                    .fillsBubbleColumn()
+                }
+                if !shownText.isEmpty || hasReactions {
+                    footer()
+                        .padding(fileFooterInsets)
+                        .fillsBubbleColumn()
+                }
+            }
+            .padding(
+                EdgeInsets(
+                    top: 15, leading: 9,
+                    bottom: shownText.isEmpty ? 15 : DiguesMetrics.Bubble.textBottomInset - hairline,
+                    trailing: 12)
+            )
+            .padding(message.isOutgoing ? .trailing : .leading, tailGutter)
+            .background(BubbleBackground(direction: direction, position: effectivePosition))
+        }
+    }
+}
+
+private struct NativeWebxdcCardShell<Header: View>: View {
+    let message: ChatMessage
+    let isTask: Bool
+    let hasHeader: Bool
+    let maxBubbleWidth: CGFloat
+    @ViewBuilder let header: () -> Header
+
+    @Environment(\.diguesTheme) private var theme
+    @Environment(\.hairline) private var hairline
+    @Environment(\.bubbleCornerRadius) private var cornerRadius
+    @Environment(\.bubbleTailGutter) private var tailGutter
+
+    var body: some View {
+        let contentWidth = isTask ? max(120, maxBubbleWidth - 24 - tailGutter) : max(0, maxBubbleWidth - tailGutter)
+        VStack(alignment: .leading, spacing: isTask ? 4 : 0) {
+            if hasHeader {
+                if isTask {
+                    header()
+                } else {
+                    header()
+                        .padding(.leading, 14)
+                        .padding(.trailing, 14)
+                        .padding(.top, 10)
+                        .padding(.bottom, -6)
+                }
+            }
+            WebxdcBubbleRow(message: message, maxWidth: contentWidth, showsMeta: false) { EmptyView() }
+        }
+        .padding(.horizontal, isTask ? 12 : 0)
+        .padding(.vertical, isTask ? 9 : 0)
+        .background(theme.bubbles.incomingFill)
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .overlay {
+            if let stroke = theme.bubbles.incomingStroke {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(stroke, lineWidth: hairline)
+            }
+        }
+        .padding(.leading, tailGutter)
+    }
 }
 
 // MARK: - Thought Clouds (/me actions)
