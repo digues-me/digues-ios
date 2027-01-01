@@ -421,14 +421,23 @@ struct BotAvatarVideoView: UIViewRepresentable {
     }
 }
 
-/// Pure UIKit single-player (`AVQueuePlayer` + `AVPlayerLooper`) for subtle `idle` playback in chat-list rows.
+/// Pure UIKit idle player for chat-list rows supporting both HEVC+Alpha `.mov` (`AVQueuePlayer`) and animated `.webp`.
 /// Always shows `poster.png` underneath on frame 0 and respects `BotAvatarListPlaybackPool` (max 3 active rows).
 @MainActor final class BotAvatarListIdleUIView: UIView {
+    /// Optical scale boost so transparent floating silhouettes match the visual weight of 60pt circular avatars.
+    private static let floatingOpticalScale: CGFloat = 1.16
+    private static var decodedWebPCache: [URL: [BotAvatar.AnimatedFrame]] = [:]
+    private static var decodedWebPOrder: [URL] = []
+
     private let posterImageView = UIImageView()
     private let playerLayer = AVPlayerLayer()
     private var queuePlayer: AVQueuePlayer?
     private var looper: AVPlayerLooper?
+    private var webpTask: Task<Void, Never>?
+    private var webpGeneration = 0
+    private var basePosterImage: UIImage?
     private var currentVideoURL: URL?
+    private var currentWebPURL: URL?
     private var isFloating = true
     private var readyObservation: NSKeyValueObservation?
     private var policyObservers: [NSObjectProtocol] = []
@@ -461,16 +470,31 @@ struct BotAvatarVideoView: UIViewRepresentable {
     isolated deinit {
         readyObservation?.invalidate()
         looper?.disableLooping()
+        webpTask?.cancel()
         for obs in policyObservers { NotificationCenter.default.removeObserver(obs) }
     }
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        posterImageView.frame = bounds
+        let contentFrame = effectiveMediaFrame(for: bounds)
+        posterImageView.frame = contentFrame
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        playerLayer.frame = bounds
+        playerLayer.frame = contentFrame
         CATransaction.commit()
+    }
+
+    private func effectiveMediaFrame(for bounds: CGRect) -> CGRect {
+        guard isFloating else { return bounds }
+        let s = Self.floatingOpticalScale
+        let w = bounds.width * s
+        let h = bounds.height * s
+        return CGRect(
+            x: bounds.midX - w * 0.5,
+            y: bounds.midY - h * 0.5,
+            width: w,
+            height: h
+        )
     }
 
     override func didMoveToWindow() {
@@ -482,27 +506,43 @@ struct BotAvatarVideoView: UIViewRepresentable {
         }
     }
 
-    func configure(posterImage: UIImage?, videoURL: URL?, floating: Bool) {
+    func configure(posterImage: UIImage?, videoURL: URL?, idleWebPURL: URL? = nil, floating: Bool) {
+        let floatingChanged = isFloating != floating
+        let mediaChanged = currentVideoURL != videoURL || currentWebPURL != idleWebPURL
         isFloating = floating
-        posterImageView.image = posterImage
+        basePosterImage = posterImage
+        if mediaChanged || webpTask == nil {
+            posterImageView.image = posterImage
+        }
         posterImageView.contentMode = floating ? .scaleAspectFit : .scaleAspectFill
         playerLayer.videoGravity = floating ? .resizeAspect : .resizeAspectFill
+        if floatingChanged {
+            setNeedsLayout()
+        }
 
-        if currentVideoURL != videoURL {
+        if mediaChanged {
             tearDownPlayer()
             currentVideoURL = videoURL
+            currentWebPURL = idleWebPURL
         }
         startIfAllowed()
     }
 
     private func startIfAllowed() {
-        guard window != nil,
-            let url = currentVideoURL,
-            BotAvatarPlaybackPolicy.allowsVideoPlayback
-        else {
+        guard window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback else {
             tearDownPlayer()
             return
         }
+        if let url = currentVideoURL {
+            startVideoIfAllowed(url: url)
+        } else if let webpURL = currentWebPURL {
+            startWebPIfAllowed(url: webpURL)
+        } else {
+            tearDownPlayer()
+        }
+    }
+
+    private func startVideoIfAllowed(url: URL) {
         guard queuePlayer == nil else {
             BotAvatarPlaybackPolicy.prepareForSilentPlayback()
             queuePlayer?.play()
@@ -530,6 +570,69 @@ struct BotAvatarVideoView: UIViewRepresentable {
                     self.revealIdleLayer()
                 }
             }
+        }
+    }
+
+    private func startWebPIfAllowed(url: URL) {
+        guard webpTask == nil else { return }
+        guard BotAvatarListPlaybackPool.shared.acquire(id: poolId) else { return }
+
+        webpGeneration &+= 1
+        let generation = webpGeneration
+        let targetURL = url
+        webpTask = Task { [weak self] in
+            defer {
+                Task { @MainActor [weak self] in
+                    guard let self, self.webpGeneration == generation else { return }
+                    self.webpTask = nil
+                    self.posterImageView.image = self.basePosterImage
+                    BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                }
+            }
+            let frames: [BotAvatar.AnimatedFrame]
+            if let cached = Self.decodedWebPCache[targetURL] {
+                frames = cached
+            } else {
+                guard let decoded = await Self.decodeWebPFrames(at: targetURL),
+                    !Task.isCancelled,
+                    decoded.count > 1
+                else {
+                    return
+                }
+                Self.storeDecodedWebP(decoded, for: targetURL)
+                frames = decoded
+            }
+
+            let uiFrames = frames.map { (UIImage(cgImage: $0.image), max($0.duration, 0.04)) }
+            var index = 0
+            while !Task.isCancelled {
+                guard let self, self.webpGeneration == generation, self.currentWebPURL == targetURL,
+                    self.window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback
+                else { break }
+                let (img, duration) = uiFrames[index]
+                self.posterImageView.image = img
+                index = (index + 1) % uiFrames.count
+                do {
+                    try await Task.sleep(for: .seconds(duration))
+                } catch {
+                    break
+                }
+            }
+        }
+    }
+
+    @concurrent private nonisolated static func decodeWebPFrames(at url: URL) async -> [BotAvatar.AnimatedFrame]? {
+        guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return nil }
+        return BotAvatarLoader.decodeValidAnimatedFrames(data)
+    }
+
+    private static func storeDecodedWebP(_ frames: [BotAvatar.AnimatedFrame], for url: URL) {
+        decodedWebPCache[url] = frames
+        decodedWebPOrder.removeAll { $0 == url }
+        decodedWebPOrder.append(url)
+        while decodedWebPOrder.count > 6 {
+            let evicted = decodedWebPOrder.removeFirst()
+            decodedWebPCache.removeValue(forKey: evicted)
         }
     }
 
@@ -565,10 +668,14 @@ struct BotAvatarVideoView: UIViewRepresentable {
         queuePlayer?.removeAllItems()
         queuePlayer = nil
         playerLayer.player = nil
+        webpGeneration &+= 1
+        webpTask?.cancel()
+        webpTask = nil
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         playerLayer.opacity = 0
         CATransaction.commit()
+        posterImageView.image = basePosterImage
         posterImageView.isHidden = false
         BotAvatarListPlaybackPool.shared.release(id: poolId)
     }
@@ -601,6 +708,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
 struct BotAvatarListIdleView: UIViewRepresentable {
     let posterImage: UIImage?
     let videoURL: URL?
+    var idleWebPURL: URL? = nil
     let floating: Bool
 
     func makeUIView(context: Context) -> BotAvatarListIdleUIView {
@@ -608,10 +716,10 @@ struct BotAvatarListIdleView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: BotAvatarListIdleUIView, context: Context) {
-        uiView.configure(posterImage: posterImage, videoURL: videoURL, floating: floating)
+        uiView.configure(posterImage: posterImage, videoURL: videoURL, idleWebPURL: idleWebPURL, floating: floating)
     }
 
     static func dismantleUIView(_ uiView: BotAvatarListIdleUIView, coordinator: ()) {
-        uiView.configure(posterImage: nil, videoURL: nil, floating: true)
+        uiView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
     }
 }
