@@ -71,7 +71,7 @@ struct AppearanceTests {
     }
 
     @Test func classicDefaultsFixedModeScenerySolidGradientPatternAndSavedThemesMigrate() throws {
-        // Default Classic -> .system, Digues Magenta, default wallpaper.
+        // Default Classic -> .system, Infrared, default wallpaper.
         let defaultClassic = Data(
             #"{"followsSystem":true,"lightTheme":"classic","darkTheme":"night","fixedTheme":"classic","accents":{},"backgrounds":{},"chats":{}}"#
                 .utf8)
@@ -266,7 +266,15 @@ struct AppearanceTests {
         let migratedMagenta = try JSONDecoder().decode(AppearanceSettings.self, from: magentaWithPattern)
         #expect(migratedMagenta.accentId == "magenta")
         #expect(migratedMagenta.wallpaper != nil)
-        #expect(migratedMagenta.resolvedAccentPair() == NewDesignThemeCatalog.defaultAccentPair)
+        #expect(migratedMagenta.resolvedAccentPair() == NewDesignThemeCatalog.accentOption(id: "magenta")?.pair)
+
+        // Explicit Digues Magenta accent without a paired wallpaper also stays Magenta rather than switching to Infrared.
+        let magentaPlain = Data(
+            #"{"followsSystem":true,"lightTheme":"classic","darkTheme":"night","fixedTheme":"classic","accents":{"classic":11088026},"backgrounds":{},"chats":{}}"#
+                .utf8)
+        let migratedMagentaPlain = try JSONDecoder().decode(AppearanceSettings.self, from: magentaPlain)
+        #expect(migratedMagentaPlain.accentId == "magenta")
+        #expect(migratedMagentaPlain.wallpaper == nil)
     }
 
     @Test @MainActor func pruneOrphanedPhotosDeletesUnreferencedFilesOnly() async throws {

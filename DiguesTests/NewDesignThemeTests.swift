@@ -31,12 +31,14 @@ struct NewDesignThemeTests {
         }
     }
 
-    @Test func automaticAccentPriorityMatchesWallpaperAndFallsBackToDiguesMagenta() {
+    @Test func automaticAccentPriorityMatchesWallpaperAndFallsBackToInfrared() {
         let chatKey = AppearanceSettings.chatKey(accountId: 1, chatId: 12)
         var settings = AppearanceSettings()
 
-        // Default unset -> Digues Magenta.
+        // Default unset -> Infrared gradient (present once in gradientAccents).
+        #expect(NewDesignThemeCatalog.gradientAccents.filter { $0.id == "gradient-infrared" }.count == 1)
         #expect(settings.resolvedAccentPair() == NewDesignThemeCatalog.defaultAccentPair)
+        #expect(settings.resolvedAccentPair().gradient != nil)
         #expect(settings.resolvedChatAccentPair(for: nil) == NewDesignThemeCatalog.defaultAccentPair)
 
         // Global fixed wallpaper -> paired solid accent.
@@ -63,9 +65,9 @@ struct NewDesignThemeTests {
 
     @Test func selectingThemeSetsBothAndSelectingWallpaperOnlyKeepsAccent() {
         let teal = NewDesignThemeCatalog.accentOption(id: "teal")!
-        let magenta = NewDesignThemeCatalog.defaultAccentOption
+        let defaultAccent = NewDesignThemeCatalog.defaultAccentOption
         var settings = AppearanceSettings()
-        #expect(settings.effectiveAccentId == "magenta")
+        #expect(settings.effectiveAccentId == "gradient-infrared")
         #expect(settings.selectedThemeId == AppearanceSettings.defaultThemeId)
 
         // Theme order places Plum..Synthwave before Rose, Terracotta, Sand, Ochre.
@@ -90,11 +92,11 @@ struct NewDesignThemeTests {
         #expect(settings.accentId == "blue")
         #expect(settings.selectedThemeId == "blue")
 
-        // Picking a theme background in the wallpaper picker when on Default keeps Magenta (Default pill stays ringed).
+        // Picking a theme background in the wallpaper picker when on Default keeps Infrared (Default pill stays ringed).
         settings.selectTheme(nil)
         #expect(settings.selectedThemeId == AppearanceSettings.defaultThemeId)
         settings.selectWallpaperOnly(.preset("ocean-mist"))
-        #expect(settings.accentId == magenta.id)
+        #expect(settings.accentId == defaultAccent.id)
         #expect(settings.selectedThemeId == AppearanceSettings.defaultThemeId)
 
         // Dark mode uses pure black (#000000) for app chrome and None wallpaper,

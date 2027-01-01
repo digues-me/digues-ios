@@ -7,7 +7,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
     static let defaultThemeId = "default"
 
     var mode: NewDesignMode = .system
-    /// `nil` means the theme's paired accent (or Digues Magenta when no theme wallpaper is set).
+    /// `nil` means the theme's paired accent (or Infrared when no theme wallpaper is set).
     var accentId: String?
     var customAccentHex: UInt32?
     /// `nil` follows the default wallpaper (Grain).
@@ -122,7 +122,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
         customAccentHex = hex
     }
 
-    /// What `Automatic` resolves to globally (fixed wallpaper match, else Digues Magenta).
+    /// What `Automatic` resolves to globally (fixed wallpaper match, else Infrared).
     func globalAutoAccentPair() -> NewDesignAccentPair {
         if let id = NewDesignWallpaperCatalog.defaultAccentId(for: wallpaper),
             let option = NewDesignThemeCatalog.accentOption(id: id)
@@ -147,7 +147,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
         return resolvedAccentPair()
     }
 
-    /// Priority: chat explicit -> chat fixed wallpaper -> global explicit -> global fixed wallpaper -> Digues Magenta.
+    /// Priority: chat explicit -> chat fixed wallpaper -> global explicit -> global fixed wallpaper -> Infrared.
     func resolvedChatAccentPair(for chat: NewDesignChatStyle?) -> NewDesignAccentPair {
         chat?.explicitAccentPair() ?? chatAutoAccentPair(for: chat)
     }
@@ -390,9 +390,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
         if let colors = presetOrder.lazy.compactMap({ messageColors[prefix + $0] }).first(where: { !$0.isEmpty }) {
             let target = colors[0]
             if target == 0xA9309A || target == 0xD860C4 {
-                if wallpaperHasPairedAccent {
-                    migratedAccentId = NewDesignThemeCatalog.defaultAccentOption.id
-                }
+                migratedAccentId = "magenta"
             } else if let matched = NewDesignThemeCatalog.classicAccentId(forHex: target)
                 ?? NewDesignThemeCatalog.matchingAccentId(forLegacyHex: target)
             {
@@ -402,9 +400,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
             }
         } else if let hex = presetOrder.lazy.compactMap({ accents[prefix + $0] }).first {
             if hex == 0xA9309A || hex == 0xD860C4 {
-                if wallpaperHasPairedAccent {
-                    migratedAccentId = NewDesignThemeCatalog.defaultAccentOption.id
-                }
+                migratedAccentId = "magenta"
             } else if let matched = NewDesignThemeCatalog.classicAccentId(forHex: hex)
                 ?? NewDesignThemeCatalog.matchingAccentId(forLegacyHex: hex)
             {
@@ -545,7 +541,7 @@ struct AppearanceSettings: Codable, Hashable, Sendable {
         }
         if let accentHex {
             if accentHex == 0xA9309A || accentHex == 0xD860C4 {
-                return ResolvedLegacyColor(accentId: includeDiguesDefault ? "magenta" : nil)
+                return ResolvedLegacyColor(accentId: "magenta")
             }
             if let matched = NewDesignThemeCatalog.classicAccentId(forHex: accentHex)
                 ?? NewDesignThemeCatalog.matchingAccentId(forLegacyHex: accentHex)

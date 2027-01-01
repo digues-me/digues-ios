@@ -338,10 +338,7 @@ enum NewDesignThemeCatalog {
             id: "gradient-fluorescent",
             from: 0xEC13DD, to: 0x1B36C6, specDegrees: 192,
             name: LocalizedStringResource("Fluorescent", comment: "Bubble gradient name")),
-        gradientOption(
-            id: "gradient-infrared",
-            from: 0xF65560, to: 0x442CED, specDegrees: 192,
-            name: LocalizedStringResource("Infrared", comment: "Bubble gradient name")),
+        defaultAccentOption,
         gradientOption(
             id: "gradient-tangerine",
             from: 0xDB7133, to: 0x911231, specDegrees: 192,
@@ -366,7 +363,10 @@ enum NewDesignThemeCatalog {
         return NewDesignAccentOption(id: id, deep: derived.deep, bright: derived.bright, name: name, gradient: gradient)
     }
 
-    nonisolated static let defaultAccentOption: NewDesignAccentOption = solidAccents[0]
+    nonisolated static let defaultAccentOption: NewDesignAccentOption = gradientOption(
+        id: "gradient-infrared",
+        from: 0xF65560, to: 0x442CED, specDegrees: 192,
+        name: LocalizedStringResource("Infrared", comment: "Bubble gradient name"))
     nonisolated static let defaultAccentPair: NewDesignAccentPair = defaultAccentOption.pair
     nonisolated static let rawGroupAuthorPalette: [UInt32] = [0xE05A4F, 0xD97706, 0x16A34A, 0x0D9488, 0x2563EB, 0x9333EA]
 
