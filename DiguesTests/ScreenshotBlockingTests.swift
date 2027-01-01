@@ -66,6 +66,39 @@ struct ScreenshotBlockingTests {
         #expect(manager.isBlockingScreenshots)
     }
 
+    @Test func disabledByDefaultNeverAppliesToWindowsAndSkipsUnchangedReconciles() {
+        let (defaults, suite) = freshDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var appliedStates: [Bool] = []
+        let manager = ScreenshotBlockingManager(
+            defaults: defaults,
+            applyToWindow: { blocks, _ in appliedStates.append(blocks) }
+        )
+
+        manager.reconcileCurrentPreference()
+        manager.reconcileCurrentPreference()
+        #expect(appliedStates.isEmpty)
+
+        manager.setPreference(.blockScreenshots)
+        let afterEnableCount = appliedStates.count
+        #expect(afterEnableCount > 0)
+        #expect(appliedStates.allSatisfy { $0 })
+
+        // Repeated reconciles while still enabled must not re-apply.
+        manager.reconcileCurrentPreference()
+        #expect(appliedStates.count == afterEnableCount)
+
+        manager.setPreference(.doNotBlockScreenshots)
+        let afterDisableCount = appliedStates.count
+        #expect(afterDisableCount > afterEnableCount)
+        #expect(appliedStates.last == false)
+
+        // Repeated reconciles while disabled must not re-apply.
+        manager.reconcileCurrentPreference()
+        #expect(appliedStates.count == afterDisableCount)
+    }
+
     @Test func setBlocksScreenshotsPreservesLayerDelegate() {
         let view = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
         let originalDelegate = view.layer.delegate as AnyObject?

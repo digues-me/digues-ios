@@ -61,6 +61,7 @@ class CallManager: CallCoordinator {
     var failure: String?
     @ObservationIgnored private(set) var manualAudioActive = false
     @ObservationIgnored private var window: UIWindow?
+    @ObservationIgnored private weak var previousKeyWindow: UIWindow?
     @ObservationIgnored private var callKit: (any CallKitBackend)?
     private let audio = RTCAudioSession.sharedInstance()
 
@@ -250,7 +251,10 @@ class CallManager: CallCoordinator {
     @discardableResult
     func showWindow() -> Bool {
         guard window == nil else { return true }
-        guard let call, let scene = UIApplication.shared.activeWindow?.windowScene else { return false }
+        guard let call, let activeWindow = UIApplication.shared.activeWindow, let scene = activeWindow.windowScene else {
+            return false
+        }
+        previousKeyWindow = activeWindow
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert - 1
         let host = UIHostingController(rootView: CallScreen(manager: self, call: call))
@@ -262,9 +266,22 @@ class CallManager: CallCoordinator {
     }
 
     func hideWindow() {
+        let scene = window?.windowScene
+        let restore = previousKeyWindow
+        previousKeyWindow = nil
         window?.isHidden = true
         window = nil
-        UIApplication.shared.connectedScenes.lazy.compactMap { $0 as? UIWindowScene }.first?.windows.first?.makeKey()
+        if let restore, restore.windowScene != nil {
+            restore.makeKey()
+        } else {
+            let fallback =
+                scene?.windows.first { $0.windowLevel == .normal && !$0.isHidden }
+                ?? UIApplication.shared.connectedScenes.lazy
+                .compactMap { $0 as? UIWindowScene }
+                .flatMap(\.windows)
+                .first { $0.windowLevel == .normal && !$0.isHidden }
+            fallback?.makeKey()
+        }
     }
 
     // MARK: - Audio without CallKit

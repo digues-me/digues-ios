@@ -23,8 +23,9 @@ final class ScreenshotBlockingManager {
         static let pausedAtDate = "doNotBlockScreenshotsTemporarilyDate"
     }
 
-    private struct WeakWindow {
+    private struct TrackedWindow {
         weak var value: UIWindow?
+        var appliedBlocking = false
     }
 
     private enum ResolvedPreference {
@@ -50,7 +51,7 @@ final class ScreenshotBlockingManager {
     private(set) var isBlockingScreenshots = false
 
     @ObservationIgnored private var started = false
-    @ObservationIgnored private var visibleWindows: [WeakWindow] = []
+    @ObservationIgnored private var visibleWindows: [TrackedWindow] = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var reenableTask: Task<Void, Never>?
     @ObservationIgnored private var toastHost: UIViewController?
@@ -175,15 +176,18 @@ final class ScreenshotBlockingManager {
     }
 
     private func windowDidBecomeVisible(_ window: UIWindow) {
-        trackWindow(window)
-        applyToWindow(isBlockingScreenshots, window)
+        let index = trackWindow(window)
+        applyIfNeeded(isBlockingScreenshots, at: index)
     }
 
-    private func trackWindow(_ window: UIWindow) {
+    @discardableResult
+    private func trackWindow(_ window: UIWindow) -> Int {
         visibleWindows.removeAll { $0.value == nil }
-        if !visibleWindows.contains(where: { $0.value === window }) {
-            visibleWindows.append(WeakWindow(value: window))
+        if let existing = visibleWindows.firstIndex(where: { $0.value === window }) {
+            return existing
         }
+        visibleWindows.append(TrackedWindow(value: window))
+        return visibleWindows.count - 1
     }
 
     private func applyToAllWindows(_ blocks: Bool) {
@@ -194,11 +198,15 @@ final class ScreenshotBlockingManager {
             }
         }
         visibleWindows.removeAll { $0.value == nil }
-        for entry in visibleWindows {
-            if let window = entry.value {
-                applyToWindow(blocks, window)
-            }
+        for index in visibleWindows.indices {
+            applyIfNeeded(blocks, at: index)
         }
+    }
+
+    private func applyIfNeeded(_ blocks: Bool, at index: Int) {
+        guard let window = visibleWindows[index].value, visibleWindows[index].appliedBlocking != blocks else { return }
+        applyToWindow(blocks, window)
+        visibleWindows[index].appliedBlocking = blocks
     }
 
     // MARK: - Screenshot Blocked Toast & Action Sheets

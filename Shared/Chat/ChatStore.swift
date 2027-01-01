@@ -1549,25 +1549,29 @@ final class ChatStore {
     private func readDraft() async {
         do {
             let saved = try await client.getDraft(accountId: accountId, chatId: chatId)
-            draftQuoteId = saved?.quote?.messageId
             recoveredDraft = nil
-            draftFragment = nil
-            draftReply = nil
+            var resolvedQuoteId = saved?.quote?.messageId
+            var resolvedFragment: String?
+            var resolvedReply: ChatMessage?
             var savedText = saved?.text
-            if let quoted = draftQuoteId {
+            if let quoted = resolvedQuoteId {
                 let result = try? await client.getMessages(accountId: accountId, messageIds: [quoted])
-                if case .message(let message) = result?[quoted] { draftReply = message }
+                if case .message(let message) = result?[quoted] { resolvedReply = message }
             } else if let savedTextValue = savedText, let data = await Self.readPending(fragmentFile),
                 let fragment = try? JSONDecoder().decode(SavedFragment.self, from: data),
                 let body = fragment.body(in: savedTextValue),
                 let result = try? await client.getMessages(accountId: accountId, messageIds: [fragment.quoteId]),
                 case .message(let original) = result[fragment.quoteId], original.chatId == chatId
             {
-                draftReply = original
-                draftQuoteId = original.id
-                draftFragment = fragment.text
+                resolvedReply = original
+                resolvedQuoteId = original.id
+                resolvedFragment = fragment.text
                 savedText = body
             }
+            draftQuoteId = resolvedQuoteId
+            draftFragment = resolvedFragment
+            // Assign once after awaiting so `draftReply?.id` never bounces through nil and refocuses the composer.
+            draftReply = resolvedReply
             let source = saved.map { DraftSource($0.id, $0.text) }
             if let edited = await pendingDraft(for: source) {
                 draft = edited

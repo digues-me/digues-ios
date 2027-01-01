@@ -720,7 +720,10 @@ struct ComposerInputBarRepresentable: UIViewRepresentable {
             DispatchQueue.main.async { [weak textView, weak coordinator] in
                 guard let textView, let coordinator else { return }
                 let wantsFocus = coordinator.parent.focused
-                if wantsFocus, textView.window != nil, !textView.isFirstResponder {
+                if wantsFocus, let window = textView.window, window.isKeyWindow,
+                    window.windowScene == nil || window.windowScene?.activationState == .foregroundActive,
+                    !textView.isFirstResponder
+                {
                     textView.becomeFirstResponder()
                 } else if !wantsFocus, textView.isFirstResponder {
                     _ = textView.resignFirstResponder()

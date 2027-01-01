@@ -384,7 +384,7 @@ struct ComposerBar: View {
                 dictationActive: dictationActive,
                 reduceMotion: reduceMotion,
                 sendVoice: sendVoice,
-                finishDictation: finishDictation
+                finishDictation: { finishDictation($0) }
             )
         )
         .padding(.horizontal, insets.horizontal)
@@ -498,7 +498,7 @@ struct ComposerBar: View {
             onHoldKeyboardRoom: holdKeyboardRoom,
             onInterruptRecording: interruptRecording,
             onInterruptDictation: interruptDictation,
-            onApplyDictation: applyDictation,
+            onApplyDictation: { applyDictation($0, destination: $1) },
             onLeave: onLeave,
             onClearEmojiSuggestion: { emojiSuggestionQuery = nil }
         )
@@ -849,12 +849,14 @@ struct ComposerBar: View {
     /// The send or clear button's slot inside the card (40 + 2 × 3).
     static let sendSlotWidth: CGFloat = DiguesMetrics.Composer.buttonSize + DiguesMetrics.Composer.elementGap
 
-    private func finishDictation(_ destination: VoiceDictation.Destination) {
-        dictation.finish(destination, onResult: applyDictation)
+    private func finishDictation(_ destination: VoiceDictation.Destination, focusAfterInsert: Bool = true) {
+        dictation.finish(destination) { spoken, destination in
+            applyDictation(spoken, destination: destination, focusAfterInsert: focusAfterInsert)
+        }
     }
 
     /// Adds the transcription to the draft and either leaves it in the field or sends it straight away.
-    private func applyDictation(_ spoken: String, destination: VoiceDictation.Destination) {
+    private func applyDictation(_ spoken: String, destination: VoiceDictation.Destination, focusAfterInsert: Bool = true) {
         let trimmedSpoken = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSpoken.isEmpty else { return }
         if text.isEmpty {
@@ -866,7 +868,7 @@ struct ComposerBar: View {
         }
         if destination == .send {
             sendText()
-        } else {
+        } else if focusAfterInsert {
             focused = true
         }
     }
@@ -916,7 +918,7 @@ struct ComposerBar: View {
         if dictation.phase == .starting {
             dictation.cancel()
         } else if dictation.phase == .recording {
-            finishDictation(.insert)
+            finishDictation(.insert, focusAfterInsert: false)
         }
     }
 
