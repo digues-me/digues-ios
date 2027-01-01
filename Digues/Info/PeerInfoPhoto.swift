@@ -10,7 +10,8 @@ struct PeerInfoPhoto: Sendable {
     let shadedImage: UIImage
 
     static func path(chat: ChatInfo?, peer: PeerContact?) -> String? {
-        guard let chat, !chat.isSelfTalk, !chat.isDeviceChat else { return nil }
+        guard let chat else { return peer?.profileImage }
+        guard !chat.isSelfTalk, !chat.isDeviceChat else { return nil }
         return chat.profileImage ?? (chat.chatType == "Single" ? peer?.profileImage : nil)
     }
 

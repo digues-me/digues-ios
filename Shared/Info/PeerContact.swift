@@ -121,8 +121,12 @@ enum PeerStatus {
             let count = chat.contactIds?.count ?? 0
             return String(localized: "\(count) members")
         }
-        if peer?.isBot == true { return String(localized: "bot") }
-        return peer.map { compact ? compactLastSeen($0.lastSeen, now: now) : lastSeen($0.lastSeen, now: now) }
+        return peer.map { subtitle(peer: $0, now: now, compact: compact) }
+    }
+
+    static func subtitle(peer: PeerContact, now: Date = .now, compact: Bool = false) -> String {
+        if peer.isBot { return String(localized: "bot") }
+        return compact ? compactLastSeen(peer.lastSeen, now: now) : lastSeen(peer.lastSeen, now: now)
     }
 }
 

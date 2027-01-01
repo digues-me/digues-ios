@@ -54,12 +54,12 @@ struct ChatNotificationsView: View {
 
     private var isSilent: Bool {
         NotificationPreferences.silentChatKeys(from: silentChats)
-            .contains(NotificationPreferences.silentChatKey(accountId: store.accountId, chatId: store.chatId))
+            .contains(NotificationPreferences.silentChatKey(accountId: store.accountId, chatId: chatStore.chatId))
     }
 
     private var isLocked: Bool {
         ChatLockPreferences.lockedChatKeys(from: lockedChats)
-            .contains(ChatLockPreferences.chatKey(accountId: store.accountId, chatId: store.chatId))
+            .contains(ChatLockPreferences.chatKey(accountId: store.accountId, chatId: chatStore.chatId))
     }
 
     private var defaultLockedLevel: LockedChatNotificationLevel {
@@ -68,7 +68,7 @@ struct ChatNotificationsView: View {
 
     private var currentLockedOverride: LockedChatNotificationLevel? {
         ChatLockPreferences.notificationOverrides(from: lockedOverridesRaw)[
-            ChatLockPreferences.chatKey(accountId: store.accountId, chatId: store.chatId)]
+            ChatLockPreferences.chatKey(accountId: store.accountId, chatId: chatStore.chatId)]
     }
 
     private var current: Mode {
@@ -148,7 +148,7 @@ struct ChatNotificationsView: View {
         .background(theme.list.blocksBackground)
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: store.chatId) {
+        .task(id: chatStore.chatId) {
             guard isGroup else { return }
             let value = await store.notifiesMentionsWhenMuted()
             guard !Task.isCancelled else { return }
@@ -227,7 +227,7 @@ struct ChatNotificationsView: View {
 
     private func selectLockedOverride(_ level: LockedChatNotificationLevel?) {
         guard level != currentLockedOverride else { return }
-        model.setLockedChatNotificationOverride(level, accountId: store.accountId, chatId: store.chatId)
+        model.setLockedChatNotificationOverride(level, accountId: store.accountId, chatId: chatStore.chatId)
         DiguesHaptics.tap()
     }
 
@@ -235,10 +235,10 @@ struct ChatNotificationsView: View {
         guard mode != current, !saving else { return }
         switch mode {
         case .on:
-            NotificationPreferences.setSilent(false, accountId: store.accountId, chatId: store.chatId)
+            NotificationPreferences.setSilent(false, accountId: store.accountId, chatId: chatStore.chatId)
             if chatStore.chat?.isMuted == true { setMuted(seconds: 0) }
         case .noSound:
-            NotificationPreferences.setSilent(true, accountId: store.accountId, chatId: store.chatId)
+            NotificationPreferences.setSilent(true, accountId: store.accountId, chatId: chatStore.chatId)
             if chatStore.chat?.isMuted == true { setMuted(seconds: 0) }
         case .muted:
             setMuted(seconds: nil)

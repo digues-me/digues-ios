@@ -7,7 +7,8 @@ import SwiftUI
 /// photo; name and status, a row of action cards, an info card and the shared-media panes behind a sticky tab capsule.
 struct PeerInfoScreen: View {
     let session: CoreSession
-    let chatStore: ChatStore
+    let accountId: Int
+    let chatStore: ChatStore?
     /// Pops back to the chat and scrolls to a message.
     let onJump: (Int) -> Void
     /// nil when the profile isn't the chat underneath: a message button takes the search slot.
@@ -74,6 +75,7 @@ struct PeerInfoScreen: View {
         onSearch: (() -> Void)?, onJump: @escaping (Int) -> Void
     ) {
         self.session = session
+        self.accountId = chatStore.accountId
         let currentPhoto = photo.flatMap { $0.path == PeerInfoPhoto.path(chat: chatStore.chat, peer: chatStore.peer) ? $0 : nil }
         _loadedPhoto = State(initialValue: currentPhoto)
         self.chatStore = chatStore
@@ -86,8 +88,27 @@ struct PeerInfoScreen: View {
                     chatId: chatStore.chatId, events: session.events))
     }
 
-    private var chat: ChatInfo? { chatStore.chat }
-    private var peer: PeerContact? { chatStore.peer }
+    /// Contact-only profile when no visible 1:1 chat exists yet (read-only until the user taps Message).
+    init(
+        session: CoreSession, accountId: Int, contact: PeerContact,
+        store: PeerInfoStore? = nil, photo: PeerInfoPhoto? = nil
+    ) {
+        self.session = session
+        self.accountId = accountId
+        self.chatStore = nil
+        self.onJump = { _ in }
+        self.onSearch = nil
+        let currentPhoto = photo.flatMap { $0.path == contact.profileImage ? $0 : nil }
+        _loadedPhoto = State(initialValue: currentPhoto)
+        _store = State(
+            initialValue: store
+                ?? PeerInfoStore(
+                    client: session.client, accountId: accountId, contact: contact, events: session.events))
+    }
+
+    private var chat: ChatInfo? { chatStore?.chat }
+    private var peer: PeerContact? { chatStore?.peer ?? store.contact }
+    private var displayName: String { chat?.name ?? peer?.displayName ?? "" }
     private var isGroup: Bool { chat?.chatType == "Group" }
     private var hasDescription: Bool {
         let type = chat?.chatType
@@ -100,16 +121,18 @@ struct PeerInfoScreen: View {
         return text
     }
     private var isSilent: Bool {
-        NotificationPreferences.silentChatKeys(from: silentChats)
+        guard let chatStore else { return false }
+        return NotificationPreferences.silentChatKeys(from: silentChats)
             .contains(NotificationPreferences.silentChatKey(accountId: chatStore.accountId, chatId: chatStore.chatId))
     }
     private var isLocked: Bool {
-        ChatLockPreferences.lockedChatKeys(from: lockedChats)
+        guard let chatStore else { return false }
+        return ChatLockPreferences.lockedChatKeys(from: lockedChats)
             .contains(ChatLockPreferences.chatKey(accountId: chatStore.accountId, chatId: chatStore.chatId))
     }
     /// The contact whose shared groups the Groups tab lists.
     private var sharedGroupsPeer: Int? {
-        guard let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat else { return nil }
+        if let chat, chat.chatType != "Single" || chat.isSelfTalk || chat.isDeviceChat { return nil }
         return peer?.id
     }
     private var canEditGroup: Bool {
@@ -128,12 +151,12 @@ struct PeerInfoScreen: View {
 
     private var botAvatar: BotAvatar? {
         guard let chat, !chat.isDeviceChat, !chat.isSelfTalk else { return nil }
-        return BotAvatarStore.shared.avatar(accountId: chatStore.accountId, chatId: chat.id)
+        return BotAvatarStore.shared.avatar(accountId: accountId, chatId: chat.id)
     }
 
     private var botPresence: PresenceStore.ActivePresence? {
         guard let chat, botAvatar != nil else { return nil }
-        return PresenceStore.shared.active(accountId: chatStore.accountId, chatId: chat.id)
+        return PresenceStore.shared.active(accountId: accountId, chatId: chat.id)
     }
 
     private var photoPath: String? {
@@ -157,7 +180,7 @@ struct PeerInfoScreen: View {
                 let screenHeight = viewport.size.height + viewport.safeAreaInsets.bottom
                 let base = PeerInfoHeaderLayout(
                     width: viewport.size.width, screenHeight: screenHeight, statusBar: statusBar, offset: offset,
-                    expansion: 0, hasSubtitle: chat?.isSelfTalk == false,
+                    expansion: 0, hasSubtitle: chat?.isSelfTalk != true,
                     titleHeight: ceil(DiguesTypography.peerInfoName.pointSize(for: typeSize) * 34 / 28),
                     subtitleHeight: ceil(DiguesTypography.peerInfoSubtitle.pointSize(for: typeSize) * 20 / 17),
                     actionHeight: max(58, 45 + ceil(DiguesTypography.peerActionLabel.pointSize(for: typeSize) * 1.18)),
@@ -186,10 +209,12 @@ struct PeerInfoScreen: View {
         .toolbarColorScheme(isExpanded ? .dark : nil, for: .navigationBar)
         .toolbarVisibility(.hidden, for: .tabBar)
         .toolbar {
-            if let peer, let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat {
+            if let peer, chat == nil || (chat?.chatType == "Single" && chat?.isSelfTalk == false && chat?.isDeviceChat == false) {
                 ToolbarItem(placement: .topBarTrailing) {
-                    PeerInfoEditButton(
-                        client: session.client, accountId: chatStore.accountId, peer: peer, onSave: chatStore.reload)
+                    PeerInfoEditButton(client: session.client, accountId: accountId, peer: peer) {
+                        chatStore?.reload()
+                        store.reload()
+                    }
                 }
             } else if canEditGroup, chat != nil {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -199,7 +224,7 @@ struct PeerInfoScreen: View {
         }
         .sheet(isPresented: $editingGroup) {
             if let chat {
-                GroupEditSheet(store: store, chat: chat, onSave: chatStore.reload)
+                GroupEditSheet(store: store, chat: chat) { chatStore?.reload() }
             }
         }
         .diguesAlert(photoDialogTitle, isPresented: $choosingPhoto, layout: .vertical) {
@@ -253,7 +278,7 @@ struct PeerInfoScreen: View {
         .onChange(of: photoPath) { store.settlePhotoChange(path: photoPath, loadedPath: loadedPhoto?.path) }
         .fullScreenCover(item: $viewerMessage) { message in
             let visible = MediaSpoilerState.shared.visibleViewerMessages(
-                from: (store.media[.media] ?? []).reversed(), accountId: chatStore.accountId)
+                from: (store.media[.media] ?? []).reversed(), accountId: accountId)
             MediaViewer(messages: visible, initialId: message.id)
         }
         .fullScreenCover(item: $spoilerViewerMessage) { message in
@@ -261,17 +286,17 @@ struct PeerInfoScreen: View {
                 messages: [message], initialId: message.id,
                 onClose: {
                     spoilerViewerMessage = nil
-                    Task { await chatStore.consumeViewOnce(message) }
+                    Task { await chatStore?.consumeViewOnce(message) }
                 }
             )
             .onDisappear {
-                Task { await chatStore.consumeViewOnce(message) }
+                Task { await chatStore?.consumeViewOnce(message) }
             }
         }
         .modifier(
             SpoilerRevealAlertModifier(prompt: spoilerPrompt) { message in
-                MediaSpoilerState.shared.markViewed(accountId: chatStore.accountId, messageId: message.id)
-                ViewOnceReaper.shared.beginViewing(accountId: chatStore.accountId, messageId: message.id)
+                MediaSpoilerState.shared.markViewed(accountId: accountId, messageId: message.id)
+                ViewOnceReaper.shared.beginViewing(accountId: accountId, messageId: message.id)
                 DiguesHaptics.impact(.soft)
                 spoilerViewerMessage = message
             }
@@ -289,7 +314,7 @@ struct PeerInfoScreen: View {
         }
         .sheet(isPresented: $addingMembers) {
             AddMembersSheet(
-                session: session, accountId: chatStore.accountId, members: Set(store.members.map(\.id)),
+                session: session, accountId: accountId, members: Set(store.members.map(\.id)),
                 chatName: chat?.name ?? "", inviteQR: groupInvite
             ) {
                 addMembers($0)
@@ -332,7 +357,10 @@ struct PeerInfoScreen: View {
         }
     }
 
-    private var subtitle: String? { chat.flatMap { PeerStatus.subtitle(chat: $0, peer: peer) } }
+    private var subtitle: String? {
+        if let chat { return PeerStatus.subtitle(chat: chat, peer: peer) }
+        return peer.map { PeerStatus.subtitle(peer: $0) }
+    }
 
     // MARK: - Header
 
@@ -498,12 +526,12 @@ struct PeerInfoScreen: View {
     /// photo's lower left.
     private func titleLayer(_ layout: PeerInfoHeaderLayout) -> some View {
         ProfileLabelLayout(header: layout) {
-            Text(chat?.name ?? "")
+            Text(displayName)
                 .font(DiguesTypography.peerInfoName)
                 .foregroundStyle(theme.list.primaryText.mix(with: .white, by: layout.expansion))
                 .lineLimit(1)
                 .scaleEffect(layout.titleScale)
-                .profileArrivalElement(.name, text: chat?.name)
+                .profileArrivalElement(.name, text: displayName.isEmpty ? nil : displayName)
             if let subtitle {
                 Text(subtitle)
                     .font(DiguesTypography.peerInfoSubtitle)
@@ -536,6 +564,9 @@ struct PeerInfoScreen: View {
                 AvatarView(
                     id: chat.id, name: chat.name, coreColor: chat.avatarContactColor, size: PeerInfoHeaderLayout.avatarSize)
             }
+        } else if let peer {
+            AvatarView(
+                id: peer.id, name: peer.displayName, coreColor: peer.color, size: PeerInfoHeaderLayout.avatarSize)
         }
     }
 
@@ -546,15 +577,15 @@ struct PeerInfoScreen: View {
         return HStack(spacing: narrow ? 4 : 8) {
             if let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat, peer?.isBlocked != true {
                 actionButton(String(localized: "call"), icon: "phone.fill", expansion: expansion, height: height) {
-                    model.calls.start(accountId: chatStore.accountId, chat: chat, video: false)
+                    model.calls.start(accountId: accountId, chat: chat, video: false)
                 }
                 .disabled(model.calls.call != nil)
                 actionButton(String(localized: "video"), icon: "video.fill", expansion: expansion, height: height) {
-                    model.calls.start(accountId: chatStore.accountId, chat: chat, video: true)
+                    model.calls.start(accountId: accountId, chat: chat, video: true)
                 }
                 .disabled(model.calls.call != nil)
             }
-            if let chat, !chat.isSelfTalk, !chat.isDeviceChat {
+            if let chat, let chatStore, !chat.isSelfTalk, !chat.isDeviceChat {
                 if chat.isMuted {
                     actionButton(String(localized: "unmute"), icon: "bell.slash.fill", expansion: expansion, height: height) {
                         Task {
@@ -595,15 +626,22 @@ struct PeerInfoScreen: View {
             if let onSearch {
                 actionButton(
                     String(localized: "search"), icon: "magnifyingglass", expansion: expansion, height: height, action: onSearch)
-            } else {
+            } else if let chatStore {
                 actionButton(
                     String(localized: "Message").localizedLowercase, icon: "bubble.left.fill", expansion: expansion,
                     height: height
                 ) {
                     Task { await model.openChat(accountId: chatStore.accountId, chatId: chatStore.chatId) }
                 }
+            } else if let peer, !peer.isBlocked {
+                actionButton(
+                    String(localized: "Message").localizedLowercase, icon: "bubble.left.fill", expansion: expansion,
+                    height: height
+                ) {
+                    openPrivateChat(contactId: peer.id)
+                }
             }
-            if let chat {
+            if let chat, let chatStore {
                 Menu {
                     if !chat.isDeviceChat {
                         Button("Chat Theme", systemImage: "paintbrush") {
@@ -624,12 +662,30 @@ struct PeerInfoScreen: View {
                         if peer.isBlocked {
                             Button("Unblock Contact", systemImage: "hand.raised.slash") {
                                 Task {
-                                    await store.setBlocked(peer, false); chatStore.reload()
+                                    await store.setBlocked(peer, false)
+                                    chatStore.reload()
+                                    store.reload()
                                 }
                             }
                         } else {
                             Button("Block Contact", systemImage: "hand.raised", role: .destructive) { confirmation = .block }
                         }
+                    }
+                } label: {
+                    actionLabel(String(localized: "more"), icon: "ellipsis", expansion: expansion, height: height)
+                }
+                .buttonStyle(.pressDim)
+            } else if let peer {
+                Menu {
+                    if peer.isBlocked {
+                        Button("Unblock Contact", systemImage: "hand.raised.slash") {
+                            Task {
+                                await store.setBlocked(peer, false)
+                                store.reload()
+                            }
+                        }
+                    } else {
+                        Button("Block Contact", systemImage: "hand.raised", role: .destructive) { confirmation = .block }
                     }
                 } label: {
                     actionLabel(String(localized: "more"), icon: "ellipsis", expansion: expansion, height: height)
@@ -695,7 +751,7 @@ struct PeerInfoScreen: View {
                     if let file { await SettingsView.remove(file) }
                     throw error
                 }
-                await chatStore.loadNow()
+                await chatStore?.loadNow()
                 store.settlePhotoChange(path: photoPath, loadedPath: loadedPhoto?.path)
             })
     }
@@ -707,7 +763,7 @@ struct PeerInfoScreen: View {
 
     private func mute(_ seconds: Int64?) {
         Task {
-            await store.setMuted(seconds: seconds); chatStore.reload()
+            await store.setMuted(seconds: seconds); chatStore?.reload()
         }
     }
 
@@ -986,7 +1042,7 @@ struct PeerInfoScreen: View {
 
     /// Notifications, disappearing messages in chats that can send, lock, and encryption for contacts and groups.
     @ViewBuilder private var settingsCard: some View {
-        if let chat, !chat.isDeviceChat {
+        if let chat, let chatStore, !chat.isDeviceChat {
             let showsNotifications = !chat.isSelfTalk
             let timer = chat.canSend != false ? store.ephemeralTimer : nil
             let showsEncryption = isGroup || sharedGroupsPeer != nil
@@ -1000,7 +1056,7 @@ struct PeerInfoScreen: View {
                 } else {
                     String(localized: "On")
                 }
-            VStack(spacing: 0) {
+            settingsCardContainer {
                 if showsNotifications {
                     settingsRow("Notifications", value: notificationValue) {
                         router?.push(ChatNotificationsView(store: store, chatStore: chatStore))
@@ -1029,13 +1085,23 @@ struct PeerInfoScreen: View {
                     }
                 }
             }
+        } else if sharedGroupsPeer != nil {
+            settingsCardContainer {
+                settingsRow("Encryption", value: "") {
+                    showEncryption()
+                }
+            }
+        }
+    }
+
+    private func settingsCardContainer<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0, content: content)
             .background(
                 theme.list.blockCardBackground,
                 in: RoundedRectangle(cornerRadius: DiguesMetrics.List.insetGroupedCardRadius, style: .continuous)
             )
             .padding(.horizontal, 16)
             .padding(.top, peerAddresses.isEmpty && shownDescription == nil ? 32 : 16)
-        }
     }
 
     private var showsLiveStatus: Bool {
@@ -1052,7 +1118,8 @@ struct PeerInfoScreen: View {
     }
 
     private var liveStatusEnabled: Bool {
-        LivePresence.shared.isEnabled(accountId: chatStore.accountId, chatId: chatStore.chatId)
+        guard let chatStore else { return false }
+        return LivePresence.shared.isEnabled(accountId: chatStore.accountId, chatId: chatStore.chatId)
     }
 
     private var liveStatusDetail: String {
@@ -1098,14 +1165,15 @@ struct PeerInfoScreen: View {
                 "Requires Digues on both phones. If \(liveStatusPeerName) uses another client, they'll see a small attachment in this chat."
             )
         }
-        .task(id: chatStore.chatId) {
+        .task(id: chatStore?.chatId) {
+            guard let chatStore else { return }
             hasPeerLiveStatusAnchor = await PresenceStore.shared.hasPeerLiveStatusAnchor(
                 accountId: chatStore.accountId, chatId: chatStore.chatId)
         }
     }
 
     private func toggleLiveStatus(_ enabled: Bool) {
-        guard !togglingLiveStatus, enabled != liveStatusEnabled else { return }
+        guard let chatStore, !togglingLiveStatus, enabled != liveStatusEnabled else { return }
         togglingLiveStatus = true
         let accountId = chatStore.accountId
         let chatId = chatStore.chatId
@@ -1136,7 +1204,7 @@ struct PeerInfoScreen: View {
     }
 
     private func toggleLock(_ locked: Bool) {
-        guard !togglingLock, locked != isLocked else { return }
+        guard let chatStore, !togglingLock, locked != isLocked else { return }
         togglingLock = true
         let accountId = chatStore.accountId
         let chatId = chatStore.chatId
@@ -1192,7 +1260,7 @@ struct PeerInfoScreen: View {
     /// Duplicate Group: a new group with this one's name and members, named and created on the New Group screen.
     private func cloneChat() {
         let members = Set(store.members.filter { $0.id != 1 })
-        let accountId = chatStore.accountId
+        let accountId = self.accountId
         router?.push(
             NewGroupNameView(
                 client: session.client, accountId: accountId, members: members, name: chat?.name ?? "",
@@ -1272,10 +1340,10 @@ struct PeerInfoScreen: View {
                 let concealment = message.mediaConcealment
                 let isRevealed =
                     concealment == .spoiler
-                    && MediaSpoilerState.shared.isRevealed(accountId: chatStore.accountId, messageId: message.id)
+                    && MediaSpoilerState.shared.isRevealed(accountId: accountId, messageId: message.id)
                 let isViewed =
                     concealment == .viewOnce
-                    && MediaSpoilerState.shared.isViewed(accountId: chatStore.accountId, messageId: message.id)
+                    && MediaSpoilerState.shared.isViewed(accountId: accountId, messageId: message.id)
                 let isLockedOutgoing = MediaSpoiler.isLockedOutgoing(message, isSelfTalk: chat?.isSelfTalk == true)
                 PeerInfoMediaCell(
                     message: message, isRevealed: isRevealed, isViewed: isViewed, isLockedOutgoing: isLockedOutgoing
@@ -1287,13 +1355,13 @@ struct PeerInfoScreen: View {
                     case .spoiler:
                         if !isRevealed {
                             DiguesHaptics.impact(.soft)
-                            MediaSpoilerState.shared.reveal(accountId: chatStore.accountId, messageId: message.id)
+                            MediaSpoilerState.shared.reveal(accountId: accountId, messageId: message.id)
                         } else {
                             viewerMessage = message
                         }
                     case .viewOnce:
                         guard !isViewed, !isLockedOutgoing, let chat, !chat.isContactRequest else { return }
-                        let accountId = chatStore.accountId
+                        let accountId = self.accountId
                         Task {
                             if await MediaSpoilerState.shared.requestReveal(message, accountId: accountId),
                                 let latestChat = self.chat, !latestChat.isContactRequest
@@ -1407,7 +1475,7 @@ struct PeerInfoScreen: View {
         VStack(spacing: 0) {
             ForEach(store.commonGroups) { group in
                 Button {
-                    Task { await model.openChat(accountId: chatStore.accountId, chatId: group.id) }
+                    Task { await model.openChat(accountId: accountId, chatId: group.id) }
                 } label: {
                     HStack(spacing: 12) {
                         AvatarView(
@@ -1461,55 +1529,70 @@ struct PeerInfoScreen: View {
         openChatTask?.cancel()
         openChatTask = Task {
             await Self.pushProfile(
-                contactId: contactId, session: session, accountId: chatStore.accountId, router: router, model: model)
+                contactId: contactId, session: session, accountId: accountId, router: router, model: model)
         }
     }
 
-    /// Pushes a contact's own profile. The header reads name and photo from the chat store, so it gets that 1:1 chat's.
+    /// Pushes a contact's own profile without creating a 1:1 chat. Uses an existing visible 1:1 chat when present,
+    /// and falls back to a read-only contact profile when none exists yet.
     static func pushProfile(contactId: Int, session: CoreSession, accountId: Int, router: TabRouter?, model: AppModel) async {
         // Ids up to 9 are core's own contacts, the user included. Errors leave the user where they were.
-        guard contactId > 9,
-            let chatId = try? await session.client.request("create_chat_by_contact_id", [accountId, contactId], as: Int.self),
+        guard
+            let target = await PeerInfoStore.resolveProfile(client: session.client, accountId: accountId, contactId: contactId),
             !Task.isCancelled
         else { return }
-        let isLocked = ChatLockPreferences.isLocked(accountId: accountId, chatId: chatId)
-        if isLocked {
-            do {
-                try await DeviceOwner.confirm(String(localized: "Unlock this chat"))
-            } catch {
-                // Cancelled or failed authentication leaves the profile closed.
-                return
+        switch target {
+        case .existingChat(let chatId):
+            let isLocked = ChatLockPreferences.isLocked(accountId: accountId, chatId: chatId)
+            if isLocked {
+                do {
+                    try await DeviceOwner.confirm(String(localized: "Unlock this chat"))
+                } catch {
+                    // Cancelled or failed authentication leaves the profile closed.
+                    return
+                }
+                guard !Task.isCancelled else { return }
             }
+            let chatStore = await ChatPreload.load(session.client, accountId: accountId, chatId: chatId)
+            let info = PeerInfoStore(
+                client: session.client, accountId: accountId, chatId: chatId, events: session.events)
+            let peerId = chatStore.peer?.id ?? contactId
+            await ChatPreload.run { await info.loadNow(isGroup: false, peerId: peerId) }
+            let photo = await PeerInfoPhoto.load(
+                path: PeerInfoPhoto.path(chat: chatStore.chat, peer: chatStore.peer),
+                width: UIApplication.shared.activeWindow?.bounds.width ?? 0)
             guard !Task.isCancelled else { return }
-        }
-        let chatStore = await ChatPreload.load(session.client, accountId: accountId, chatId: chatId)
-        let info = PeerInfoStore(
-            client: session.client, accountId: accountId, chatId: chatId, events: session.events)
-        let peerId = chatStore.peer?.id
-        await ChatPreload.run { await info.loadNow(isGroup: false, peerId: peerId) }
-        let photo = await PeerInfoPhoto.load(
-            path: PeerInfoPhoto.path(chat: chatStore.chat, peer: chatStore.peer),
-            width: UIApplication.shared.activeWindow?.bounds.width ?? 0)
-        guard !Task.isCancelled else { return }
-        if isLocked || ChatLockPreferences.isLocked(accountId: accountId, chatId: chatId) {
-            guard model.scenePhase != .background else { return }
-            PrivacyCover.markLockedChatOpen(accountId: accountId, chatId: chatId)
-        }
-        let key = AppearanceSettings.chatKey(accountId: accountId, chatId: chatId)
-        router?.push(
-            PeerInfoScreen(session: session, chatStore: chatStore, store: info, photo: photo, onSearch: nil) { messageId in
-                Task { await model.openChat(accountId: accountId, chatId: chatId, messageId: messageId) }
+            if isLocked || ChatLockPreferences.isLocked(accountId: accountId, chatId: chatId) {
+                guard model.scenePhase != .background else { return }
+                PrivacyCover.markLockedChatOpen(accountId: accountId, chatId: chatId)
             }
-            .coreEvents(session.events) { chatStore.handle($0) }
-            .appearanceTheme(chat: key))
+            let key = AppearanceSettings.chatKey(accountId: accountId, chatId: chatId)
+            router?.push(
+                PeerInfoScreen(session: session, chatStore: chatStore, store: info, photo: photo, onSearch: nil) { messageId in
+                    Task { await model.openChat(accountId: accountId, chatId: chatId, messageId: messageId) }
+                }
+                .coreEvents(session.events) { chatStore.handle($0) }
+                .appearanceTheme(chat: key))
+        case .contactOnly(let contact):
+            let info = PeerInfoStore(
+                client: session.client, accountId: accountId, contact: contact, events: session.events)
+            await ChatPreload.run { await info.loadNow(isGroup: false, peerId: contact.id) }
+            let resolvedContact = info.contact ?? contact
+            let photo = await PeerInfoPhoto.load(
+                path: resolvedContact.profileImage,
+                width: UIApplication.shared.activeWindow?.bounds.width ?? 0)
+            guard !Task.isCancelled else { return }
+            router?.push(
+                PeerInfoScreen(session: session, accountId: accountId, contact: resolvedContact, store: info, photo: photo))
+        }
     }
 
     private func openPrivateChat(contactId: Int) {
         guard contactId != 1 else { return }
-        let accountId = chatStore.accountId
+        let accountId = self.accountId
         openChatTask?.cancel()
         openChatTask = Task {
-            // Errors leave the user on the group profile.
+            // Errors leave the user on the current profile.
             guard
                 let chatId = try? await session.client.request(
                     "create_chat_by_contact_id", [accountId, contactId], as: Int.self),
@@ -1529,7 +1612,7 @@ struct PeerInfoScreen: View {
             } catch {
                 memberError = error.localizedDescription
             }
-            chatStore.reload()
+            chatStore?.reload()
         }
     }
 
@@ -1619,7 +1702,7 @@ struct PeerInfoScreen: View {
         switch confirmation {
         case .clear: String(localized: "Delete all messages in this chat?")
         case .block:
-            chat.map { String(localized: "Block \($0.name)?") } ?? String(localized: "Block this user?")
+            (chat?.name ?? peer?.displayName).map { String(localized: "Block \($0)?") } ?? String(localized: "Block this user?")
         case .leave: String(localized: "Leave this group?")
         case .remove(let member): String(localized: "Remove \(member.displayName) from this group?")
         case nil: ""
@@ -1652,7 +1735,8 @@ struct PeerInfoScreen: View {
             case .remove(let member):
                 do { try await store.removeMember(member.id) } catch { memberError = error.localizedDescription }
             }
-            chatStore.reload()
+            chatStore?.reload()
+            store.reload()
         }
     }
 }

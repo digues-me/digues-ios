@@ -339,6 +339,105 @@ struct PeerInfoTests {
         #expect(store.relayAddresses == ["a@one.test", "b@two.test", "c@three.test"])
     }
 
+    @MainActor @Test func resolvingContactProfileWithoutOneToOneChatIsReadOnly() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let client = try CoreSession(directory: directory).client
+        let account = try await client.addAccount()
+        _ = try await client.request("add_pseudo_transport", [account, "demo@example.invalid"], as: CoreNull.self)
+        let alice = try await Self.makeKeyContact(client, into: account, address: "alice@example.invalid", name: "Alice")
+        let group = try await client.request("create_group_chat", [account, "Design", false], as: Int.self)
+        _ = try await client.request("add_contact_to_chat", [account, group, alice], as: CoreNull.self)
+
+        // Special contacts (<= 9) resolve to nil without touching core.
+        #expect(await PeerInfoStore.resolveProfile(client: client, accountId: account, contactId: 1) == nil)
+
+        // Before any 1:1 chat exists, resolving Alice's profile is read-only and creates no chat.
+        let initialChats = try await client.getChatlistEntries(accountId: account)
+        let target = await PeerInfoStore.resolveProfile(client: client, accountId: account, contactId: alice)
+        guard case .contactOnly(let contact) = target else {
+            Issue.record("Expected contact-only profile, got \(String(describing: target))")
+            return
+        }
+        #expect(contact.id == alice)
+        #expect(contact.displayName == "Alice")
+
+        let store = PeerInfoStore(client: client, accountId: account, contact: contact)
+        await store.loadNow(isGroup: false, peerId: contact.id)
+        #expect(store.contact?.id == alice)
+        #expect(store.commonGroups.map(\.id) == [group])
+        #expect(try await client.request("get_chat_id_by_contact_id", [account, alice], as: Int?.self) == nil)
+        #expect(try await client.getChatlistEntries(accountId: account) == initialChats)
+
+        // Explicitly starting a 1:1 chat (tapping Message) creates the chat; subsequent profile opens use it.
+        let chatId = try await client.request("create_chat_by_contact_id", [account, alice], as: Int.self)
+        #expect(await PeerInfoStore.resolveProfile(client: client, accountId: account, contactId: alice) == .existingChat(chatId))
+    }
+
+    @MainActor @Test func blockedContactWithExistingChatResolvesReadOnlyWithoutUnblocking() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let client = try CoreSession(directory: directory).client
+        let account = try await client.addAccount()
+        _ = try await client.request("add_pseudo_transport", [account, "demo@example.invalid"], as: CoreNull.self)
+        let alice = try await Self.makeKeyContact(client, into: account, address: "alice@example.invalid", name: "Alice")
+        let group = try await client.request("create_group_chat", [account, "Design", false], as: Int.self)
+        _ = try await client.request("add_contact_to_chat", [account, group, alice], as: CoreNull.self)
+        _ = try await client.request("create_chat_by_contact_id", [account, alice], as: Int.self)
+        _ = try await client.request("block_contact", [account, alice], as: CoreNull.self)
+
+        let chatsWhileBlocked = try await client.getChatlistEntries(accountId: account)
+        let target = await PeerInfoStore.resolveProfile(client: client, accountId: account, contactId: alice)
+        guard case .contactOnly(let contact) = target else {
+            Issue.record("Expected contact-only profile for blocked contact, got \(String(describing: target))")
+            return
+        }
+        #expect(contact.isBlocked)
+
+        let store = PeerInfoStore(client: client, accountId: account, contact: contact)
+        await store.loadNow(isGroup: false, peerId: contact.id)
+        #expect(store.contact?.isBlocked == true)
+        #expect(store.commonGroups.map(\.id) == [group])
+        #expect(try await client.peerContact(accountId: account, contactId: alice).isBlocked)
+        #expect(try await client.request("get_chat_id_by_contact_id", [account, alice], as: Int?.self) == nil)
+        #expect(try await client.getChatlistEntries(accountId: account) == chatsWhileBlocked)
+    }
+
+    @MainActor @Test func contactOnlyStoreRefreshesContactAndSharedGroupsOnEvents() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let client = try CoreSession(directory: directory).client
+        let account = try await client.addAccount()
+        _ = try await client.request("add_pseudo_transport", [account, "demo@example.invalid"], as: CoreNull.self)
+        let alice = try await Self.makeKeyContact(client, into: account, address: "alice@example.invalid", name: "Alice")
+        let group = try await client.request("create_group_chat", [account, "Design", false], as: Int.self)
+        _ = try await client.request("add_contact_to_chat", [account, group, alice], as: CoreNull.self)
+
+        let contact = try await client.peerContact(accountId: account, contactId: alice)
+        let store = PeerInfoStore(client: client, accountId: account, contact: contact)
+        await store.loadNow(isGroup: false, peerId: alice)
+        #expect(store.contact?.displayName == "Alice")
+        #expect(store.commonGroups.map(\.id) == [group])
+
+        // Renaming the contact + ContactsChanged refreshes `store.contact`.
+        _ = try await client.request("change_contact_name", [account, alice, "Alice Updated"], as: CoreNull.self)
+        let contactsEvent = try JSONDecoder().decode(
+            CoreEvent.self,
+            from: Data(#"{"contextId":\#(account),"event":{"kind":"ContactsChanged","contactId":\#(alice)}}"#.utf8))
+        store.handle(contactsEvent)
+        await store.loadNow(isGroup: false, peerId: alice)
+        #expect(store.contact?.displayName == "Alice Updated")
+
+        // Removing Alice from the group + chat-specific ChatModified refreshes `commonGroups`.
+        _ = try await client.request("remove_contact_from_chat", [account, group, alice], as: CoreNull.self)
+        let chatModifiedEvent = try JSONDecoder().decode(
+            CoreEvent.self,
+            from: Data(#"{"contextId":\#(account),"event":{"kind":"ChatModified","chatId":\#(group)}}"#.utf8))
+        store.handle(chatModifiedEvent)
+        await store.loadNow(isGroup: false, peerId: alice)
+        #expect(store.commonGroups.isEmpty)
+    }
+
     private static func pixel() -> CGImage? {
         CGContext(
             data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),

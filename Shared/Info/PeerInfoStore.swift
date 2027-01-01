@@ -34,10 +34,18 @@ enum PeerInfoPane: String, CaseIterable, Identifiable {
     }
 }
 
+enum PeerProfileTarget: Equatable, Sendable {
+    case existingChat(Int)
+    case contactOnly(PeerContact)
+}
+
 @MainActor @Observable
 final class PeerInfoStore {
     let accountId: Int
-    let chatId: Int
+    let chatId: Int?
+    /// Contact details loaded directly when viewing a profile without an existing visible 1:1 chat.
+    // shortcut: stays contact-only until reopened even if a 1:1 chat is created meanwhile; upgrade if live switching is needed.
+    private(set) var contact: PeerContact?
     private(set) var members: [PeerContact] = []
     private(set) var pastMembers: [PeerContact] = []
     /// Group or channel description; nil until read, empty string when unset.
@@ -75,7 +83,23 @@ final class PeerInfoStore {
         self.client = client
         self.accountId = accountId
         self.chatId = chatId
+        self.contact = nil
         self.events = events
+        registerObservers(events)
+    }
+
+    /// Contact-only profile when no visible 1:1 chat exists yet (never creates or unblocks a chat).
+    init(client: any CoreClient, accountId: Int, contact: PeerContact, events: EventDispatcher? = nil) {
+        self.client = client
+        self.accountId = accountId
+        self.chatId = nil
+        self.contact = contact
+        self.peerId = contact.id
+        self.events = events
+        registerObservers(events)
+    }
+
+    private func registerObservers(_ events: EventDispatcher?) {
         eventToken = events?.register { [weak self] in self?.markStale($0) }
         guard let events else { return }
         networkToken = NotificationCenter.default.addObserver(
@@ -84,6 +108,25 @@ final class PeerInfoStore {
             // Posted by `AppModel`, on the main actor.
             MainActor.assumeIsolated { self?.stale = nil }
         }
+    }
+
+    /// Resolves a contact profile strictly read-only: returns an existing visible 1:1 chat id when one exists,
+    /// or the contact's details when no visible 1:1 chat exists yet (never calling `create_chat_by_contact_id`).
+    static func resolveProfile(client: any CoreClient, accountId: Int, contactId: Int) async -> PeerProfileTarget? {
+        guard contactId > 9 else { return nil }
+        do {
+            if let chatId = try await client.request("get_chat_id_by_contact_id", [accountId, contactId], as: Int?.self),
+                chatId > 0
+            {
+                return .existingChat(chatId)
+            }
+        } catch {
+            return nil
+        }
+        guard !Task.isCancelled,
+            let contact = try? await client.peerContact(accountId: accountId, contactId: contactId)
+        else { return nil }
+        return .contactOnly(contact)
     }
 
     isolated deinit {
@@ -112,13 +155,15 @@ final class PeerInfoStore {
             // Account-wide (no chat id): a member's name or avatar may have changed.
             reload()
         case .chatlistItemChanged:
-            // Without a chat id every chat may have changed.
-            if event.chatId == nil { reload() }
+            // Without a chat id every chat may have changed; contact-only profiles also track shared-group list changes.
+            if event.chatId == nil || chatId == nil { reload() }
         case .unknown("ChatEphemeralTimerModified"):
             // The package doesn't decode this event's chat id, and timer changes are rare.
-            reload()
-        case .chatModified, .msgsChanged, .incomingMsg:
-            if event.chatId == chatId || event.chatId == 0 { reload() }
+            if chatId != nil { reload() }
+        case .chatModified:
+            if chatId == nil || event.chatId == chatId || event.chatId == 0 { reload() }
+        case .msgsChanged, .incomingMsg:
+            if let chatId, event.chatId == chatId || event.chatId == 0 { reload() }
         default: break
         }
     }
@@ -131,7 +176,7 @@ final class PeerInfoStore {
             // The kept messages carry their sender's name, and neither event says whose changed.
             if event.contextId == accountId, event.chatId == nil { stale = nil }
         case .msgsChanged, .incomingMsg:
-            guard event.contextId == accountId, event.chatId == chatId || event.chatId == 0 else { return }
+            guard let chatId, event.contextId == accountId, event.chatId == chatId || event.chatId == 0 else { return }
             if event.chatId == chatId, let id = event.msgId, id > 0 { stale?.insert(id) } else { stale = nil }
         default: break
         }
@@ -167,11 +212,26 @@ final class PeerInfoStore {
             client, accountId, chatId, isGroup, hasDescription, peerId
         )
         // Independent reads run together; each keeps what it showed when it fails (nil).
-        async let loadedMembers = isGroup ? try? client.chatMembers(accountId: accountId, chatId: chatId) : nil
-        async let loadedPastMembers = isGroup ? try? client.pastChatMembers(accountId: accountId, chatId: chatId) : nil
-        async let loadedDescription =
-            hasDescription ? try? client.request("get_chat_description", [accountId, chatId], as: String.self) : nil
-        async let timer = try? client.request("get_chat_ephemeral_timer", [accountId, chatId], as: Int.self)
+        async let loadedContact: PeerContact? = {
+            guard chatId == nil, let peerId, peerId > 9 else { return nil }
+            return try? await client.peerContact(accountId: accountId, contactId: peerId)
+        }()
+        async let loadedMembers: [PeerContact]? = {
+            guard let chatId, isGroup else { return nil }
+            return try? await client.chatMembers(accountId: accountId, chatId: chatId)
+        }()
+        async let loadedPastMembers: [PeerContact]? = {
+            guard let chatId, isGroup else { return nil }
+            return try? await client.pastChatMembers(accountId: accountId, chatId: chatId)
+        }()
+        async let loadedDescription: String? = {
+            guard let chatId, hasDescription else { return nil }
+            return try? await client.request("get_chat_description", [accountId, chatId], as: String.self)
+        }()
+        async let timer: Int? = {
+            guard let chatId else { return nil }
+            return try? await client.request("get_chat_ephemeral_timer", [accountId, chatId], as: Int.self)
+        }()
         async let groups: [ChatListItem]? = {
             guard !isGroup, let peerId else { return nil }
             return try? await Self.sharedGroups(client: client, accountId: accountId, peerId: peerId)
@@ -182,6 +242,7 @@ final class PeerInfoStore {
             else { return nil }
             return Self.relayAddresses(inEncryptionInfo: info)
         }()
+        if let loadedContact = await loadedContact { contact = loadedContact }
         if let loadedMembers = await loadedMembers { members = loadedMembers }
         if let loadedPastMembers = await loadedPastMembers { pastMembers = loadedPastMembers }
         if !pastMembers.isEmpty, !members.isEmpty {
@@ -192,6 +253,7 @@ final class PeerInfoStore {
         if let timer = await timer { ephemeralTimer = timer }
         if let groups = await groups { commonGroups = groups }
         if let loadedRelays = await loadedRelays { relayAddresses = loadedRelays }
+        guard let chatId else { return }
         for pane in PeerInfoPane.allCases where !pane.viewtypes.isEmpty {
             var params: [any Encodable & Sendable] = [accountId, chatId]
             for index in 0..<3 { params.append(index < pane.viewtypes.count ? pane.viewtypes[index] : nil as String?) }
@@ -253,6 +315,7 @@ final class PeerInfoStore {
 
     /// nil seconds mutes forever; 0 unmutes.
     func setMuted(seconds: Int64?) async {
+        guard let chatId else { return }
         let mute: Mute =
             switch seconds {
             case .none: Mute(kind: "Forever")
@@ -267,29 +330,35 @@ final class PeerInfoStore {
     }
 
     func leaveGroup() async {
+        guard let chatId else { return }
         await perform("leave_group", [accountId, chatId])
     }
 
     func addMember(_ contactId: Int) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("add_contact_to_chat", [accountId, chatId, contactId], as: CoreNull.self)
         reload()
     }
 
     func removeMember(_ contactId: Int) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("remove_contact_from_chat", [accountId, chatId, contactId], as: CoreNull.self)
         reload()
     }
 
     func inviteQR() async throws -> String {
-        try await client.getChatSecurejoinQRCode(accountId: accountId, chatId: chatId)
+        guard let chatId else { throw CoreError.invalidResponse }
+        return try await client.getChatSecurejoinQRCode(accountId: accountId, chatId: chatId)
     }
 
     func renameChat(_ name: String) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("set_chat_name", [accountId, chatId, name], as: CoreNull.self)
         reload()
     }
 
     func setDescription(_ text: String) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("set_chat_description", [accountId, chatId, text], as: CoreNull.self)
         description = text
         reload()
@@ -297,6 +366,7 @@ final class PeerInfoStore {
 
     /// nil removes the photo; core copies and scales the file, so the caller may delete it afterwards.
     func setChatPhoto(_ path: String?) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("set_chat_profile_image", [accountId, chatId, path], as: CoreNull.self)
         reload()
     }
@@ -341,6 +411,7 @@ final class PeerInfoStore {
 
     /// 0 turns disappearing messages off.
     func setEphemeralTimer(_ seconds: Int) async throws {
+        guard let chatId else { throw CoreError.invalidResponse }
         _ = try await client.request("set_chat_ephemeral_timer", [accountId, chatId, seconds], as: CoreNull.self)
         ephemeralTimer = seconds
     }
@@ -394,10 +465,10 @@ final class PeerInfoStore {
     /// Core's encryption report: a contact's fingerprints, or for a group every member's.
     func encryptionInfo(contactId: Int?) async throws -> String {
         if let contactId {
-            try await client.request("get_contact_encryption_info", [accountId, contactId], as: String.self)
-        } else {
-            try await client.request("get_chat_encryption_info", [accountId, chatId], as: String.self)
+            return try await client.request("get_contact_encryption_info", [accountId, contactId], as: String.self)
         }
+        guard let chatId else { throw CoreError.invalidResponse }
+        return try await client.request("get_chat_encryption_info", [accountId, chatId], as: String.self)
     }
 
     /// Whether replies and mentions still notify when a group is muted (true unless explicitly turned off).
@@ -406,6 +477,7 @@ final class PeerInfoStore {
     }
 
     func clearHistory() async {
+        guard let chatId else { return }
         do {
             let plan = try await WebxdcNativeStore.clearHistoryPlan(client: client, accountId: accountId, chatId: chatId)
             if !plan.deleteIds.isEmpty {
