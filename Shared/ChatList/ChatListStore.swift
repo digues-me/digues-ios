@@ -19,6 +19,7 @@ final class ChatListStore {
         }
 
         var chat: ChatListItem? { if case .chat(let item) = self { item } else { nil } }
+        var isArchive: Bool { if case .archive = self { true } else { false } }
 
         static func == (a: Row, b: Row) -> Bool {
             switch (a, b) {

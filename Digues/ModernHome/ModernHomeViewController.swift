@@ -848,7 +848,7 @@ final class ModernHomeViewController: UIViewController {
     private func updateListControllers() {
         let hasFolders = folderStore.hasFolders
         let insets = computedInsets()
-        let baseRows = archiveCollapsed ? store.rows.filter { $0.chat != nil } : store.rows
+        let baseRows = archiveCollapsed ? store.rows.filter { !$0.isArchive } : store.rows
         let env = swiftUIEnvironment
         let tagsProvider: (ChatListItem) -> [ChatFolder] = { [folderStore] item in folderStore.tags(for: item) }
         let mediaProvider: (ChatListItem) -> ChatListMediaPreview? = { [store] item in store.mediaPreviews[item.id] }
@@ -944,7 +944,7 @@ final class ModernHomeViewController: UIViewController {
     }
 
     private func updateEmptyState() {
-        let baseRows = archiveCollapsed ? store.rows.filter { $0.chat != nil } : store.rows
+        let baseRows = archiveCollapsed ? store.rows.filter { !$0.isArchive } : store.rows
         let showError = !store.isLoaded && store.error != nil
         let showEmpty = store.isLoaded && baseRows.isEmpty && (!folderStore.hasFolders || pagerState.selectedTab == .allChats)
         guard showError || showEmpty else {
@@ -1411,13 +1411,15 @@ final class ModernHomeViewController: UIViewController {
                 if !pushed { clearSelection?() }
             }
         case .requests:
+            let inboxRouter = TabRouter(model: model, appearance: appearance)
             let inbox = RequestsInboxViewController(
                 session: session,
                 store: store,
                 model: model,
                 appearance: appearance,
-                router: router
+                router: inboxRouter
             )
+            inboxRouter.attach(inbox)
             let pushed = router.push(inbox)
             if !pushed { clearSelection?() }
         }

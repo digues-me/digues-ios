@@ -157,6 +157,8 @@ private struct ChatScreenContent: View {
         _jumpTarget = State(initialValue: initialMessageId)
         _composerMode = State(initialValue: store.draftReply.map(ComposerMode.reply))
         _bots = State(initialValue: store.members.filter(\.isBot))
+        _isPendingGroupRequest = State(
+            initialValue: GroupRequestPreferences.isPending(accountId: store.accountId, chatId: store.chatId))
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
@@ -347,10 +349,11 @@ private struct ChatScreenContent: View {
                     confirmsLeaveGroupRequest: $confirmsLeaveGroupRequest,
                     isPendingGroupRequest: isPendingGroupRequest,
                     onAcceptGroupRequest: {
-                        isPendingGroupRequest = false
                         Task {
-                            await store.acceptGroupRequest()
-                            model.chatLockSync?.recordLocalChange()
+                            if await store.acceptGroupRequest() {
+                                isPendingGroupRequest = false
+                                model.chatLockSync?.recordLocalChange()
+                            }
                         }
                     },
                     forwarding: $forwarding,

@@ -467,7 +467,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         var padding: CGFloat = 0
         let bottomSafe = collectionView.adjustedContentInset.bottom - collectionView.contentInset.bottom
         let visible = collectionView.bounds.height - collectionView.adjustedContentInset.top - bottomSafe
-        if let first = rows.first(where: { $0.chat != nil || !archiveHidden }),
+        if let first = rows.first(where: { !$0.isArchive || !archiveHidden }),
             let indexPath = dataSource.indexPath(for: .row(first.id)),
             let top = collectionView.layoutAttributesForItem(at: indexPath)?.frame.minY
         {
@@ -762,7 +762,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         actions.scrolled(scrollView.contentOffset.y + scrollView.adjustedContentInset.top, scrollView.isTracking)
-        if archiveHidden, let first = rows.first, first.chat == nil, let indexPath = dataSource.indexPath(for: .row(first.id)),
+        if archiveHidden, let first = rows.first, first.isArchive, let indexPath = dataSource.indexPath(for: .row(first.id)),
             let frame = collectionView.layoutAttributesForItem(at: indexPath)?.frame,
             frame.maxY <= scrollView.contentOffset.y + scrollView.adjustedContentInset.top
         {

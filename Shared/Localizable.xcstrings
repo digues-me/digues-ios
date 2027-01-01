@@ -303098,10 +303098,22 @@
     },
     "Backup and Sync": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "النسخ الاحتياطي والمزامنة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Còpia de seguretat i sincronització"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup und Synchronisierung"
           }
         },
         "es": {
@@ -303116,16 +303128,10 @@
             "value": "Segurtasun-kopia eta sinkronizazioa"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copia de seguridade e sincronización"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Còpia de seguretat e sincronizacion"
+            "value": "پشتیبان‌گیری و همگام‌سازی"
           }
         },
         "fr": {
@@ -303134,46 +303140,16 @@
             "value": "Sauvegarde et synchronisation"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup e sincronizzazione"
+            "value": "Copia de seguridade e sincronización"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Backup și sincronizare"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backup e sincronização"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Backup und Synchronisierung"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Reservekopie en synchronisatie"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kopia zapasowa i synchronizacja"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Yedekleme ve Eşzamanlama"
+            "value": "बैकअप और सिंक"
           }
         },
         "id": {
@@ -303182,16 +303158,76 @@
             "value": "Cadangan dan Sinkronisasi"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup e sincronizzazione"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バックアップと同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "백업 및 동기화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reservekopie en synchronisatie"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Còpia de seguretat e sincronizacion"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopia zapasowa i synchronizacja"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup e sincronização"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Backup și sincronizare"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервное копирование и синхронизация"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Yedekleme ve Eşzamanlama"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Резервне копіювання та синхронізація"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Sao lưu và Đồng bộ"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "बैकअप और सिंक"
           }
         },
         "zh-Hans": {
@@ -303205,51 +303241,27 @@
             "state": "translated",
             "value": "備份與同步"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "バックアップと同期"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Резервне копіювання та синхронізація"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Резервное копирование и синхронизация"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "백업 및 동기화"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "النسخ الاحتياطي والمزامنة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پشتیبان‌گیری و همگام‌سازی"
-          }
         }
       }
     },
     "Interface": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الواجهة"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Interfície"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oberfläche"
           }
         },
         "es": {
@@ -303264,7 +303276,55 @@
             "value": "Interfazea"
           }
         },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رابط کاربری"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        },
         "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interface"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "इंटरफ़ेस"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antarmuka"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interfaccia"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターフェース"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "인터페이스"
+          }
+        },
+        "nl": {
           "stringUnit": {
             "state": "translated",
             "value": "Interface"
@@ -303276,22 +303336,10 @@
             "value": "Interfàcia"
           }
         },
-        "fr": {
+        "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Interface"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interfaccia"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interfață"
+            "value": "Interfejs"
           }
         },
         "pt": {
@@ -303300,22 +303348,16 @@
             "value": "Interface"
           }
         },
-        "de": {
+        "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Oberfläche"
+            "value": "Interfață"
           }
         },
-        "nl": {
+        "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Interface"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Interfejs"
+            "value": "Интерфейс"
           }
         },
         "tr": {
@@ -303324,22 +303366,16 @@
             "value": "Arayüz"
           }
         },
-        "id": {
+        "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Antarmuka"
+            "value": "Інтерфейс"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Giao diện"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "इंटरफ़ेस"
           }
         },
         "zh-Hans": {
@@ -303353,51 +303389,27 @@
             "state": "translated",
             "value": "介面"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "インターフェース"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Інтерфейс"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Интерфейс"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "인터페이스"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الواجهة"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "رابط کاربری"
-          }
         }
       }
     },
     "Keeps your chat folders and privacy preferences in sync across your devices using iCloud Drive. Only hashed chat identifiers are stored.": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يبقي مجلدات المحادثات وتفضيلات الخصوصية متزامنة عبر أجهزتك باستخدام iCloud Drive. يتم تخزين معرّفات المحادثات المجزّأة فقط."
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Manté sincronitzades les carpetes de xats i les preferències de privacitat als teus dispositius mitjançant iCloud Drive. Només es desen identificadors de xat amb resum criptogràfic."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hält deine Chat-Ordner und Datenschutzeinstellungen über iCloud Drive auf deinen Geräten synchron. Es werden nur gehashte Chat-Kennungen gespeichert."
           }
         },
         "es": {
@@ -303412,16 +303424,10 @@
             "value": "Txat-karpetak eta pribatutasun-hobespenak sinkronizatuta mantentzen ditu zure gailuetan iCloud Drive bidez. Hash bidezko txat-identifikatzaileak bakarrik gordetzen dira."
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantén sincronizados os teus cartafoles de chats e as preferencias de privacidade nos teus dispositivos mediante iCloud Drive. Só se gardan identificadores de chat con hash."
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Manten sincronizadi es dorsièrs de xats e es preferéncies de privacitat eni tòns dispositius damb iCloud Drive. Sonque s'enregistren identificadors de xat damb hash."
+            "value": "پوشه‌های گفتگو و تنظیمات حریم خصوصی شما را از طریق iCloud Drive در دستگاه‌هایتان همگام نگه می‌دارد. فقط شناسه‌های هش‌شدهٔ گفتگوها ذخیره می‌شوند."
           }
         },
         "fr": {
@@ -303430,46 +303436,16 @@
             "value": "Synchronise vos dossiers de discussions et vos préférences de confidentialité sur vos appareils via iCloud Drive. Seuls des identifiants de discussion hachés sont enregistrés."
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantiene sincronizzate le cartelle chat e le preferenze sulla privacy sui tuoi dispositivi tramite iCloud Drive. Vengono archiviati solo identificatori di chat sottoposti a hash."
+            "value": "Mantén sincronizados os teus cartafoles de chats e as preferencias de privacidade nos teus dispositivos mediante iCloud Drive. Só se gardan identificadores de chat con hash."
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menține sincronizate dosarele de conversații și preferințele de confidențialitate pe dispozitivele tale prin iCloud Drive. Sunt stocați doar identificatori de conversații sub formă de hash."
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Mantém suas pastas de conversas e preferências de privacidade sincronizadas nos seus dispositivos pelo iCloud Drive. Apenas identificadores de conversa com hash são armazenados."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hält deine Chat-Ordner und Datenschutzeinstellungen über iCloud Drive auf deinen Geräten synchron. Es werden nur gehashte Chat-Kennungen gespeichert."
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Houdt je chatmappen en privacyvoorkeuren gesynchroniseerd op je apparaten via iCloud Drive. Er worden alleen gehashte chat-ID's opgeslagen."
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synchronizuje foldery czatów i preferencje prywatności na Twoich urządzeniach przez iCloud Drive. Przechowywane są wyłącznie zahaszowane identyfikatory czatów."
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sohbet klasörlerinizi ve gizlilik tercihlerinizi iCloud Drive üzerinden aygıtlarınız arasında eşzamanlı tutar. Yalnızca karma uygulanmış sohbet kimlikleri saklanır."
+            "value": "iCloud Drive का उपयोग करके आपके डिवाइस पर चैट फ़ोल्डर और गोपनीयता प्राथमिकताएँ सिंक में रखता है। केवल हैश किए गए चैट पहचानकर्ता सहेजे जाते हैं।"
           }
         },
         "id": {
@@ -303478,16 +303454,76 @@
             "value": "Menjaga folder obrolan dan preferensi privasi tetap tersinkronisasi di seluruh perangkat melalui iCloud Drive. Hanya pengenal obrolan yang di-hash yang disimpan."
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantiene sincronizzate le cartelle chat e le preferenze sulla privacy sui tuoi dispositivi tramite iCloud Drive. Vengono archiviati solo identificatori di chat sottoposti a hash."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Driveを使ってデバイス間でチャットフォルダとプライバシー設定を同期します。ハッシュ化されたチャット識別子のみが保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Drive를 통해 기기 간 채팅 폴더와 개인정보 보호 설정을 동기화합니다. 해시된 채팅 식별자만 저장됩니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Houdt je chatmappen en privacyvoorkeuren gesynchroniseerd op je apparaten via iCloud Drive. Er worden alleen gehashte chat-ID's opgeslagen."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manten sincronizadi es dorsièrs de xats e es preferéncies de privacitat eni tòns dispositius damb iCloud Drive. Sonque s'enregistren identificadors de xat damb hash."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizuje foldery czatów i preferencje prywatności na Twoich urządzeniach przez iCloud Drive. Przechowywane są wyłącznie zahaszowane identyfikatory czatów."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mantém suas pastas de conversas e preferências de privacidade sincronizadas nos seus dispositivos pelo iCloud Drive. Apenas identificadores de conversa com hash são armazenados."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menține sincronizate dosarele de conversații și preferințele de confidențialitate pe dispozitivele tale prin iCloud Drive. Sunt stocați doar identificatori de conversații sub formă de hash."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизирует папки чатов и настройки приватности между вашими устройствами через iCloud Drive. Сохраняются только хешированные идентификаторы чатов."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sohbet klasörlerinizi ve gizlilik tercihlerinizi iCloud Drive üzerinden aygıtlarınız arasında eşzamanlı tutar. Yalnızca karma uygulanmış sohbet kimlikleri saklanır."
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізує папки чатів і налаштування приватності між вашими пристроями через iCloud Drive. Зберігаються лише хешовані ідентифікатори чатів."
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Giữ thư mục trò chuyện và tùy chọn quyền riêng tư luôn đồng bộ trên các thiết bị của bạn qua iCloud Drive. Chỉ các mã định danh cuộc trò chuyện đã băm mới được lưu trữ."
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud Drive का उपयोग करके आपके डिवाइस पर चैट फ़ोल्डर और गोपनीयता प्राथमिकताएँ सिंक में रखता है। केवल हैश किए गए चैट पहचानकर्ता सहेजे जाते हैं।"
           }
         },
         "zh-Hans": {
@@ -303501,51 +303537,27 @@
             "state": "translated",
             "value": "透過 iCloud 雲碟在你的裝置間同步聊天室資料夾與隱私權偏好設定。僅儲存經雜湊處理的聊天室識別碼。"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud Driveを使ってデバイス間でチャットフォルダとプライバシー設定を同期します。ハッシュ化されたチャット識別子のみが保存されます。"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронізує папки чатів і налаштування приватності між вашими пристроями через iCloud Drive. Зберігаються лише хешовані ідентифікатори чатів."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Синхронизирует папки чатов и настройки приватности между вашими устройствами через iCloud Drive. Сохраняются только хешированные идентификаторы чатов."
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud Drive를 통해 기기 간 채팅 폴더와 개인정보 보호 설정을 동기화합니다. 해시된 채팅 식별자만 저장됩니다."
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "يبقي مجلدات المحادثات وتفضيلات الخصوصية متزامنة عبر أجهزتك باستخدام iCloud Drive. يتم تخزين معرّفات المحادثات المجزّأة فقط."
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "پوشه‌های گفتگو و تنظیمات حریم خصوصی شما را از طریق iCloud Drive در دستگاه‌هایتان همگام نگه می‌دارد. فقط شناسه‌های هش‌شدهٔ گفتگوها ذخیره می‌شوند."
-          }
         }
       }
     },
     "Locked chats, notification privacy and group invites": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المحادثات المقفلة وخصوصية الإشعارات ودعوات المجموعات"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Xats bloquejats, privacitat de notificacions i invitacions a grups"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesperrte Chats, Mitteilungsdatenschutz und Gruppeneinladungen"
           }
         },
         "es": {
@@ -303560,16 +303572,10 @@
             "value": "Blokeatutako txatak, jakinarazpenen pribatutasuna eta talde-gonbidapenak"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chats bloqueados, privacidade das notificacións e convites a grupos"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Xats blocadi, privacitat des notificacions e invitacions a grops"
+            "value": "گفتگوهای قفل‌شده، حریم خصوصی اعلان‌ها و دعوت‌های گروه"
           }
         },
         "fr": {
@@ -303578,46 +303584,16 @@
             "value": "Discussions verrouillées, confidentialité des notifications et invitations de groupe"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chat bloccate, privacy delle notifiche e inviti ai gruppi"
+            "value": "Chats bloqueados, privacidade das notificacións e convites a grupos"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Conversații blocate, confidențialitatea notificărilor și invitații în grupuri"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conversas bloqueadas, privacidade das notificações e convites de grupo"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gesperrte Chats, Mitteilungsdatenschutz und Gruppeneinladungen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Vergrendelde chats, meldingsprivacy en groepsuitnodigingen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zablokowane czaty, prywatność powiadomień i zaproszenia do grup"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kilitli sohbetler, bildirim gizliliği ve grup davetleri"
+            "value": "लॉक की गई चैट, सूचना गोपनीयता और समूह आमंत्रण"
           }
         },
         "id": {
@@ -303626,16 +303602,76 @@
             "value": "Obrolan terkunci, privasi notifikasi, dan undangan grup"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat bloccate, privacy delle notifiche e inviti ai gruppi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロック済みチャット、通知プライバシー、グループ招待"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잠긴 채팅, 알림 개인정보 보호 및 그룹 초대"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vergrendelde chats, meldingsprivacy en groepsuitnodigingen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xats blocadi, privacitat des notificacions e invitacions a grops"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zablokowane czaty, prywatność powiadomień i zaproszenia do grup"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversas bloqueadas, privacidade das notificações e convites de grupo"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conversații blocate, confidențialitatea notificărilor și invitații în grupuri"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблокированные чаты, приватность уведомлений и приглашения в группы"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kilitli sohbetler, bildirim gizliliği ve grup davetleri"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заблоковані чати, приватність сповіщень і запрошення в групи"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cuộc trò chuyện đã khóa, quyền riêng tư thông báo và lời mời nhóm"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "लॉक की गई चैट, सूचना गोपनीयता और समूह आमंत्रण"
           }
         },
         "zh-Hans": {
@@ -303649,51 +303685,27 @@
             "state": "translated",
             "value": "已鎖定的聊天室、通知隱私權與群組邀請"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ロック済みチャット、通知プライバシー、グループ招待"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заблоковані чати, приватність сповіщень і запрошення в групи"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Заблокированные чаты, приватность уведомлений и приглашения в группы"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "잠긴 채팅, 알림 개인정보 보호 및 그룹 초대"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "المحادثات المقفلة وخصوصية الإشعارات ودعوات المجموعات"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "گفتگوهای قفل‌شده، حریم خصوصی اعلان‌ها و دعوت‌های گروه"
-          }
         }
       }
     },
     "Privacy Settings": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعدادات الخصوصية"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Configuració de privacitat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datenschutzeinstellungen"
           }
         },
         "es": {
@@ -303708,16 +303720,10 @@
             "value": "Pribatutasun-ezarpenak"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Axustes de privacidade"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Parametres de privacitat"
+            "value": "تنظیمات حریم خصوصی"
           }
         },
         "fr": {
@@ -303726,46 +303732,16 @@
             "value": "Réglages de confidentialité"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Impostazioni sulla privacy"
+            "value": "Axustes de privacidade"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Configurări de confidențialitate"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ajustes de privacidade"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Datenschutzeinstellungen"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Privacy-instellingen"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ustawienia prywatności"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Gizlilik Ayarları"
+            "value": "गोपनीयता सेटिंग्स"
           }
         },
         "id": {
@@ -303774,16 +303750,76 @@
             "value": "Pengaturan Privasi"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impostazioni sulla privacy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "개인정보 보호 설정"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy-instellingen"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parametres de privacitat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ustawienia prywatności"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ajustes de privacidade"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Configurări de confidențialitate"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Настройки приватности"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gizlilik Ayarları"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Налаштування приватності"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Cài đặt quyền riêng tư"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "गोपनीयता सेटिंग्स"
           }
         },
         "zh-Hans": {
@@ -303797,51 +303833,27 @@
             "state": "translated",
             "value": "隱私權設定"
           }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "プライバシー設定"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Налаштування приватності"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Настройки приватности"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개인정보 보호 설정"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "إعدادات الخصوصية"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "تنظیمات حریم خصوصی"
-          }
         }
       }
     },
     "iCloud Sync": {
       "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مزامنة iCloud"
+          }
+        },
         "ca": {
           "stringUnit": {
             "state": "translated",
             "value": "Sincronització amb l'iCloud"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-Synchronisierung"
           }
         },
         "es": {
@@ -303856,16 +303868,10 @@
             "value": "iCloud sinkronizazioa"
           }
         },
-        "gl": {
+        "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronización con iCloud"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sincronizacion damb iCloud"
+            "value": "همگام‌سازی iCloud"
           }
         },
         "fr": {
@@ -303874,46 +303880,16 @@
             "value": "Synchronisation iCloud"
           }
         },
-        "it": {
+        "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronizzazione iCloud"
+            "value": "Sincronización con iCloud"
           }
         },
-        "ro": {
+        "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sincronizare iCloud"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sincronização do iCloud"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud-Synchronisierung"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud-synchronisatie"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Synchronizacja iCloud"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud Eşzamanlama"
+            "value": "iCloud सिंक"
           }
         },
         "id": {
@@ -303922,16 +303898,76 @@
             "value": "Sinkronisasi iCloud"
           }
         },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizzazione iCloud"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud同期"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud 동기화"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud-synchronisatie"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizacion damb iCloud"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Synchronizacja iCloud"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronização do iCloud"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sincronizare iCloud"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронизация iCloud"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iCloud Eşzamanlama"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Синхронізація iCloud"
+          }
+        },
         "vi": {
           "stringUnit": {
             "state": "translated",
             "value": "Đồng bộ iCloud"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iCloud सिंक"
           }
         },
         "zh-Hans": {
@@ -303945,41 +303981,1347 @@
             "state": "translated",
             "value": "iCloud 同步"
           }
+        }
+      }
+    },
+    "%@ added you to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ added you to %2$@"
+          }
+        },
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ t'ha afegit a %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ te ha añadido a %2$@"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ erabiltzaileak %2$@ taldean gehitu zaitu"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ engadiute a %2$@"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ t'a hijut a %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ vous a ajouté à %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ti ha aggiunto a %2$@"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ te-a adăugat în %2$@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ adicionou você a %2$@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat dich zu %2$@ hinzugefügt"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ heeft je toegevoegd aan %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ dodał(a) Cię do grupy %2$@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sizi %2$@ grubuna ekledi"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ menambahkan Anda ke %2$@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ đã thêm bạn vào %2$@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ने आपको %2$@ में जोड़ा"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@将你加入了%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@已將你加入「%2$@」"
+          }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud同期"
+            "value": "%1$@があなたを%2$@に追加しました"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Синхронізація iCloud"
+            "value": "%1$@ додав(ла) вас до %2$@"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Синхронизация iCloud"
+            "value": "%1$@ добавил(а) вас в %2$@"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "iCloud 동기화"
+            "value": "%1$@님이 회원님을 %2$@에 추가했습니다"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "مزامنة iCloud"
+            "value": "أضافك %1$@ إلى %2$@"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "همگام‌سازی iCloud"
+            "value": "%1$@ شما را به %2$@ اضافه کرد"
+          }
+        }
+      }
+    },
+    "%lld pending requests": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pending request"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld pending requests"
+                }
+              }
+            }
+          }
+        },
+        "ca": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sol·licitud pendent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sol·licituds pendents"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitud pendiente"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitudes pendientes"
+                }
+              }
+            }
+          }
+        },
+        "eu": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Eskaera %lld zain"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld eskaera zain"
+                }
+              }
+            }
+          }
+        },
+        "gl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitude pendente"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitudes pendentes"
+                }
+              }
+            }
+          }
+        },
+        "oc": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sollicitud pendenta"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld sollicituds pendentes"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld demande en attente"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld demandes en attente"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld richiesta in sospeso"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld richieste in sospeso"
+                }
+              }
+            }
+          }
+        },
+        "ro": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitare în așteptare"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitări în așteptare"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld de solicitări în așteptare"
+                }
+              }
+            }
+          }
+        },
+        "pt": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitação pendente"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld solicitações pendentes"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausstehende Anfrage"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ausstehende Anfragen"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld openstaand verzoek"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld openstaande verzoeken"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oczekująca prośba"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oczekujące prośby"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oczekujących próśb"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld oczekującej prośby"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bekleyen istek"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld bekleyen istek"
+                }
+              }
+            }
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld permintaan tertunda"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld yêu cầu đang chờ"
+          }
+        },
+        "hi": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld लंबित अनुरोध"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld लंबित अनुरोध"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld个待处理请求"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 個待處理的要求"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld件の保留中のリクエスト"
+          }
+        },
+        "uk": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld запит очікує"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld запити очікують"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld запитів очікують"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld запиту очікує"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ожидающий запрос"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ожидающих запроса"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ожидающих запросов"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ожидающего запроса"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중인 요청 %lld개"
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا توجد طلبات معلّقة"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلب واحد معلّق"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "طلبان معلّقان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلبات معلّقة"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلبًا معلّقًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld طلب معلّق"
+                }
+              }
+            }
+          }
+        },
+        "fa": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld درخواست در انتظار"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld درخواست در انتظار"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Accept to start chatting, or leave the group.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepta per començar a xatejar o surt del grup."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepta para empezar a chatear o sal del grupo."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Onartu txateatzen hasteko, edo atera taldetik."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acepta para comezar a conversar ou sae do grupo."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accèpta entà començar a parlar o ges deth grop."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceptez pour commencer à discuter ou quittez le groupe."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accetta per iniziare a chattare oppure lascia il gruppo."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acceptă pentru a începe conversația sau părăsește grupul."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aceite para começar a conversar ou saia do grupo."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Akzeptiere, um zu chatten, oder verlasse die Gruppe."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accepteer om te beginnen met chatten of verlaat de groep."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zaakceptuj, aby zacząć czatować, lub opuść grupę."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sohbete başlamak için kabul edin veya gruptan ayrılın."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terima untuk mulai mengobrol, atau keluar dari grup."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chấp nhận để bắt đầu trò chuyện hoặc rời khỏi nhóm."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "चैट शुरू करने के लिए स्वीकार करें, या समूह छोड़ें।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受即可开始聊天，或退出该群组。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受即可開始聊天，或離開群組。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認してチャットを始めるか、グループから退出してください。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Прийміть, щоб почати спілкування, або вийдіть із групи."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Примите, чтобы начать общение, или выйдите из группы."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수락하여 대화를 시작하거나 그룹에서 나가세요."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اقبل لبدء المحادثة، أو غادر المجموعة."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "برای شروع گفتگو بپذیرید یا گروه را ترک کنید."
+          }
+        }
+      }
+    },
+    "Leave": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Surt"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Salir"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atera"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saír"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gésser"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quitter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lascia"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Părăsește"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sair"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlassen"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verlaat"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opuść"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ayrıl"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keluar"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rời khỏi"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "छोड़ें"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "離開"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вийти"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Выйти"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나가기"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مغادرة"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ترک کردن"
+          }
+        }
+      }
+    },
+    "Senders won't know you've seen these until you accept. Group requests stay muted until you accept.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Els remitents no sabran que els has vist fins que acceptis. Les sol·licituds de grup es mantenen silenciades fins que acceptis."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los remitentes no sabrán que los has visto hasta que aceptes. Las solicitudes de grupo permanecen silenciadas hasta que aceptes."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Igorleek ez dute jakingo ikusi dituzula onartu arte. Talde-eskaerak isilarazita geratzen dira onartu arte."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os remitentes non saberán que os viches ata que aceptes. As solicitudes de grupo permanecen silenciadas ata que aceptes."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es remitents non saberàn que les as visti enquià qu'accèptes. Es sollicituds de grop demoren silenciades enquià qu'accèptes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les expéditeurs ne sauront pas que vous les avez vus tant que vous n'aurez pas accepté. Les demandes de groupe restent en sourdine jusqu'à votre acceptation."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I mittenti non sapranno che li hai visti finché non accetti. Le richieste di gruppo restano silenziate finché non accetti."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expeditorii nu vor ști că le-ai văzut până nu accepți. Solicitările de grup rămân fără sunet până le accepți."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os remetentes não saberão que você visualizou até que você aceite. Solicitações de grupo ficam silenciadas até você aceitar."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absender erfahren erst nach dem Akzeptieren, dass du sie gesehen hast. Gruppenanfragen bleiben bis dahin stummgeschaltet."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afzenders zien pas dat je ze hebt bekeken nadat je accepteert. Groepsverzoeken blijven gedempt totdat je accepteert."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadawcy nie dowiedzą się, że je wyświetlono, dopóki nie zaakceptujesz. Prośby o dołączenie do grup pozostają wyciszone do momentu zaakceptowania."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siz kabul edene kadar gönderenler bunları gördüğünüzü bilmez. Grup istekleri siz kabul edene kadar sessizde kalır."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pengirim tidak akan tahu Anda telah melihatnya sampai Anda menerima. Permintaan grup tetap dibisukan sampai Anda menerima."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Người gửi sẽ không biết bạn đã xem cho đến khi bạn chấp nhận. Yêu cầu nhóm sẽ bị tắt tiếng cho đến khi bạn chấp nhận."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "जब तक आप स्वीकार नहीं करते, भेजने वालों को पता नहीं चलेगा कि आपने इन्हें देखा है। स्वीकार करने तक समूह अनुरोध म्यूट रहते हैं।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你接受前，发送者不会知道你已查看。群组请求在你接受前将保持静音。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你接受前，寄件人不會知道你已查看。群組要求在你接受前會保持靜音。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認するまで、送信者に既読は通知されません。グループのリクエストは承認するまで消音されます。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Відправники не знатимуть, що ви їх переглянули, доки ви не приймете запит. Запити груп залишаються без звуку, доки ви їх не приймете."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Отправители не узнают, что вы их просмотрели, пока вы не примете запрос. Запросы в группы остаются без звука, пока вы их не примете."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수락하기 전까지 보낸 사람은 확인 여부를 알 수 없습니다. 그룹 요청은 수락할 때까지 알림이 꺼져 있습니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يعرف المرسلون أنك اطّلعت عليها حتى تقبل. وتبقى طلبات المجموعات مكتومة حتى تقبلها."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تا زمانی که نپذیرید، فرستندگان متوجه نمی‌شوند که آن‌ها را دیده‌اید. درخواست‌های گروه تا زمان پذیرش بی‌صدا می‌مانند."
+          }
+        }
+      }
+    },
+    "You were added to %@": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "T'han afegit a %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Te han añadido a %@"
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ taldean gehitu zaituzte"
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Engadíronche a %@"
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "T'an hijut a %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez été ajouté à %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sei stato aggiunto a %@"
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ai fost adăugat în %@"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você foi adicionado a %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du wurdest zu %@ hinzugefügt"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je bent toegevoegd aan %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dodano Cię do grupy %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ grubuna eklendiniz"
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda ditambahkan ke %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã được thêm vào %@"
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपको %@ में जोड़ा गया"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已被加入%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已被加入「%@」"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@に追加されました"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас додали до %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вас добавили в %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 추가되었습니다"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت إضافتك إلى %@"
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شما به %@ اضافه شدید"
+          }
+        }
+      }
+    },
+    "You won't receive messages from this contact.": {
+      "localizations": {
+        "ca": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No rebràs missatges d'aquest contacte."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recibirás mensajes de este contacto."
+          }
+        },
+        "eu": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ez duzu kontaktu honen mezurik jasoko."
+          }
+        },
+        "gl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non recibirás mensaxes deste contacto."
+          }
+        },
+        "oc": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non receberàs messatges d'aguest contacte."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ne recevrez plus de messages de ce contact."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Non riceverai messaggi da questo contatto."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nu vei primi mesaje de la acest contact."
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você não receberá mensagens deste contato."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du erhältst keine Nachrichten von diesem Kontakt."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ontvangt geen berichten van dit contact."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie będziesz otrzymywać wiadomości od tego kontaktu."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu kişiden mesaj almayacaksınız."
+          }
+        },
+        "id": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anda tidak akan menerima pesan dari kontak ini."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn sẽ không nhận được tin nhắn từ liên hệ này."
+          }
+        },
+        "hi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "आपको इस संपर्क से संदेश नहीं मिलेंगे।"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你将不会收到此联系人的消息。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你將不會收到此聯絡人的訊息。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この連絡先からメッセージを受信しなくなります。"
+          }
+        },
+        "uk": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ви не отримуватимете повідомлень від цього контакту."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы не будете получать сообщения от этого контакта."
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 연락처로부터 메시지를 받지 않게 됩니다."
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن تتلقى رسائل من جهة الاتصال هذه."
+          }
+        },
+        "fa": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "پیامی از این مخاطب دریافت نخواهید کرد."
           }
         }
       }

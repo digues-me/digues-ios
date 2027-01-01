@@ -40,6 +40,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let isDraft: Bool
         let isArchivedRow: Bool
         var isRequestsRow: Bool = false
+        var isInboxItem: Bool = false
         let isSelfTalk: Bool
         let isDeviceTalk: Bool
         let isContactRequest: Bool
@@ -375,15 +376,15 @@ final class ModernChatRowCell: UICollectionViewListCell {
         timeLabel.text = model.timestamp
         setHidden(timeLabel, model.timestamp.isEmpty)
         setHidden(verifiedIcon, !model.isDeviceTalk)
-        setHidden(requestBadge, !model.isContactRequest)
+        setHidden(requestBadge, !model.isContactRequest || model.isInboxItem)
         setHidden(pinIcon, !model.isPinned || model.unreadCount > 0)
 
-        if model.isMuted, !model.isArchivedRow {
+        if model.isMuted, !model.isArchivedRow, !model.isInboxItem {
             muteIcon.image = UIImage(
                 systemName: "bell.slash.fill",
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium))
             setHidden(muteIcon, false)
-        } else if model.isSilent, !model.isArchivedRow {
+        } else if model.isSilent, !model.isArchivedRow, !model.isInboxItem {
             muteIcon.image = UIImage(
                 systemName: "speaker.slash.fill",
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .medium))
@@ -501,7 +502,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
     }
 
     private func configureAvatarGradient(_ model: Model, theme: DiguesTheme) {
-        if model.isArchivedRow || model.isRequestsRow || model.isSelfTalk || model.isDeviceTalk {
+        if model.isRequestsRow {
+            let fill = UIColor.systemIndigo.resolvedColor(with: traitCollection)
+            let top = Self.lightened(fill, by: 0.16)
+            avatarContainer.gradientLayer.colors = [top.cgColor, fill.cgColor]
+        } else if model.isArchivedRow || model.isSelfTalk || model.isDeviceTalk {
             let fill = UIColor(theme.accentFill).resolvedColor(with: traitCollection)
             let top = Self.lightened(fill, by: 0.14)
             avatarContainer.gradientLayer.colors = [top.cgColor, fill.cgColor]
@@ -579,7 +584,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
             loadedAvatarPath = nil
             avatarImageView.image = UIImage(
                 systemName: "tray.and.arrow.down.fill",
-                withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .medium))
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .medium))
             avatarImageView.contentMode = .center
             avatarImageView.tintColor = .white
             avatarImageView.isHidden = false
@@ -681,12 +686,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
     static func makeAccessibilityLabel(for model: Model) -> String {
         var parts: [String] = [model.title]
-        if model.isContactRequest {
+        if model.isContactRequest, !model.isInboxItem {
             parts.append(String(localized: "Request"))
         }
-        if model.isMuted, !model.isArchivedRow {
+        if model.isMuted, !model.isArchivedRow, !model.isInboxItem {
             parts.append(String(localized: "Muted"))
-        } else if model.isSilent, !model.isArchivedRow {
+        } else if model.isSilent, !model.isArchivedRow, !model.isInboxItem {
             parts.append(String(localized: "Silent"))
         }
         if model.isPinned {
@@ -704,7 +709,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
             parts.append(model.timestamp)
         }
         if model.unreadCount > 0 {
-            parts.append(String(localized: "\(model.unreadCount) unread messages"))
+            if model.isRequestsRow {
+                parts.append(String(localized: "\(model.unreadCount) pending requests"))
+            } else {
+                parts.append(String(localized: "\(model.unreadCount) unread messages"))
+            }
         }
         return parts.joined(separator: ", ")
     }
@@ -714,7 +723,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         accountId: Int?,
         selfName: String?,
         folderTagColors: [UIColor] = [],
-        mediaPreview: ChatListMediaPreview?
+        mediaPreview: ChatListMediaPreview?,
+        isInboxItem: Bool = false
     ) -> Model {
         switch row {
         case .archive(let unread, let names):
@@ -823,6 +833,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 isPinned: item.isPinned,
                 isDraft: isDraft,
                 isArchivedRow: false,
+                isInboxItem: isInboxItem,
                 isSelfTalk: item.isSelfTalk,
                 isDeviceTalk: item.isDeviceTalk,
                 isContactRequest: item.isContactRequest,

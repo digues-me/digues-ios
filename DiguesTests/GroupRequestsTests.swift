@@ -126,4 +126,30 @@ struct GroupRequestsTests {
                 for: chat, hasReadDraft: true, hasDraftError: false, isSearching: false, isPendingGroupRequest: false)
                 == .composer)
     }
+
+    @Test("Hiding archived chats keeps the Requests row visible")
+    func archiveFilterKeepsRequestsRow() {
+        let rows: [ChatListStore.Row] = [
+            .archive(unread: 2, names: ["Old Chat"]),
+            .requests(count: 1, names: ["Hiking Club"]),
+        ]
+        let visible = rows.filter { !$0.isArchive }
+        #expect(visible == [.requests(count: 1, names: ["Hiking Club"])])
+        #expect(rows[0].isArchive)
+        #expect(!rows[1].isArchive)
+    }
+
+    @MainActor
+    @Test("Requests row VoiceOver label announces pending requests instead of unread messages")
+    func requestsRowAccessibilityLabel() {
+        let model = ModernChatRowCell.makeModel(
+            for: .requests(count: 3, names: ["Anna", "Club"]),
+            accountId: 1,
+            selfName: "Me",
+            mediaPreview: nil
+        )
+        let label = ModernChatRowCell.makeAccessibilityLabel(for: model)
+        #expect(label.contains("3"))
+        #expect(!label.localizedCaseInsensitiveContains("unread"))
+    }
 }
