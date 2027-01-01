@@ -365,7 +365,7 @@ enum NewDesignThemeCatalog {
 
     nonisolated static let defaultAccentOption: NewDesignAccentOption = gradientOption(
         id: "gradient-infrared",
-        from: 0xF65560, to: 0x442CED, specDegrees: 192,
+        from: 0x7D46EB, to: 0xBA2E94, specDegrees: 192,
         name: LocalizedStringResource("Infrared", comment: "Bubble gradient name"))
     nonisolated static let defaultAccentPair: NewDesignAccentPair = defaultAccentOption.pair
     nonisolated static let rawGroupAuthorPalette: [UInt32] = [0xE05A4F, 0xD97706, 0x16A34A, 0x0D9488, 0x2563EB, 0x9333EA]

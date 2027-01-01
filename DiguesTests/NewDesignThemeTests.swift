@@ -185,7 +185,7 @@ struct NewDesignThemeTests {
         let emberCircle = ember.unitPoints(circle: true)
         #expect(abs(emberCircle.start.x - 0.396) < 0.001)
 
-        let infrared = BubbleGradient(from: 0xF65560, to: 0x442CED, angleRadians: BubbleGradient.radians(specDegrees: 192))
+        let infrared = BubbleGradient(from: 0x7D46EB, to: 0xBA2E94, angleRadians: BubbleGradient.radians(specDegrees: 192))
         let infraredRect = infrared.unitPoints()
         #expect(abs(infraredRect.start.x - 0.606) < 0.001)
         #expect(abs(infraredRect.end.x - 0.394) < 0.001)
