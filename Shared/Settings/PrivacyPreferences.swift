@@ -114,6 +114,7 @@ nonisolated enum PrivacyPreferences {
 nonisolated enum NotificationPreferences {
     static let enabledKey = "notificationsEnabled"
     static let showPreviewKey = "notificationsShowPreview"
+    static let showProfileNameKey = "notificationsShowProfileName"
     static let playSoundKey = "notificationsPlaySound"
     static let showBadgeKey = "notificationsShowBadge"
     /// Comma-separated `"accountId:chatId"` keys for chats whose banners show on the Lock Screen without sound.
@@ -143,6 +144,14 @@ nonisolated enum NotificationPreferences {
 
     static func setShowsPreview(_ show: Bool, in defaults: UserDefaults = store) {
         defaults.set(show, forKey: showPreviewKey)
+    }
+
+    static func showsProfileName(in defaults: UserDefaults = store) -> Bool {
+        defaults.object(forKey: showProfileNameKey) as? Bool ?? false
+    }
+
+    static func setShowsProfileName(_ show: Bool, in defaults: UserDefaults = store) {
+        defaults.set(show, forKey: showProfileNameKey)
     }
 
     static func playsSound(in defaults: UserDefaults = store) -> Bool {

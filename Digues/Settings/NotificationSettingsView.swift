@@ -8,6 +8,8 @@ struct NotificationSettingsView: View {
     let accountId: Int
     @AppStorage(NotificationPreferences.enabledKey, store: NotificationPreferences.store) private var enabled = true
     @AppStorage(NotificationPreferences.showPreviewKey, store: NotificationPreferences.store) private var showsPreview = true
+    @AppStorage(NotificationPreferences.showProfileNameKey, store: NotificationPreferences.store) private var showsProfileName =
+        false
     @AppStorage(ChatLockPreferences.notificationLevelKey, store: ChatLockPreferences.store) private var lockedChatsLevelRaw = ""
     @AppStorage(NotificationPreferences.playSoundKey, store: NotificationPreferences.store) private var playsSound = true
     @AppStorage(NotificationPreferences.showBadgeKey, store: NotificationPreferences.store) private var showsBadge = true
@@ -79,6 +81,13 @@ struct NotificationSettingsView: View {
                     }
                     .tint(theme.list.switchOn)
                     .disabled(!enabled || updatingShowsPreview)
+                    if model.profiles.profiles.count > 1 {
+                        Toggle(isOn: $showsProfileName) {
+                            SettingsRowText("Show Profile Name", detail: "Show which profile received the message")
+                        }
+                        .tint(theme.list.switchOn)
+                        .disabled(!enabled || !showsPreview)
+                    }
                     Picker(
                         selection: Binding(
                             get: {

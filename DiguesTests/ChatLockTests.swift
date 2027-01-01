@@ -138,7 +138,7 @@ struct ChatLockTests {
         #expect(hiddenCall.content.body == String(localized: "Incoming call"))
     }
 
-    @Test func lockedGroupAndMultiProfileNotificationBannerShowsGroupSenderAndProfileWithoutBody() async throws {
+    @Test func lockedGroupAndMultiProfileNotificationBannerRespectsShowProfileNamePreference() async throws {
         let defaults = freshDefaults()
         let accountId = 1
         let chatId = 88
@@ -148,17 +148,31 @@ struct ChatLockTests {
         let core = LockedBannerCore(
             accountId: accountId, chatId: chatId, chatName: "Secret Group", text: "Secret body",
             chatType: "Group", summaryPrefix: "Ada", accountIds: [1, 2], profileName: "Personal")
-        let banner = try #require(
+        // Default: Show Profile Name is off, so the receiving profile is omitted.
+        let defaultBanner = try #require(
             await MessageNotification.banners(
                 for: [IncomingMessage(accountId: accountId, chatId: chatId, msgId: msgId)],
                 client: core, preview: true, sound: true, defaults: defaults
             ).first)
-        #expect(banner.showsPreview)
-        #expect(banner.content.title == "Secret Group → Personal")
-        #expect(banner.content.subtitle == "Ada")
-        #expect(banner.sender?.name == "Ada")
-        #expect(banner.content.body == String(localized: "New message"))
-        #expect(banner.content.categoryIdentifier.isEmpty)
+        #expect(defaultBanner.showsPreview)
+        #expect(defaultBanner.profile == nil)
+        #expect(defaultBanner.content.title == "Ada · Secret Group")
+        #expect(defaultBanner.content.subtitle.isEmpty)
+        #expect(defaultBanner.sender?.name == "Ada")
+        #expect(defaultBanner.content.body == String(localized: "New message"))
+        #expect(defaultBanner.content.categoryIdentifier.isEmpty)
+
+        // When Show Profile Name is enabled, the receiving profile is appended.
+        NotificationPreferences.setShowsProfileName(true, in: defaults)
+        let withProfile = try #require(
+            await MessageNotification.banners(
+                for: [IncomingMessage(accountId: accountId, chatId: chatId, msgId: msgId)],
+                client: core, preview: true, sound: true, defaults: defaults
+            ).first)
+        #expect(withProfile.profile == "Personal")
+        #expect(withProfile.content.title == "Ada · Secret Group → Personal")
+        #expect(withProfile.content.subtitle.isEmpty)
+        #expect(withProfile.content.body == String(localized: "New message"))
     }
 
     @Test func lockingAChatClearsFailedReplyBannersToo() {

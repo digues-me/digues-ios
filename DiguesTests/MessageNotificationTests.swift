@@ -24,10 +24,15 @@ struct MessageNotificationTests {
 
     @Test func aPreviewNamesTheChatSenderAndProfile() {
         let content = MessageNotification.content(info, accountId: 2, chatId: 10, msgId: 99, profile: "Work", preview: true)
-        #expect(content.title == "Team → Work")
-        #expect(content.subtitle == "Anna")
+        #expect(content.title == "Anna · Team → Work")
+        #expect(content.subtitle.isEmpty)
         #expect(content.body == "hi")
         #expect(content.threadIdentifier == "2-10")
+
+        let withoutProfile = MessageNotification.content(
+            info, accountId: 2, chatId: 10, msgId: 99, profile: nil, preview: true)
+        #expect(withoutProfile.title == "Anna · Team")
+        #expect(withoutProfile.subtitle.isEmpty)
     }
 
     @Test func withoutAPreviewTheBannerNamesNoOne() {
@@ -90,17 +95,22 @@ struct MessageNotificationTests {
     }
 
     /// The extension's choice of banners: no muted chat, nothing read elsewhere, the newest few, only the newest rings.
-    @Test func aFetchShowsTheNewestUnreadMessagesOfChatsThatNotify() async {
+    @Test func aFetchShowsTheNewestUnreadMessagesOfChatsThatNotify() async throws {
+        let suite = "FetchBannersTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let core = FakeChatCore()
         core.setMuted(11)
         core.setFresh(12, 0)
         let messages =
             (1...7).map { IncomingMessage(accountId: 1, chatId: 10, msgId: $0) }
             + [IncomingMessage(accountId: 1, chatId: 11, msgId: 8), IncomingMessage(accountId: 1, chatId: 12, msgId: 9)]
-        let banners = await MessageNotification.banners(for: messages, client: core, preview: true, sound: true)
+        let banners = await MessageNotification.banners(
+            for: messages, client: core, preview: true, sound: true, defaults: defaults)
         #expect(banners.map(\.id) == ["1-3", "1-4", "1-5", "1-6", "1-7"])
         #expect(banners.map { $0.content.sound != nil } == [false, false, false, false, true])
-        #expect(banners.last?.content.subtitle == "Anna")
+        #expect(banners.last?.content.title == "Anna · G")
+        #expect(banners.last?.content.subtitle.isEmpty == true)
         #expect(banners.last?.content.body == "m7")
     }
 
@@ -235,12 +245,16 @@ struct MessageNotificationTests {
 
     /// `parentId` is only followed for `WebxdcInfoMessage`, never for a regular `Webxdc` message whose `parentId` points to an earlier chat message.
     @Test func webxdcNotifyFollowsParentIdOnlyForWebxdcInfoMessages() async throws {
+        let suite = "WebxdcNotifyParentTests-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let core = WebxdcNotifyStubCore()
         let messages = [
             IncomingMessage(accountId: 1, chatId: 10, msgId: 42, webxdcText: "Summary update", webxdcHref: "#summary"),
             IncomingMessage(accountId: 1, chatId: 10, msgId: 50, webxdcText: "Added item", webxdcHref: "#item-1"),
         ]
-        let banners = await MessageNotification.banners(for: messages, client: core, preview: true, sound: false)
+        let banners = await MessageNotification.banners(
+            for: messages, client: core, preview: true, sound: false, defaults: defaults)
         #expect(banners.count == 2)
         #expect(banners[0].content.userInfo["webxdcMsgId"] as? Int == 42)
         #expect(banners[0].content.body == "Checklist: Summary update")
@@ -251,7 +265,7 @@ struct MessageNotificationTests {
     @Test(arguments: [
         ("Digues", nil as String?, "Digues", "Digues"),
         ("Digues", "Work", "Digues → Work", "Digues"),
-        ("مجموعة", "Work", "مجموعة ← Work", "مجموعة"),
+        ("مجموعة", "Work", "مجموعة ← \u{2068}Work\u{2069}", "مجموعة"),
         ("123", "עבודה", "123 ← עבודה", "123"),
         ("", "Work", "", ""),
     ])
@@ -264,8 +278,21 @@ struct MessageNotificationTests {
         #expect(names.donatedSenderName == expectedDonated)
     }
 
+    @Test(arguments: [
+        ("Algú", "Fedivers", "Algú · Fedivers"),
+        ("  Algú  ", "  Fedivers  ", "Algú · Fedivers"),
+        ("", "Fedivers", "Fedivers"),
+        ("   ", "Fedivers", "Fedivers"),
+        ("Algú", "", "Algú"),
+        ("Anna", "فريق", "\u{2068}Anna\u{2069} · \u{2068}فريق\u{2069}"),
+        ("علي", "Team", "\u{2068}علي\u{2069} · \u{2068}Team\u{2069}"),
+    ])
+    func groupHeaderTrimsAndIsolatesMixedDirectionNames(sender: String, chat: String, expected: String) {
+        #expect(NotificationNames.groupHeader(sender: sender, chat: chat) == expected)
+    }
+
     @Test(arguments: [nil as String?, "Work"])
-    func groupIntentUsesMessageSenderAboveGroupNameWithSenderAvatar(profile: String?) async throws {
+    func groupIntentUsesSingleLineSenderAndGroupWithSenderAvatar(profile: String?) async throws {
         let json =
             ##"{"id":10,"name":"Digues","color":"#876492","chatType":"Group","archived":false,"pinned":false,"isMuted":false,"isSelfTalk":false,"isDeviceChat":false,"isContactRequest":false,"freshMessageCounter":0,"contactIds":[],"canSend":true}"##
         let chat = try JSONDecoder().decode(ChatInfo.self, from: Data(json.utf8))
@@ -282,13 +309,17 @@ struct MessageNotificationTests {
             for: content, accountId: 2, chat: chat, sender: sender, profile: profile, photo: avatar)
         #expect(intents.donated.sender?.displayName == "pancake")
         #expect(intents.donated.speakableGroupName?.spokenPhrase == "Digues")
-        #expect(intents.displayed.sender?.displayName == "pancake")
-        #expect(intents.displayed.speakableGroupName?.spokenPhrase == (profile.map { "Digues → \($0)" } ?? "Digues"))
-        #expect(intents.displayed.recipients?.count == 2)
-        #expect(intents.displayed.recipients?.contains { $0.personHandle?.value == "me-2" } == true)
+        #expect(intents.donated.recipients?.count == 2)
+        #expect(
+            intents.displayed.sender?.displayName
+                == (profile.map { "pancake · Digues → \($0)" } ?? "pancake · Digues"))
+        #expect(intents.displayed.speakableGroupName == nil)
+        #expect(intents.displayed.recipients?.count == 1)
+        #expect(intents.displayed.recipients?.first?.personHandle?.value == "me-2")
         #expect(intents.displayed.sender?.image != nil)
         #expect(intents.displayed.content == nil)
-        #expect(content.subtitle == "pancake")
+        #expect(content.title == (profile.map { "pancake · Digues → \($0)" } ?? "pancake · Digues"))
+        #expect(content.subtitle.isEmpty)
         #expect(content.body == "per variar")
     }
 

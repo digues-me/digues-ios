@@ -52,9 +52,14 @@ enum MessageNotification {
     ) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         if preview {
-            let names = NotificationNames(title: info.chatName, senderName: info.chatName, recipientAccountName: profile)
-            content.title = names.title ?? info.chatName
-            if let prefix = info.summaryPrefix, !prefix.isEmpty { content.subtitle = prefix }
+            let header =
+                if let prefix = info.summaryPrefix, !prefix.isEmpty {
+                    NotificationNames.groupHeader(sender: prefix, chat: info.chatName)
+                } else {
+                    info.chatName
+                }
+            let names = NotificationNames(title: header, senderName: header, recipientAccountName: profile)
+            content.title = names.title ?? header
             if hideBody {
                 content.body = String(localized: "New message", bundle: bundle)
             } else {
@@ -126,43 +131,41 @@ enum MessageNotification {
         return content
     }
 
-    /// The sender and conversation for a communication notification. In a group with an individual `sender`, iOS shows
-    /// the sender's avatar and name above the group name; otherwise the chat itself is the sender. `donated` keeps the
-    /// plain chat name for system suggestions while `displayed` adds the receiving profile when several profiles exist.
+    /// The sender and conversation for a communication notification. In a group with an individual `sender`, `donated`
+    /// keeps the structured sender and group name for system suggestions, while `displayed` renders `"Sender · Group"`
+    /// on a single header line (with the sender's avatar, and optional receiving profile when enabled).
     static func intents(
         for content: UNNotificationContent, accountId: Int, chat: ChatInfo, sender: NotificationSender? = nil,
         profile: String?, photo: Data?
     ) -> (donated: INSendMessageIntent, displayed: INSendMessageIntent) {
         let thread = content.threadIdentifier
         let image = photo.map { INImage(imageData: $0) }
-        let names = NotificationNames(title: chat.name, senderName: chat.name, recipientAccountName: profile)
-        let donatedChatName = names.donatedSenderName ?? chat.name
-        let displayedChatName = names.displayedSenderName ?? donatedChatName
         let isGroupMessage = chat.chatType != "Single" && sender != nil
 
-        func makeIntent(chatName: String) -> INSendMessageIntent {
-            let me = INPerson(
+        func makePerson(name: String, id: String) -> INPerson {
+            var components = PersonNameComponents()
+            components.nickname = name
+            return INPerson(
+                personHandle: INPersonHandle(value: id, type: .unknown), nameComponents: components,
+                displayName: name, image: image, contactIdentifier: nil, customIdentifier: id,
+                isMe: false, suggestionType: .none)
+        }
+
+        func makeMe() -> INPerson {
+            INPerson(
                 // Each profile is its own "me": the system must not merge their conversations.
                 personHandle: INPersonHandle(value: "me-\(accountId)", type: .unknown), nameComponents: nil, displayName: nil,
                 image: nil, contactIdentifier: nil, customIdentifier: nil, isMe: true, suggestionType: .none)
-            let personName = isGroupMessage ? (sender?.name ?? chatName) : chatName
-            let personId =
-                if isGroupMessage, let sender {
-                    sender.id.map { "\(accountId)-contact-\($0)" } ?? "\(thread)-\(sender.name)"
-                } else {
-                    thread
-                }
-            var components = PersonNameComponents()
-            components.nickname = personName
-            let person = INPerson(
-                personHandle: INPersonHandle(value: personId, type: .unknown), nameComponents: components,
-                displayName: personName, image: image, contactIdentifier: nil, customIdentifier: personId,
-                isMe: false, suggestionType: .none)
+        }
+
+        func makeIntent(personName: String, personId: String, groupName: String?) -> INSendMessageIntent {
+            let me = makeMe()
+            let person = makePerson(name: personName, id: personId)
             let intent = INSendMessageIntent(
-                recipients: isGroupMessage ? [me, person] : [me], outgoingMessageType: .outgoingMessageText,
+                recipients: groupName != nil ? [me, person] : [me], outgoingMessageType: .outgoingMessageText,
                 // The system keeps donations; the message text stays in the banner only.
                 content: nil,
-                speakableGroupName: isGroupMessage ? INSpeakableString(spokenPhrase: chatName) : nil,
+                speakableGroupName: groupName.map { INSpeakableString(spokenPhrase: $0) },
                 conversationIdentifier: thread, serviceName: nil, sender: person, attachments: nil)
             #if os(iOS)
                 if let image { intent.setImage(image, forParameterNamed: \.sender) }
@@ -170,8 +173,24 @@ enum MessageNotification {
             return intent
         }
 
-        let donated = makeIntent(chatName: donatedChatName)
-        let displayed = displayedChatName == donatedChatName ? donated : makeIntent(chatName: displayedChatName)
+        if isGroupMessage, let sender {
+            let personId = sender.id.map { "\(accountId)-contact-\($0)" } ?? "\(thread)-\(sender.name)"
+            let donated = makeIntent(personName: sender.name, personId: personId, groupName: chat.name)
+            let header = NotificationNames.groupHeader(sender: sender.name, chat: chat.name)
+            let displayedHeader =
+                NotificationNames(title: header, senderName: header, recipientAccountName: profile).displayedSenderName
+                ?? header
+            let displayed = makeIntent(personName: displayedHeader, personId: personId, groupName: nil)
+            return (donated, displayed)
+        }
+
+        let names = NotificationNames(title: chat.name, senderName: chat.name, recipientAccountName: profile)
+        let donatedChatName = names.donatedSenderName ?? chat.name
+        let displayedChatName = names.displayedSenderName ?? donatedChatName
+        let donated = makeIntent(personName: donatedChatName, personId: thread, groupName: nil)
+        let displayed =
+            displayedChatName == donatedChatName
+            ? donated : makeIntent(personName: displayedChatName, personId: thread, groupName: nil)
         return (donated, displayed)
     }
 
@@ -479,7 +498,9 @@ extension MessageNotification {
                     accountId: message.accountId, chatId: message.chatId, globalPreview: preview, in: defaults)
                 let showsSender = level != .hidden
                 let showsBody = level == .message
-                let profile = profiles.count > 1 ? await profileName(message.accountId, client: client) : nil
+                let profile =
+                    profiles.count > 1 && NotificationPreferences.showsProfileName(in: defaults)
+                    ? await profileName(message.accountId, client: client) : nil
                 let content: UNMutableNotificationContent
                 var messageSender: NotificationSender?
                 let bannerId: String

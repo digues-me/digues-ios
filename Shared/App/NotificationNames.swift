@@ -19,12 +19,27 @@ struct NotificationNames: Equatable, Sendable {
         func decorated(_ name: String, account: String?) -> String {
             guard let account, !name.isEmpty else { return name }
             let isRightToLeft = Self.firstLetterIsRightToLeft(name) ?? Self.firstLetterIsRightToLeft(account) ?? false
-            return name + (isRightToLeft ? " ← \(account)" : " → \(account)")
+            let accountText =
+                Self.firstLetterIsRightToLeft(account) == !isRightToLeft ? "\u{2068}\(account)\u{2069}" : account
+            return name + (isRightToLeft ? " ← \(accountText)" : " → \(accountText)")
         }
 
         self.title = title.map { decorated($0, account: account) }
         self.displayedSenderName = senderName.map { decorated($0, account: account) }
         self.donatedSenderName = senderName
+    }
+
+    /// Formats a group banner header on one line: `"Sender · Group"`.
+    /// Isolates segments with FSI/PDI when either side is RTL so mixed-direction names cannot visually reorder.
+    static func groupHeader(sender: String, chat: String) -> String {
+        let trimmedSender = sender.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedChat = chat.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedSender.isEmpty else { return trimmedChat }
+        guard !trimmedChat.isEmpty else { return trimmedSender }
+        if firstLetterIsRightToLeft(trimmedSender) == true || firstLetterIsRightToLeft(trimmedChat) == true {
+            return "\u{2068}\(trimmedSender)\u{2069} · \u{2068}\(trimmedChat)\u{2069}"
+        }
+        return "\(trimmedSender) · \(trimmedChat)"
     }
 
     /// Whether the first letter of `string` belongs to a right-to-left script, or nil when it has no letter

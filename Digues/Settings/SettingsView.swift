@@ -559,7 +559,8 @@ struct SettingsView: View {
     private var searchItems: [SettingsSearchItem] {
         SettingsSearchEngine.catalog(
             hasAvatar: profile.avatar != nil,
-            canLinkDevice: model.calls.call?.accountId != accountId
+            canLinkDevice: model.calls.call?.accountId != accountId,
+            hasMultipleProfiles: model.profiles.profiles.count > 1
         )
     }
 

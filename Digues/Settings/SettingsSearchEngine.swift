@@ -285,7 +285,7 @@ nonisolated enum SettingsSearchEngine {
         return result
     }
 
-    static func catalog(hasAvatar: Bool, canLinkDevice: Bool) -> [SettingsSearchItem] {
+    static func catalog(hasAvatar: Bool, canLinkDevice: Bool, hasMultipleProfiles: Bool = false) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
 
         // Profile & Account
@@ -407,6 +407,18 @@ nonisolated enum SettingsSearchEngine {
                 action: .notifications
             )
         )
+        if hasMultipleProfiles {
+            items.append(
+                SettingsSearchItem(
+                    id: "notifications/show-profile-name",
+                    title: String(localized: "Show Profile Name"),
+                    alternate: ["account", "profile", "recipient", "multi-account"],
+                    icon: .notifications,
+                    breadcrumbs: [notificationsTitle],
+                    action: .notifications
+                )
+            )
+        }
         items.append(
             SettingsSearchItem(
                 id: "notifications/locked-chats",

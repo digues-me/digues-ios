@@ -122,8 +122,10 @@ extension AppModel {
                 showsBody
                 ? await MessageNotification.resolvingSummary(rawInfo, accountId: accountId, msgId: msgId, client: client)
                 : rawInfo
-            let profile = profiles.profiles.count > 1 ? profiles.name(of: accountId) : nil
-            // With one profile the banner stays as it was; with more it names the one that got the message.
+            let profile =
+                profiles.profiles.count > 1 && NotificationPreferences.showsProfileName()
+                ? profiles.name(of: accountId) : nil
+            // Only name the receiving profile when multiple profiles exist and the user opted in.
             let content = MessageNotification.content(
                 info, accountId: accountId, chatId: chatId, msgId: msgId, profile: profile, preview: showsSender,
                 hideBody: !showsBody, allowsReply: !isLocked && MessageNotification.allowsReply(chat))
@@ -190,7 +192,9 @@ extension AppModel {
                 showsBody
                 ? (try? await client.request("get_webxdc_info", [accountId, webxdcMsgId], as: WebxdcInfo.self))?.name
                 : nil
-            let profile = profiles.profiles.count > 1 ? profiles.name(of: accountId) : nil
+            let profile =
+                profiles.profiles.count > 1 && NotificationPreferences.showsProfileName()
+                ? profiles.name(of: accountId) : nil
             let content = MessageNotification.webxdcNotify(
                 appName: appName, chatName: chat.name, text: text, accountId: accountId, chatId: chatId, msgId: msgId,
                 webxdcMsgId: webxdcMsgId, href: href, profile: profile, preview: showsSender, hideBody: !showsBody)

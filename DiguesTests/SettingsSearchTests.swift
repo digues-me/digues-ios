@@ -83,6 +83,11 @@ struct SettingsSearchTests {
         #expect(items.contains { $0.id == "language/system" })
         #expect(!items.contains { $0.id == "account/bcc-self" })
         #expect(items.contains { $0.id == "account/add-profile" })
+        #expect(!items.contains { $0.id == "notifications/show-profile-name" })
+
+        let multiProfile = SettingsSearchEngine.catalog(
+            hasAvatar: true, canLinkDevice: true, hasMultipleProfiles: true)
+        #expect(multiProfile.contains { $0.id == "notifications/show-profile-name" })
     }
 
     @Test func formattedBreadcrumbsRespectsLayoutDirection() {
