@@ -50,6 +50,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let avatarSeedId: Int
         var botAvatar: BotAvatarStore.CachedChatListAvatar? = nil
         let mediaPreview: ChatListMediaPreview?
+        var nativePreview: WebxdcNativePreview? = nil
         let folderTagColors: [UIColor]
     }
 
@@ -68,6 +69,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let lockIcon = UIImageView()
     private let mediaThumbView = UIImageView()
     private let mediaPlayIcon = UIImageView()
+    private let nativeSymbolIcon = UIImageView()
     private let previewLabel = UILabel()
     private let unreadBadge = UILabel()
     private let unreadContainer = UIView()
@@ -235,6 +237,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
         mediaPlayIcon.tintColor = .white
         mediaThumbView.addSubview(mediaPlayIcon)
 
+        nativeSymbolIcon.translatesAutoresizingMaskIntoConstraints = false
+        nativeSymbolIcon.contentMode = .scaleAspectFit
+        nativeSymbolIcon.setContentHuggingPriority(.defaultHigh, for: .horizontal)
+        nativeSymbolIcon.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
+        nativeSymbolIcon.isHidden = true
+
         previewLabel.translatesAutoresizingMaskIntoConstraints = false
         previewLabel.numberOfLines = 1
         previewLabel.lineBreakMode = .byTruncatingTail
@@ -263,6 +271,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         previewRow.addArrangedSubview(lockIcon)
         previewRow.addArrangedSubview(mediaThumbView)
+        previewRow.addArrangedSubview(nativeSymbolIcon)
         previewRow.addArrangedSubview(previewLabel)
         previewRow.translatesAutoresizingMaskIntoConstraints = false
         previewRow.axis = .horizontal
@@ -424,7 +433,10 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         configureFolderDots(model.folderTagColors)
         setHidden(lockIcon, !model.isLocked)
-        configureMediaThumb(model.isLocked || model.isDraft ? nil : model.mediaPreview, theme: theme)
+        let activeMedia = model.isLocked || model.isDraft ? nil : model.mediaPreview
+        configureMediaThumb(activeMedia, theme: theme)
+        let activeNativeSymbol = (model.isLocked || model.isDraft || activeMedia != nil) ? nil : model.nativePreview?.symbol
+        configureNativeSymbol(activeNativeSymbol)
         configureAvatar(model, theme: theme)
         applyColors(model, theme: theme)
         accessibilityLabel = Self.makeAccessibilityLabel(for: model)
@@ -446,6 +458,17 @@ final class ModernChatRowCell: UICollectionViewListCell {
             previewLabel.text = model.preview
             previewLabel.textColor = secondary
         }
+    }
+
+    private func configureNativeSymbol(_ symbolName: String?) {
+        guard let symbolName else {
+            nativeSymbolIcon.image = nil
+            setHidden(nativeSymbolIcon, true)
+            return
+        }
+        let config = UIImage.SymbolConfiguration(font: previewLabel.font, scale: .small)
+        nativeSymbolIcon.image = UIImage(systemName: symbolName, withConfiguration: config)
+        setHidden(nativeSymbolIcon, false)
     }
 
     private func configureFolderDots(_ colors: [UIColor]) {
@@ -668,6 +691,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         titleLabel.textColor = UIColor(theme.chatList.titleText)
         timeLabel.textColor = UIColor(theme.chatList.timestampText)
         lockIcon.tintColor = UIColor(theme.chatList.previewText)
+        nativeSymbolIcon.tintColor = UIColor(theme.chatList.previewText)
         muteIcon.tintColor = muted
         pinIcon.tintColor = UIColor(theme.chatList.pinnedIcon)
         verifiedIcon.tintColor = accent
@@ -701,7 +725,17 @@ final class ModernChatRowCell: UICollectionViewListCell {
         if model.isDraft {
             parts.append(String(localized: "Draft") + ": " + model.preview)
         } else if !model.preview.isEmpty {
-            parts.append(model.preview)
+            if let native = model.nativePreview, !model.isLocked,
+                !model.preview.lowercased().hasPrefix(native.accessibilityType.lowercased())
+            {
+                parts.append(
+                    String(
+                        localized: "webxdc.a11y.typeAndPreview",
+                        defaultValue: "\(native.accessibilityType): \(model.preview)",
+                        comment: "VoiceOver chat list preview: card type followed by preview text"))
+            } else {
+                parts.append(model.preview)
+            }
         }
         if let status = model.deliveryStatus {
             parts.append(status.modernAccessibilityLabel)
@@ -725,6 +759,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         selfName: String?,
         folderTagColors: [UIColor] = [],
         mediaPreview: ChatListMediaPreview?,
+        nativePreview: WebxdcNativePreview? = nil,
         isInboxItem: Bool = false
     ) -> Model {
         switch row {
@@ -848,6 +883,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 avatarSeedId: item.id,
                 botAvatar: botAvatar,
                 mediaPreview: isLocked ? nil : mediaPreview,
+                nativePreview: (isLocked || isDraft || action != nil) ? nil : nativePreview,
                 folderTagColors: folderTagColors
             )
         }

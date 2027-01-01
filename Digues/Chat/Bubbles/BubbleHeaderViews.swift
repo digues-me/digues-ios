@@ -106,6 +106,7 @@ struct ReplyQuoteView: View {
     }
 
     private var snippet: String {
+        if let native = actions.quoteNativeSummary(quote) { return native }
         let cleans = UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
         return MessageMarkup.preview(PastedLinkCleaner.cleanedShown(quote.text, enabled: cleans) ?? quote.text).split(
             whereSeparator: \.isNewline

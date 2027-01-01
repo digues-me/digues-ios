@@ -17,6 +17,8 @@ struct MessageNotificationInfo: Decodable, Sendable {
 /// Minimal slice of `get_webxdc_info` so the notification service extension doesn't need `WebxdcInfo.swift`.
 private struct WebxdcAppName: Decodable, Sendable {
     let name: String
+    let document: String?
+    let sourceCodeUrl: String?
 }
 
 /// The person who sent a group message, used for the notification's sender name and avatar.
@@ -77,32 +79,148 @@ enum MessageNotification {
         return content
     }
 
-    /// Replaces core's raw `.tgs` file summary or bare "Sticker" with a formatted sticker label when needed.
+    /// Replaces core's raw `.tgs`/sticker summary or raw `"📱 <app>"` native WebXDC summary with a clean localized label.
     static func resolvingSummary(
         _ info: MessageNotificationInfo, accountId: Int, msgId: Int, client: any CoreClient
     ) async -> MessageNotificationInfo {
-        guard StickerSummary.isCandidate(info.summaryText, bundle: bundle),
+        if StickerSummary.isCandidate(info.summaryText, bundle: bundle),
             let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
             let sticker = StickerSummary.summary(
                 viewType: message.viewType, text: message.text, file: message.file, fileName: message.fileName,
                 fileMime: message.fileMime, fileBytes: message.fileBytes, bundle: bundle)
-        else { return info }
-        return MessageNotificationInfo(chatName: info.chatName, summaryPrefix: info.summaryPrefix, summaryText: sticker)
+        {
+            return MessageNotificationInfo(chatName: info.chatName, summaryPrefix: info.summaryPrefix, summaryText: sticker)
+        }
+        if let webxdcSummary = await resolveNativeWebxdcNotificationSummary(
+            info.summaryText, accountId: accountId, msgId: msgId, client: client)
+        {
+            return MessageNotificationInfo(
+                chatName: info.chatName, summaryPrefix: info.summaryPrefix, summaryText: webxdcSummary)
+        }
+        return info
+    }
+
+    private static let genericNativeAppNames: Set<String> = [
+        "ask", "assistant task", "form", "secret request",
+    ]
+    private static let genericHtmlAppNames: Set<String> = ["html", "card", "html card"]
+
+    private static func resolveNativeWebxdcNotificationSummary(
+        _ summaryText: String, accountId: Int, msgId: Int, client: any CoreClient
+    ) async -> String? {
+        let forwardPrefix: String
+        if summaryText.hasPrefix("📱 ") {
+            forwardPrefix = ""
+        } else if let sep = summaryText.range(of: ": 📱 "), !summaryText[..<sep.lowerBound].contains("\"") {
+            forwardPrefix = String(summaryText[..<sep.lowerBound]) + ": "
+        } else {
+            return nil
+        }
+
+        guard let message = try? await client.getMessage(accountId: accountId, messageId: msgId),
+            message.viewType == "Webxdc",
+            (message.downloadState ?? "Done") == "Done",
+            let file = message.file, !file.isEmpty, FileManager.default.fileExists(atPath: file)
+        else { return nil }
+
+        let webxdcInfo = try? await client.request("get_webxdc_info", [accountId, msgId], as: WebxdcAppName.self)
+        let doc = singleLine(webxdcInfo?.document)
+
+        if let nativeType = await Self.nativeTypeOnDisk(file) {
+            let chat = try? await client.getBasicChatInfo(accountId: accountId, chatId: message.chatId)
+            switch nativeType {
+            case "ask", "assistant-task", "form", "secret":
+                let subbotKey = "\(accountId):\(message.chatId)"
+                let isSubbot = (AppGroup.defaults?.stringArray(forKey: "digues.bots.subbotChats.v1") ?? [])
+                    .contains(subbotKey)
+                guard !message.isOutgoing, chat?.chatType == "Single" || (chat?.chatType == "Group" && isSubbot),
+                    (try? await client.request("get_contact", [accountId, message.fromId], as: PeerContact.self))?.isBot == true
+                else { return nil }
+                let body: String? =
+                    switch nativeType {
+                    case "ask":
+                        doc ?? String(localized: "Question", bundle: bundle)
+                    case "assistant-task":
+                        doc ?? String(localized: "Task", bundle: bundle)
+                    case "form":
+                        doc.map { String(localized: "Form: \($0)", bundle: bundle) }
+                            ?? String(localized: "Form", bundle: bundle)
+                    case "secret":
+                        doc.map { String(localized: "Secret request: \($0)", bundle: bundle) }
+                            ?? String(localized: "Secret request", bundle: bundle)
+                    default:
+                        nil
+                    }
+                guard let body else { return nil }
+                return forwardPrefix + body
+            case "html":
+                guard chat?.isContactRequest == false else { return nil }
+                let name = singleLine(webxdcInfo?.name).flatMap {
+                    genericHtmlAppNames.contains($0.lowercased()) ? nil : $0
+                }
+                return forwardPrefix + (name ?? String(localized: "Card", bundle: bundle))
+            default:
+                return nil
+            }
+        }
+
+        if webxdcInfo?.sourceCodeUrl == "https://digues.me/apps/poll" {
+            let body =
+                doc.map { String(localized: "Poll: \($0)", bundle: bundle) }
+                ?? String(localized: "Poll", bundle: bundle)
+            return forwardPrefix + body
+        }
+
+        let lowerName = webxdcInfo?.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+
+        let lowerFile = message.fileName?.lowercased() ?? ""
+        if lowerFile == "catalog.xdc" || lowerFile.hasSuffix(".catalog.xdc")
+            || lowerName == "stickers" || lowerName == "sticker catalog"
+        {
+            return forwardPrefix + String(localized: "Stickers", bundle: bundle)
+        }
+        if lowerFile.hasSuffix(".stickers.xdc") || (lowerFile.contains("sticker") && lowerFile.hasSuffix(".xdc"))
+            || lowerName == "sticker pack"
+        {
+            let packName = singleLine(webxdcInfo?.name).flatMap { $0.lowercased() == "sticker pack" ? nil : $0 }
+            let body =
+                packName.map { String(localized: "Sticker pack: \($0)", bundle: bundle) }
+                ?? String(localized: "Sticker pack", bundle: bundle)
+            return forwardPrefix + body
+        }
+        return nil
+    }
+
+    private nonisolated static func singleLine(_ raw: String?, limit: Int = 120) -> String? {
+        guard let raw else { return nil }
+        for line in raw.split(whereSeparator: \.isNewline) {
+            let collapsed = line.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            if !collapsed.isEmpty {
+                return collapsed.count <= limit ? collapsed : String(collapsed.prefix(limit - 1)) + "…"
+            }
+        }
+        return nil
     }
 
     /// A notification from a webxdc app update; carries the parent app id and optional `href` for tapping straight into it.
     static func webxdcNotify(
         appName: String?, chatName: String, text: String, accountId: Int, chatId: Int, msgId: Int, webxdcMsgId: Int,
-        href: String?, profile: String?, preview: Bool, hideBody: Bool = false
+        href: String?, profile: String?, preview: Bool, hideBody: Bool = false, isVerifiedNativeApp: Bool = false
     ) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         if preview {
             let names = NotificationNames(title: chatName, senderName: chatName, recipientAccountName: profile)
             content.title = names.title ?? chatName
+            let displayAppName = appName.flatMap { name -> String? in
+                let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { return nil }
+                if isVerifiedNativeApp, genericNativeAppNames.contains(trimmed.lowercased()) { return nil }
+                return trimmed
+            }
             content.body =
                 hideBody
                 ? String(localized: "New message", bundle: bundle)
-                : (appName.flatMap { $0.isEmpty ? nil : "\($0): \(text)" } ?? text)
+                : (displayAppName.map { "\($0): \(text)" } ?? text)
         } else {
             content.body = String(localized: "New message", bundle: bundle)
         }
@@ -437,7 +555,7 @@ extension MessageNotification {
         return await Self.isSilentArchiveOnDisk(file, allowBotTypes: false)
     }
 
-    @concurrent private nonisolated static func isSilentArchiveOnDisk(_ file: String, allowBotTypes: Bool) async -> Bool {
+    @concurrent private nonisolated static func nativeTypeOnDisk(_ file: String) async -> String? {
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: file), options: .alwaysMapped),
             let archive = StickerPackArchive(data),
             let manifestData = archive.read("native.json", limit: 1_024),
@@ -446,7 +564,12 @@ extension MessageNotification {
             let schema = obj["schema"] as? Int, schema == 1,
             let version = obj["version"] as? Int, version == 1,
             let type = obj["type"] as? String
-        else { return false }
+        else { return nil }
+        return type
+    }
+
+    @concurrent private nonisolated static func isSilentArchiveOnDisk(_ file: String, allowBotTypes: Bool) async -> Bool {
+        guard let type = await nativeTypeOnDisk(file) else { return false }
         if type == "presence" { return true }
         return allowBotTypes && (type == "bot-avatar" || type == "bot-config")
     }
@@ -531,10 +654,21 @@ extension MessageNotification {
                         ? (try? await client.request(
                             "get_webxdc_info", [message.accountId, webxdcMsgId], as: WebxdcAppName.self))?.name
                         : nil
+                    let isVerifiedNative: Bool
+                    if showsBody,
+                        let parentMsg = try? await client.getMessage(accountId: message.accountId, messageId: webxdcMsgId),
+                        let file = parentMsg.file, !file.isEmpty, FileManager.default.fileExists(atPath: file),
+                        await Self.nativeTypeOnDisk(file) != nil
+                    {
+                        isVerifiedNative = true
+                    } else {
+                        isVerifiedNative = false
+                    }
                     content = webxdcNotify(
                         appName: appName, chatName: chat.name, text: webxdcText, accountId: message.accountId,
                         chatId: message.chatId, msgId: message.msgId, webxdcMsgId: webxdcMsgId, href: message.webxdcHref,
-                        profile: profile, preview: showsSender, hideBody: !showsBody)
+                        profile: profile, preview: showsSender, hideBody: !showsBody,
+                        isVerifiedNativeApp: isVerifiedNative)
                     bannerId = webxdcIdentifier(accountId: message.accountId, msgId: message.msgId)
                 } else {
                     guard

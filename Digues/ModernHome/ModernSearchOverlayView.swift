@@ -134,7 +134,8 @@ final class ModernSearchOverlayView: UIView, UICollectionViewDelegate, UITextFie
                             for: .chat(chat),
                             accountId: store?.accountId,
                             selfName: nil,
-                            mediaPreview: store?.mediaPreviews[chat.id]),
+                            mediaPreview: store?.mediaPreviews[chat.id],
+                            nativePreview: store?.nativePreviews[chat.id]),
                         theme: currentTheme)
                 }
             case .contact(let id):

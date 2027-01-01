@@ -85,6 +85,8 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     private var tagsByRowId: [String: [ChatFolder]] = [:]
     private var mediaPreviewProvider: (ChatListItem) -> ChatListMediaPreview? = { _ in nil }
     private var mediaPreviewsByRowId: [String: ChatListMediaPreview] = [:]
+    private var nativePreviewProvider: (ChatListItem) -> WebxdcNativePreview? = { _ in nil }
+    private var nativePreviewsByRowId: [String: WebxdcNativePreview] = [:]
     private var botAvatarsByRowId: [String: BotAvatarStore.CachedChatListAvatar] = [:]
     private var hasApplied = false
     private var swipedRowIds: Set<String> = []
@@ -199,13 +201,15 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         let folderColors =
             row.chat.map { item in tagsProvider(item).compactMap { $0.color.map { UIColor($0.color(isDark: isDark)) } } } ?? []
         let mediaPreview = row.chat.flatMap { mediaPreviewProvider($0) }
+        let nativePreview = row.chat.flatMap { nativePreviewProvider($0) }
         cell.configure(
             ModernChatRowCell.makeModel(
                 for: row,
                 accountId: actions.accountId,
                 selfName: actions.selfName,
                 folderTagColors: folderColors,
-                mediaPreview: mediaPreview),
+                mediaPreview: mediaPreview,
+                nativePreview: nativePreview),
             theme: theme)
         let fill = UIColor(theme.chatList.background)
         let swiped = UIColor(theme.chatList.highlightedBackground)
@@ -235,6 +239,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         archiveHidden: Bool, showsEmptyFolderState: Bool = false, theme: DiguesTheme,
         tagsProvider: @escaping (ChatListItem) -> [ChatFolder] = { _ in [] },
         mediaPreviewProvider: @escaping (ChatListItem) -> ChatListMediaPreview? = { _ in nil },
+        nativePreviewProvider: @escaping (ChatListItem) -> WebxdcNativePreview? = { _ in nil },
         swipeResetToken: Int = 0,
         silentRevision: Int = 0
     ) {
@@ -252,6 +257,13 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         let newMediaByRowId = Dictionary(
             newRows.compactMap { row -> (String, ChatListMediaPreview)? in
                 guard let chat = row.chat, let preview = mediaPreviewProvider(chat) else { return nil }
+                return (row.id, preview)
+            },
+            uniquingKeysWith: { _, last in last }
+        )
+        let newNativeByRowId = Dictionary(
+            newRows.compactMap { row -> (String, WebxdcNativePreview)? in
+                guard let chat = row.chat, let preview = nativePreviewProvider(chat) else { return nil }
                 return (row.id, preview)
             },
             uniquingKeysWith: { _, last in last }
@@ -274,19 +286,21 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
             || Self.hasPinned(newRows) != Self.hasPinned(rows)
         let tagsChanged = newTagsByRowId != tagsByRowId
         let mediaChanged = newMediaByRowId != mediaPreviewsByRowId
+        let nativeChanged = newNativeByRowId != nativePreviewsByRowId
         let botAvatarsChanged = newBotAvatarsByRowId != botAvatarsByRowId
         let emptyChanged = showsEmptyFolderState != self.showsEmptyFolderState
         let insetsChanged =
             abs(collectionView.contentInset.top - topContentInset) >= 0.5
             || collectionView.contentInset.bottom < bottomContentInset - 0.5
         guard
-            restyle || tagsChanged || mediaChanged || botAvatarsChanged || bandChanged || emptyChanged || insetsChanged
-                || newRows != rows || showsSearchBand != self.showsSearchBand || !hasApplied
+            restyle || tagsChanged || mediaChanged || nativeChanged || botAvatarsChanged || bandChanged || emptyChanged
+                || insetsChanged || newRows != rows || showsSearchBand != self.showsSearchBand || !hasApplied
         else { return }
         let changed = Set(
             newRows.filter { row in
                 (rowsById[row.id].map { $0 != row } ?? false) || newTagsByRowId[row.id] != tagsByRowId[row.id]
                     || newMediaByRowId[row.id] != mediaPreviewsByRowId[row.id]
+                    || newNativeByRowId[row.id] != nativePreviewsByRowId[row.id]
                     || newBotAvatarsByRowId[row.id] != botAvatarsByRowId[row.id]
             }.map(\.id))
         let removedAbove = removedHeightAboveViewport(keeping: Set(newRows.map(\.id)))
@@ -300,6 +314,8 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         self.tagsByRowId = newTagsByRowId
         self.mediaPreviewProvider = mediaPreviewProvider
         self.mediaPreviewsByRowId = newMediaByRowId
+        self.nativePreviewProvider = nativePreviewProvider
+        self.nativePreviewsByRowId = newNativeByRowId
         self.botAvatarsByRowId = newBotAvatarsByRowId
         let wasAtTop = collectionView.contentOffset.y <= -collectionView.adjustedContentInset.top + 1
         let previousTop = collectionView.contentInset.top

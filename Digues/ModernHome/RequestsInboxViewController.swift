@@ -221,6 +221,7 @@ final class RequestsInboxViewController: UIViewController, UICollectionViewDeleg
         withObservationTracking {
             _ = store.requestRows
             _ = store.mediaPreviews
+            _ = store.nativePreviews
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self, self.isObserving, self.observationGeneration == generation else { return }
@@ -245,12 +246,14 @@ final class RequestsInboxViewController: UIViewController, UICollectionViewDeleg
             guard let item = row.chat else { continue }
             newRowsById[row.id] = row
             let mediaPreview = store.mediaPreviews[item.id]
+            let nativePreview = store.nativePreviews[item.id]
             let cellModel = ModernChatRowCell.makeModel(
                 for: row,
                 accountId: store.accountId,
                 selfName: selfName,
                 folderTagColors: [],
                 mediaPreview: mediaPreview,
+                nativePreview: nativePreview,
                 isInboxItem: true
             )
             newModelsById[row.id] = cellModel

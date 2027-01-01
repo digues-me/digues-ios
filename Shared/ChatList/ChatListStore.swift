@@ -51,6 +51,8 @@ final class ChatListStore {
     private(set) var directContacts: [Int: Int] = [:]
     /// Miniature media thumbnails (photo, video, GIF, image file) keyed by chat id for active and archived chats.
     private(set) var mediaPreviews: [Int: ChatListMediaPreview] = [:]
+    /// Native WebXDC preview metadata (SF Symbol + localized text) keyed by chat id for active and archived chats.
+    private(set) var nativePreviews: [Int: WebxdcNativePreview] = [:]
     private(set) var searchSuggestions: [ChatListItem] = []
     private(set) var isLoaded = false
     /// Unread messages in unmuted chats of the whole list, search or not (the Chats tab badge).
@@ -92,16 +94,20 @@ final class ChatListStore {
         let summaryStatus: Int
         let lastUpdated: Int64?
         let mediaPreview: ChatListMediaPreview?
+        let nativePreview: WebxdcNativePreview?
+        let trackedWebxdcMessageId: Int?
         let isAnchorOnly: Bool
         /// Unseen fresh silent packs still counted by core when `markseen_msgs` was deferred or failed.
         let unacknowledgedFreshCount: Int
     }
 
-    /// Cached enriched summaries (places, stickers, and media thumbnails) keyed by `lastMessageId` for this profile.
+    /// Cached enriched summaries (places, stickers, media thumbnails, and native WebXDC cards) keyed by `lastMessageId`.
     private struct CachedSummary {
         let coreSummary: String
         let text: String?
         let mediaPreview: ChatListMediaPreview?
+        let nativePreview: WebxdcNativePreview?
+        let trackedWebxdcMessageId: Int?
         let refusedCheckPath: String?
         let isAnchorOnly: Bool
         let silentFallback: SilentFallback?
@@ -109,6 +115,11 @@ final class ChatListStore {
     private var summaryCache: [Int: CachedSummary] = [:]
     /// Maps chatId -> silent pack messageId cached in `summaryCache` so edits/deletions in that chat invalidate it.
     @ObservationIgnored private var silentFallbackByChat: [Int: Int] = [:]
+    /// Maps visible native WebXDC messageId -> (chatId, cacheKeyMsgId) so `WebxdcStatusUpdate` invalidates stale previews.
+    @ObservationIgnored private var webxdcSummaryDependencies: [Int: [(chatId: Int, cacheKey: Int)]] = [:]
+    /// Monotonic revision bumped on every `WebxdcStatusUpdate` so updates arriving mid-resolve aren't lost.
+    @ObservationIgnored private var webxdcStatusRevision: [Int: Int] = [:]
+    @ObservationIgnored private var globalWebxdcStatusRevision = 0
     /// Core's last answer for each listed chat; asking it again for every chat costs about 0.35 ms per chat.
     @ObservationIgnored private var itemCache: [Int: ChatListSearch.SearchEntry] = [:]
     /// Chats whose cached item is out of date; nil when all of them are.
@@ -181,10 +192,38 @@ final class ChatListStore {
         switch event.kind {
         case .chatlistChanged, .incomingMsgBunch: break  // only which chats are listed, and in what order
         case .chatlistItemChanged, .msgsChanged, .incomingMsg, .msgsNoticed, .msgDelivered, .msgRead, .msgFailed,
-            .chatModified, .reactionsChanged:
+            .reactionsChanged:
             if let id = event.chatId, id > 0 { dirty?.insert(id) } else { dirty = nil }
+        case .chatModified:
+            // Accepting a contact request changes trust for HTML/native cards without changing core's summary text.
+            if let id = event.chatId, id > 0 {
+                dirty?.insert(id)
+                if let msgId = item(id)?.lastMessageId {
+                    summaryCache.removeValue(forKey: msgId)
+                }
+            } else {
+                dirty = nil
+            }
         case .unknown("MsgDeleted"):
             dirty = nil
+        case .unknown("WebxdcStatusUpdate"):
+            if let msgId = event.msgId {
+                webxdcStatusRevision[msgId, default: 0] += 1
+                guard let deps = webxdcSummaryDependencies[msgId], !deps.isEmpty else { return }
+                for dep in deps {
+                    summaryCache.removeValue(forKey: dep.cacheKey)
+                    dirty?.insert(dep.chatId)
+                }
+            } else {
+                globalWebxdcStatusRevision += 1
+                guard !webxdcSummaryDependencies.isEmpty else { return }
+                for deps in webxdcSummaryDependencies.values {
+                    for dep in deps {
+                        summaryCache.removeValue(forKey: dep.cacheKey)
+                        dirty?.insert(dep.chatId)
+                    }
+                }
+            }
         case .unknown("ContactsChanged"):
             // Sent for nearly every incoming message, without saying who. Core names the one-to-one chat itself, but not
             // the groups that show a renamed sender or count a blocked one's messages.
@@ -270,6 +309,8 @@ final class ChatListStore {
 
     func mediaPreview(for chatId: Int) -> ChatListMediaPreview? { mediaPreviews[chatId] }
 
+    func nativePreview(for chatId: Int) -> WebxdcNativePreview? { nativePreviews[chatId] }
+
     func load() async {
         let edit = edits
         let stale = dirty
@@ -283,6 +324,8 @@ final class ChatListStore {
         } else {
             for msgId in silentFallbackByChat.values { summaryCache.removeValue(forKey: msgId) }
             silentFallbackByChat.removeAll()
+            // Full reload re-evaluates negative/untrusted WebXDC entries in case trust or downloads changed.
+            summaryCache = summaryCache.filter { !($0.value.text == nil && $0.value.coreSummary.contains("📱 ")) }
         }
         var committed = false
         defer { if !committed { dirty = stale.flatMap { dirty?.union($0) } } }
@@ -295,6 +338,7 @@ final class ChatListStore {
             var archiveRow: Row?
             var allArchived: [ChatListItem] = []
             var archivedPreviews: [Int: ChatListMediaPreview] = [:]
+            var archivedNativePreviews: [Int: WebxdcNativePreview] = [:]
             var top: [ChatListItem] = []
             var chats: [Row] = []
             var retained = Set(pendingPins.keys)
@@ -311,6 +355,7 @@ final class ChatListStore {
                     archivedEntries = loadedArchive.entries
                     allArchived = loadedArchive.chats
                     archivedPreviews = loadedArchive.previews
+                    archivedNativePreviews = loadedArchive.nativePreviews
                     top = Array(allArchived.prefix(4))
                     archiveRow = .archive(unread: unread, names: top.map(\.name))
                 case .error, nil:
@@ -324,6 +369,7 @@ final class ChatListStore {
                 allArchived = archivedChats
                 let archivedIds = Set(allArchived.map(\.id))
                 archivedPreviews = mediaPreviews.filter { archivedIds.contains($0.key) }
+                archivedNativePreviews = nativePreviews.filter { archivedIds.contains($0.key) }
             }
             let enriched = await enrichSummaries(in: chats, messageTypes: items.compactMapValues(\.lastMessageType))
             let marked = Self.applyingDisappearedMarkers(enriched.rows, accountId: accountId)
@@ -389,6 +435,10 @@ final class ChatListStore {
                     + pendingRequests.compactMap { $0.chat?.lastMessageId }
                     + allArchived.compactMap(\.lastMessageId))
             summaryCache = summaryCache.filter { liveMessageIds.contains($0.key) }
+            webxdcSummaryDependencies = webxdcSummaryDependencies.compactMapValues { deps in
+                let kept = deps.filter { liveMessageIds.contains($0.cacheKey) }
+                return kept.isEmpty ? nil : kept
+            }
             directContacts = items.compactMapValues(\.contactId)
             archivedTop = top
             archivedChats = allArchived
@@ -396,6 +446,9 @@ final class ChatListStore {
             let activePreviews = enriched.previews.filter { !marked.clearedPreviewChatIds.contains($0.key) }
             let combinedPreviews = archivedPreviews.merging(activePreviews) { _, active in active }
             if combinedPreviews != mediaPreviews { mediaPreviews = combinedPreviews }
+            let activeNative = enriched.nativePreviews.filter { !marked.clearedPreviewChatIds.contains($0.key) }
+            let combinedNative = archivedNativePreviews.merging(activeNative) { _, active in active }
+            if combinedNative != nativePreviews { nativePreviews = combinedNative }
             BotAvatarStore.shared.hydrateFromDisk(accountId: accountId)
             unread = Self.unread(chats)
             if newRows != rows {
@@ -471,13 +524,13 @@ final class ChatListStore {
     /// emoji, and photos/videos/GIFs with emoji prefixes instead of miniature thumbnails.
     private func enrichSummaries(
         in rows: [Row], messageTypes: [Int: String]
-    ) async -> (rows: [Row], previews: [Int: ChatListMediaPreview]) {
+    ) async -> (rows: [Row], previews: [Int: ChatListMediaPreview], nativePreviews: [Int: WebxdcNativePreview]) {
         let enriched = await enrichSummaries(
             for: rows.compactMap(\.chat), messageTypes: messageTypes, warmLimit: 15)
         guard
             !enriched.texts.isEmpty || !enriched.anchorOnlyChats.isEmpty
                 || !enriched.silentFallbacks.isEmpty || !enriched.silentFreshCounts.isEmpty
-        else { return (rows, enriched.previews) }
+        else { return (rows, enriched.previews, enriched.nativePreviews) }
         var reordered = false
         let updated = rows.map { row in
             guard let chat = row.chat else { return row }
@@ -487,7 +540,7 @@ final class ChatListStore {
             }
             return row
         }
-        return (reordered ? Self.reorderingUnpinned(updated) : updated, enriched.previews)
+        return (reordered ? Self.reorderingUnpinned(updated) : updated, enriched.previews, enriched.nativePreviews)
     }
 
     /// Reorders unpinned chats stably by `lastUpdated` descending after a silent pack restores an older timestamp.
@@ -511,6 +564,7 @@ final class ChatListStore {
     private struct EnrichedSummaries {
         var texts: [Int: String]
         var previews: [Int: ChatListMediaPreview]
+        var nativePreviews: [Int: WebxdcNativePreview]
         var anchorOnlyChats: Set<Int>
         var silentFallbacks: [Int: SilentFallback]
         var silentFreshCounts: [Int: Int]
@@ -594,7 +648,7 @@ final class ChatListStore {
     /// and collects unseen verified silent packs in the recent window so they can be marked seen without clearing real unread messages.
     /// Returns nil on RPC failure so a transient read error is never cached as an empty preview.
     private func previousVisibleSummary(
-        in chatId: Int, before tailMessage: ChatMessage
+        in chatId: Int, before tailMessage: ChatMessage, isAcceptedChat: Bool
     ) async -> (fallback: SilentFallback, verifiedUnseenSilentIds: [Int], freshSilentCount: Int)? {
         guard let ids = try? await client.request("get_message_ids", [accountId, chatId, 0, 0], as: [Int].self) else {
             return nil
@@ -617,7 +671,8 @@ final class ChatListStore {
             return (
                 SilentFallback(
                     summaryText1: "", summaryText2: "", summaryStatus: 0, lastUpdated: nil,
-                    mediaPreview: nil, isAnchorOnly: true, unacknowledgedFreshCount: freshSilentCount),
+                    mediaPreview: nil, nativePreview: nil, trackedWebxdcMessageId: nil,
+                    isAnchorOnly: true, unacknowledgedFreshCount: freshSilentCount),
                 verifiedUnseenSilentIds, freshSilentCount
             )
         }
@@ -653,7 +708,8 @@ final class ChatListStore {
             return (
                 SilentFallback(
                     summaryText1: "", summaryText2: "", summaryStatus: 0, lastUpdated: nil,
-                    mediaPreview: nil, isAnchorOnly: allEarlier.count <= 16 && !sawIncomplete,
+                    mediaPreview: nil, nativePreview: nil, trackedWebxdcMessageId: nil,
+                    isAnchorOnly: allEarlier.count <= 16 && !sawIncomplete,
                     unacknowledgedFreshCount: freshSilentCount),
                 verifiedUnseenSilentIds, freshSilentCount
             )
@@ -666,23 +722,43 @@ final class ChatListStore {
         let lastUpdated: Int64? = message.timestamp > 0 ? Int64(message.timestamp) * 1000 : nil
         let summary2: String
         let mediaPreview: ChatListMediaPreview?
+        let nativePreview: WebxdcNativePreview?
+        let trackedWebxdcMessageId: Int?
         if message.isLocation, rawSummary.isEmpty {
             summary2 = String(localized: "Location")
             mediaPreview = nil
+            nativePreview = nil
+            trackedWebxdcMessageId = nil
         } else if let sticker = message.stickerSummary() {
             summary2 = sticker
             mediaPreview = nil
+            nativePreview = nil
+            trackedWebxdcMessageId = nil
         } else if let media = ChatListMediaSummary.preview(for: message, coreSummary: rawSummary) {
             summary2 = media.text
             mediaPreview = media.media
+            nativePreview = nil
+            trackedWebxdcMessageId = nil
+        } else if message.viewType == "Webxdc",
+            let native = await WebxdcNativeSummary.resolve(
+                message: message, coreSummary: rawSummary, accountId: accountId,
+                isOneToOneChat: true, isAcceptedChat: isAcceptedChat, client: client)
+        {
+            summary2 = native.rowText
+            mediaPreview = nil
+            nativePreview = native
+            trackedWebxdcMessageId = message.id
         } else {
             summary2 = rawSummary
             mediaPreview = nil
+            nativePreview = nil
+            trackedWebxdcMessageId = nil
         }
         return (
             SilentFallback(
                 summaryText1: summary1, summaryText2: summary2, summaryStatus: summaryStatus,
-                lastUpdated: lastUpdated, mediaPreview: mediaPreview, isAnchorOnly: false,
+                lastUpdated: lastUpdated, mediaPreview: mediaPreview, nativePreview: nativePreview,
+                trackedWebxdcMessageId: trackedWebxdcMessageId, isAnchorOnly: false,
                 unacknowledgedFreshCount: freshSilentCount),
             verifiedUnseenSilentIds, freshSilentCount
         )
@@ -691,7 +767,7 @@ final class ChatListStore {
     private func enrichSummaries(
         for chats: [ChatListItem], messageTypes: [Int: String], warmLimit: Int = 0
     ) async -> EnrichedSummaries {
-        var candidates: [(chatId: Int, messageId: Int, coreSummary: String, isEmpty: Bool, isSingle: Bool)] = []
+        var candidates: [(chatId: Int, messageId: Int, coreSummary: String, isEmpty: Bool, isSingle: Bool, isAccepted: Bool)] = []
         for chat in chats where chat.summaryStatus != 19 {  // not a draft
             guard let msgId = chat.lastMessageId else { continue }
             let isEmpty = chat.summaryText2.isEmpty
@@ -705,13 +781,20 @@ final class ChatListStore {
             if isEmpty || isSilentCandidate || isAuxCommandCandidate
                 || StickerSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
                 || ChatListMediaSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
+                || WebxdcNativeSummary.isCandidate(chat.summaryText2, lastMessageType: msgType)
             {
-                candidates.append((chat.id, msgId, chat.summaryText2, isEmpty, chat.chatType == "Single"))
+                let isOneToOneOrSubbot =
+                    chat.chatType == "Single"
+                    || (chat.chatType == "Group"
+                        && BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chat.id))
+                candidates.append(
+                    (chat.id, msgId, chat.summaryText2, isEmpty, isOneToOneOrSubbot, !chat.isContactRequest))
             }
         }
         guard !candidates.isEmpty else {
             return EnrichedSummaries(
-                texts: [:], previews: [:], anchorOnlyChats: [], silentFallbacks: [:], silentFreshCounts: [:])
+                texts: [:], previews: [:], nativePreviews: [:], anchorOnlyChats: [],
+                silentFallbacks: [:], silentFreshCounts: [:])
         }
 
         var missing: [Int] = []
@@ -730,12 +813,14 @@ final class ChatListStore {
 
         var provisional: [Int: SilentFallback] = [:]
         var silentFreshCounts: [Int: Int] = [:]
+        var needsFollowUpRefresh = false
         if !missing.isEmpty {
             let uniqueMissing = Array(Set(missing))
             // A failed read leaves those previews as core gave them without caching the failure.
             if let messages = try? await client.getMessages(accountId: accountId, messageIds: uniqueMissing) {
                 let emptyIds = Set(candidates.filter(\.isEmpty).map(\.messageId))
                 let singleIds = Set(candidates.filter(\.isSingle).map(\.messageId))
+                let acceptedIds = Set(candidates.filter(\.isAccepted).map(\.messageId))
                 let chatNames = Dictionary(chats.map { ($0.id, $0.name) }, uniquingKeysWith: { _, last in last })
                 for (msgId, result) in messages {
                     guard case .message(let message) = result else { continue }
@@ -760,7 +845,10 @@ final class ChatListStore {
                     }
                     if failedBotCheck { continue }
                     if isHiddenSilent {
-                        if let resolved = await previousVisibleSummary(in: message.chatId, before: message) {
+                        let startGlobalRev = globalWebxdcStatusRevision
+                        if let resolved = await previousVisibleSummary(
+                            in: message.chatId, before: message, isAcceptedChat: acceptedIds.contains(msgId))
+                        {
                             if resolved.freshSilentCount > 0 {
                                 silentFreshCounts[message.chatId, default: 0] += resolved.freshSilentCount
                             }
@@ -772,18 +860,34 @@ final class ChatListStore {
                                 summaryStatus: resolved.fallback.summaryStatus,
                                 lastUpdated: resolved.fallback.lastUpdated,
                                 mediaPreview: resolved.fallback.mediaPreview,
+                                nativePreview: resolved.fallback.nativePreview,
+                                trackedWebxdcMessageId: resolved.fallback.trackedWebxdcMessageId,
                                 isAnchorOnly: resolved.fallback.isAnchorOnly,
                                 unacknowledgedFreshCount: resolved.freshSilentCount)
                             if message.isPendingWebxdcPreMessage {
                                 // Pending pre-message: keep provisional so completion re-evaluates the real archive.
                                 provisional[msgId] = storedFallback
+                            } else if let depId = storedFallback.trackedWebxdcMessageId,
+                                globalWebxdcStatusRevision != startGlobalRev
+                            {
+                                // A status update landed mid-resolve: show this frame provisionally and re-resolve.
+                                provisional[msgId] = storedFallback
+                                registerWebxdcDependency(
+                                    webxdcMessageId: depId, chatId: message.chatId, cacheKey: msgId)
+                                needsFollowUpRefresh = true
                             } else {
                                 summaryCache[msgId] = CachedSummary(
                                     coreSummary: coreSummary, text: storedFallback.summaryText2,
                                     mediaPreview: storedFallback.mediaPreview,
+                                    nativePreview: storedFallback.nativePreview,
+                                    trackedWebxdcMessageId: storedFallback.trackedWebxdcMessageId,
                                     refusedCheckPath: nil, isAnchorOnly: storedFallback.isAnchorOnly,
                                     silentFallback: storedFallback)
                                 silentFallbackByChat[message.chatId] = msgId
+                                if let depId = storedFallback.trackedWebxdcMessageId {
+                                    registerWebxdcDependency(
+                                        webxdcMessageId: depId, chatId: message.chatId, cacheKey: msgId)
+                                }
                             }
                         }
                     } else if singleIds.contains(msgId),
@@ -796,26 +900,59 @@ final class ChatListStore {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary,
                             text: LivePresence.serviceText(isOutgoing: message.isOutgoing, peerName: peerName),
-                            mediaPreview: nil, refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
+                            mediaPreview: nil, nativePreview: nil, trackedWebxdcMessageId: nil,
+                            refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
                     } else if message.isLocation, emptyIds.contains(msgId) {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary, text: String(localized: "Location"), mediaPreview: nil,
+                            nativePreview: nil, trackedWebxdcMessageId: nil,
                             refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
                     } else if let sticker = message.stickerSummary() {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary, text: sticker, mediaPreview: nil,
+                            nativePreview: nil, trackedWebxdcMessageId: nil,
                             refusedCheckPath: message.isLottieSticker ? message.file : nil, isAnchorOnly: false,
                             silentFallback: nil)
                     } else if let media = ChatListMediaSummary.preview(for: message, coreSummary: coreSummary) {
                         summaryCache[msgId] = CachedSummary(
                             coreSummary: coreSummary, text: media.text, mediaPreview: media.media,
+                            nativePreview: nil, trackedWebxdcMessageId: nil,
                             refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
                     } else if ChatListMediaSummary.isPendingDownload(message) {
-                        // Attachment still downloading or not fetched yet: re-check once it arrives.
+                        // Must stay ahead of `WebxdcNativeSummary.resolve` so undownloaded `.xdc` files are never cached nil.
+                    } else if message.viewType == "Webxdc" {
+                        let startRev = webxdcStatusRevision[msgId] ?? 0
+                        let startGlobalRev = globalWebxdcStatusRevision
+                        registerWebxdcDependency(webxdcMessageId: msgId, chatId: message.chatId, cacheKey: msgId)
+                        if let native = await WebxdcNativeSummary.resolve(
+                            message: message, coreSummary: coreSummary, accountId: accountId,
+                            isOneToOneChat: singleIds.contains(msgId), isAcceptedChat: acceptedIds.contains(msgId),
+                            client: client)
+                        {
+                            let changedMidResolve =
+                                (webxdcStatusRevision[msgId] ?? 0) != startRev
+                                || globalWebxdcStatusRevision != startGlobalRev
+                            if changedMidResolve {
+                                dirty?.insert(message.chatId)
+                                needsFollowUpRefresh = true
+                            } else {
+                                summaryCache[msgId] = CachedSummary(
+                                    coreSummary: coreSummary, text: native.rowText, mediaPreview: nil,
+                                    nativePreview: native, trackedWebxdcMessageId: msgId,
+                                    refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
+                            }
+                        } else {
+                            webxdcSummaryDependencies.removeValue(forKey: msgId)
+                            summaryCache[msgId] = CachedSummary(
+                                coreSummary: coreSummary, text: nil, mediaPreview: nil,
+                                nativePreview: nil, trackedWebxdcMessageId: nil,
+                                refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
+                        }
                     } else {
                         summaryCache[msgId] = CachedSummary(
-                            coreSummary: coreSummary, text: nil, mediaPreview: nil, refusedCheckPath: nil,
-                            isAnchorOnly: false, silentFallback: nil)
+                            coreSummary: coreSummary, text: nil, mediaPreview: nil,
+                            nativePreview: nil, trackedWebxdcMessageId: nil,
+                            refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
                     }
                 }
             }
@@ -823,6 +960,7 @@ final class ChatListStore {
 
         var patches: [Int: String] = [:]
         var previews: [Int: ChatListMediaPreview] = [:]
+        var nativePreviews: [Int: WebxdcNativePreview] = [:]
         var anchorOnlyChats: Set<Int> = []
         var silentFallbacks: [Int: SilentFallback] = [:]
         for candidate in candidates {
@@ -830,6 +968,7 @@ final class ChatListStore {
                 patches[candidate.chatId] = pending.summaryText2
                 silentFallbacks[candidate.chatId] = pending
                 if let media = pending.mediaPreview { previews[candidate.chatId] = media }
+                if let native = pending.nativePreview { nativePreviews[candidate.chatId] = native }
                 if pending.isAnchorOnly { anchorOnlyChats.insert(candidate.chatId) }
                 continue
             }
@@ -837,6 +976,7 @@ final class ChatListStore {
             if let text = cached.text { patches[candidate.chatId] = text }
             if let fallback = cached.silentFallback { silentFallbacks[candidate.chatId] = fallback }
             if let media = cached.mediaPreview { previews[candidate.chatId] = media }
+            if let native = cached.nativePreview { nativePreviews[candidate.chatId] = native }
             if cached.isAnchorOnly { anchorOnlyChats.insert(candidate.chatId) }
         }
 
@@ -851,9 +991,20 @@ final class ChatListStore {
                 await Self.warmThumbnails(uncached)
             }
         }
+        if needsFollowUpRefresh {
+            Task { @MainActor [weak self] in self?.refresh() }
+        }
         return EnrichedSummaries(
-            texts: patches, previews: previews, anchorOnlyChats: anchorOnlyChats,
+            texts: patches, previews: previews, nativePreviews: nativePreviews, anchorOnlyChats: anchorOnlyChats,
             silentFallbacks: silentFallbacks, silentFreshCounts: silentFreshCounts)
+    }
+
+    private func registerWebxdcDependency(webxdcMessageId: Int, chatId: Int, cacheKey: Int) {
+        var list = webxdcSummaryDependencies[webxdcMessageId] ?? []
+        if !list.contains(where: { $0.chatId == chatId && $0.cacheKey == cacheKey }) {
+            list.append((chatId: chatId, cacheKey: cacheKey))
+            webxdcSummaryDependencies[webxdcMessageId] = list
+        }
     }
 
     private static func warmThumbnails(_ previews: [ChatListMediaPreview]) async {
@@ -905,17 +1056,18 @@ final class ChatListStore {
     private func archivedItems(
         cached: [Int: ChatListSearch.SearchEntry]
     ) async throws -> (
-        chats: [ChatListItem], previews: [Int: ChatListMediaPreview], entries: [Int: ChatListSearch.SearchEntry]
+        chats: [ChatListItem], previews: [Int: ChatListMediaPreview], nativePreviews: [Int: WebxdcNativePreview],
+        entries: [Int: ChatListSearch.SearchEntry]
     ) {
         let ids = try await client.getChatlistEntries(accountId: accountId, listFlags: 0x01)
-        guard !ids.isEmpty else { return ([], [:], [:]) }
+        guard !ids.isEmpty else { return ([], [:], [:], [:]) }
         let entries = try await items(for: ids, cached: cached)
         let chats = ids.compactMap { entries[$0]?.item }
         let enriched = await enrichSummaries(for: chats, messageTypes: entries.compactMapValues(\.lastMessageType))
         guard
             !enriched.texts.isEmpty || !enriched.anchorOnlyChats.isEmpty
                 || !enriched.silentFallbacks.isEmpty || !enriched.silentFreshCounts.isEmpty
-        else { return (chats, enriched.previews, entries) }
+        else { return (chats, enriched.previews, enriched.nativePreviews, entries) }
         var reordered = false
         let updated = chats.map { chat in
             guard let patched = Self.applyingEnrichedSummary(chat, enriched: enriched) else { return chat }
@@ -931,7 +1083,7 @@ final class ChatListStore {
                 return lhs.offset < rhs.offset
             }.map(\.element)
             : updated
-        return (ordered, enriched.previews, entries)
+        return (ordered, enriched.previews, enriched.nativePreviews, entries)
     }
 
     /// Takes a chat out of the list at once, so a full swipe doesn't snap the row back while core works.

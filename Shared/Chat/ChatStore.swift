@@ -835,8 +835,16 @@ final class ChatStore {
         if let placeholder = ChatMessage.pending(
             id: pendingId, chatId: chatId, text: text, replyingTo: mode?.quoted,
             quotedText: mode?.quoted.map { quoted in
-                quoted.quotedText(
+                let trust = WebxdcNativeTrust.Context(
+                    isOutgoing: quoted.isOutgoing,
+                    isOneToOneChat: chat?.chatType == "Single" || isSubbotChat,
+                    isPeerBot: peer?.isBot == true || isSubbotChat,
+                    isAcceptedChat: chat?.isContactRequest == false)
+                let nativeSummary = WebxdcNativeSummary.cachedPlainText(
+                    for: quoted, accountId: accountId, trustContext: trust)
+                return quoted.quotedText(
                     appName: WebxdcStore.shared.info(accountId: accountId, messageId: quoted.id)?.name,
+                    nativeSummary: nativeSummary,
                     contactName: vcards[quoted.id]?.contacts.first?.displayName, call: calls[quoted.id])
             },
             fragment: fragment, image: image)
@@ -2451,7 +2459,9 @@ extension ChatMessage {
     /// The quote core writes for this message, so the sending row shows what the sent one will: its text, or for a
     /// message without text core's summary, such as "📷 Image". `appName`, `contactName` and `call`: a webxdc app's
     /// name, a shared contact's name and how a call went, when known.
-    func quotedText(appName: String? = nil, contactName: String? = nil, call: CallInfo? = nil) -> String {
+    func quotedText(
+        appName: String? = nil, nativeSummary: String? = nil, contactName: String? = nil, call: CallInfo? = nil
+    ) -> String {
         guard text.isEmpty else { return text }
         let summary: String? =
             switch viewType {
@@ -2462,7 +2472,7 @@ extension ChatMessage {
             case "Voice": "🎤 " + stock(7)
             case "Audio": "🎵 " + (fileName ?? stock(11))
             case "File": "📎 " + (fileName ?? stock(12))
-            case "Webxdc": appName.map { "📱 " + $0 }
+            case "Webxdc": nativeSummary ?? appName.map { "📱 " + $0 }
             case "Vcard": contactName.map { "👤 " + $0 }
             case "Call": callSummary(call)
             case "Text" where systemMessageType == "LocationOnly": stock(66)

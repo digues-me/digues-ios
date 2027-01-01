@@ -65,6 +65,8 @@ import SwiftUI
     var jumpToQuote: (MessageQuote) -> Void = { _ in }
     /// True when a reply quote's thumbnail belongs to a spoiler message (or could not be verified safe).
     var isQuoteSpoiler: (MessageQuote) -> Bool = { _ in false }
+    /// Clean localized summary for a quoted native WebXDC card (replaces core's `"📱 <app>"` in quote boxes).
+    var quoteNativeSummary: (MessageQuote) -> String? = { _ in nil }
     /// Downloads a partially fetched message (downloadState "Available").
     var download: (ChatMessage) -> Void = { _ in }
     /// Auto-downloads visible and upcoming `Available` media in the open chat.

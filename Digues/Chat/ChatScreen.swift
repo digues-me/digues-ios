@@ -1780,6 +1780,19 @@ private struct ChatScreenContent: View {
             if let loaded = store.messages.first(where: { $0.id == id }) { return loaded.isSpoiler }
             return true
         }
+        actions.quoteNativeSummary = { [weak store] quote in
+            guard WebxdcNativeSummary.isCandidate(quote.text),
+                let id = quote.messageId,
+                let store,
+                let message = store.messages.first(where: { $0.id == id })
+            else { return nil }
+            let trust = WebxdcNativeTrust.Context(
+                isOutgoing: message.isOutgoing,
+                isOneToOneChat: store.chat?.chatType == "Single" || store.isSubbotChat,
+                isPeerBot: store.peer?.isBot == true || store.isSubbotChat,
+                isAcceptedChat: store.chat?.isContactRequest == false)
+            return WebxdcNativeSummary.cachedPlainText(for: message, accountId: store.accountId, trustContext: trust)
+        }
         actions.jumpToQuote = { [weak store, model, navigationTask] quote in
             guard let messageId = quote.messageId else { return }
             DiguesHaptics.tap()
@@ -2410,7 +2423,14 @@ private struct ChatTopBarsView: View {
             let pins = store.pinned
             if let index = PinnedCycle.shown(pinnedShown, in: pins.map(\.id)) {
                 let message = pins[index]
-                ChatPinnedBar(message: message, number: index + 1, count: pins.count) {
+                let trust = WebxdcNativeTrust.Context(
+                    isOutgoing: message.isOutgoing,
+                    isOneToOneChat: store.chat?.chatType == "Single" || store.isSubbotChat,
+                    isPeerBot: store.peer?.isBot == true || store.isSubbotChat,
+                    isAcceptedChat: store.chat?.isContactRequest == false)
+                let nativeSummary = WebxdcNativeSummary.cachedPlainText(
+                    for: message, accountId: store.accountId, trustContext: trust)
+                ChatPinnedBar(message: message, nativeSummary: nativeSummary, number: index + 1, count: pins.count) {
                     DiguesHaptics.tap()
                     jumpTarget = message.id
                     pinnedShown = PinnedCycle.previous(index).map { pins[$0].id }
@@ -2704,6 +2724,7 @@ private struct ChatHistoryErrorBar: View {
 /// Pinned-message panel: a glass capsule with an accent rule, "Pinned Message" and the text.
 private struct ChatPinnedBar: View {
     let message: ChatMessage
+    let nativeSummary: String?
     /// Its place among the pins, oldest first.
     let number: Int
     let count: Int
@@ -2712,7 +2733,8 @@ private struct ChatPinnedBar: View {
 
     var body: some View {
         let cleans = !message.isOutgoing && UserDefaults.standard.bool(forKey: PastedLinkCleaner.receivedKey)
-        let summary = PastedLinkCleaner.cleanedShown(message.pinnedSummary, enabled: cleans) ?? message.pinnedSummary
+        let rawSummary = nativeSummary ?? message.pinnedSummary
+        let summary = PastedLinkCleaner.cleanedShown(rawSummary, enabled: cleans) ?? rawSummary
         Button(action: onTap) {
             HStack(spacing: 10) {
                 Image(systemName: "pin.fill")

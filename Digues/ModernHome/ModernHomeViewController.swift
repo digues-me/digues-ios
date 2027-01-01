@@ -593,6 +593,7 @@ final class ModernHomeViewController: UIViewController {
                     _ = store.archivedChats
                     _ = store.archivedTop
                     _ = store.mediaPreviews
+                    _ = store.nativePreviews
                     _ = store.connection
                     _ = store.isLoaded
                     _ = store.error
@@ -852,6 +853,7 @@ final class ModernHomeViewController: UIViewController {
         let env = swiftUIEnvironment
         let tagsProvider: (ChatListItem) -> [ChatFolder] = { [folderStore] item in folderStore.tags(for: item) }
         let mediaProvider: (ChatListItem) -> ChatListMediaPreview? = { [store] item in store.mediaPreviews[item.id] }
+        let nativeProvider: (ChatListItem) -> WebxdcNativePreview? = { [store] item in store.nativePreviews[item.id] }
 
         if hasFolders {
             if let single = singleController {
@@ -885,6 +887,7 @@ final class ModernHomeViewController: UIViewController {
                 isEditing: isSelecting,
                 tagsProvider: tagsProvider,
                 mediaPreviewProvider: mediaProvider,
+                nativePreviewProvider: nativeProvider,
                 silentRevision: silentRevision,
                 selection: selectedRowIds,
                 onSelectionChange: { [weak self] newSelection in
@@ -937,6 +940,7 @@ final class ModernHomeViewController: UIViewController {
                 theme: currentTheme,
                 tagsProvider: tagsProvider,
                 mediaPreviewProvider: mediaProvider,
+                nativePreviewProvider: nativeProvider,
                 silentRevision: silentRevision
             )
             single.setEditing(isSelecting, selection: selectedRowIds)

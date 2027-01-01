@@ -103,6 +103,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         isEditing: Bool,
         tagsProvider: @escaping (ChatListItem) -> [ChatFolder],
         mediaPreviewProvider: @escaping (ChatListItem) -> ChatListMediaPreview? = { _ in nil },
+        nativePreviewProvider: @escaping (ChatListItem) -> WebxdcNativePreview? = { _ in nil },
         swipeResetToken: Int = 0,
         silentRevision: Int = 0,
         selection: Set<String>,
@@ -169,6 +170,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
                 theme: environment.diguesTheme,
                 tagsProvider: tagsProvider,
                 mediaPreviewProvider: mediaPreviewProvider,
+                nativePreviewProvider: nativePreviewProvider,
                 silentRevision: silentRevision
             )
             child.setEditing(isEditing, selection: selection)
