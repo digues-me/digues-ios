@@ -1056,38 +1056,39 @@ struct PeerInfoScreen: View {
                 } else {
                     String(localized: "On")
                 }
+            let separatorInset = 16 + DiguesMetrics.List.settingsIconSize + 12
             settingsCardContainer {
                 if showsNotifications {
-                    settingsRow("Notifications", value: notificationValue) {
+                    settingsRow("Notifications", icon: "bell.badge.fill", color: .red, value: notificationValue) {
                         router?.push(ChatNotificationsView(store: store, chatStore: chatStore))
                     }
                 }
                 if let timer {
                     if showsNotifications {
-                        Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                        Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, separatorInset)
                     }
-                    settingsRow("Disappearing Messages", value: DisappearingTimer.label(timer)) {
+                    settingsRow("Disappearing Messages", icon: "timer", color: .orange, value: DisappearingTimer.label(timer)) {
                         router?.push(DisappearingMessagesView(store: store, events: session.events))
                     }
                 }
                 if showsNotifications || timer != nil {
-                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, separatorInset)
                 }
                 lockChatRow
                 if showsLiveStatus {
-                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
+                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, separatorInset)
                     liveStatusRow
                 }
                 if showsEncryption {
-                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, 16)
-                    settingsRow("Encryption", value: "") {
+                    Rectangle().fill(theme.list.separator).frame(height: 1 / 3).padding(.leading, separatorInset)
+                    settingsRow("Encryption", icon: "checkmark.shield.fill", color: .teal, value: "") {
                         showEncryption()
                     }
                 }
             }
         } else if sharedGroupsPeer != nil {
             settingsCardContainer {
-                settingsRow("Encryption", value: "") {
+                settingsRow("Encryption", icon: "checkmark.shield.fill", color: .teal, value: "") {
                     showEncryption()
                 }
             }
@@ -1150,7 +1151,10 @@ struct PeerInfoScreen: View {
                 }
             )
         ) {
-            SettingsRowText(title: Text("Live Status"), detail: Text(liveStatusDetail))
+            HStack(spacing: 12) {
+                SettingsIconBadge(systemName: "dot.radiowaves.left.and.right", color: .green)
+                SettingsRowText(title: Text("Live Status"), detail: Text(liveStatusDetail))
+            }
         }
         .tint(theme.list.switchOn)
         .disabled(togglingLiveStatus || (ephemeralActive && !liveStatusEnabled))
@@ -1194,7 +1198,10 @@ struct PeerInfoScreen: View {
                 set: { toggleLock($0) }
             )
         ) {
-            SettingsRowText("Lock Chat", detail: "Require Face ID or passcode and hide messages in the chat list")
+            HStack(spacing: 12) {
+                SettingsIconBadge(systemName: "lock.fill", color: .blue)
+                SettingsRowText("Lock Chat", detail: "Require Face ID or passcode and hide messages in the chat list")
+            }
         }
         .tint(theme.list.switchOn)
         .disabled(togglingLock)
@@ -1221,12 +1228,17 @@ struct PeerInfoScreen: View {
         }
     }
 
-    private func settingsRow(_ title: LocalizedStringKey, value: String, action: @escaping () -> Void) -> some View {
+    private func settingsRow(
+        _ title: LocalizedStringKey, icon: String, color: SettingsIconColor, value: String, action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
+                SettingsIconBadge(systemName: icon, color: color)
                 Text(title).font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
                 Spacer(minLength: 0)
-                Text(value).font(DiguesTypography.listRowDetail).foregroundStyle(theme.list.secondaryText)
+                if !value.isEmpty {
+                    Text(value).font(DiguesTypography.listRowDetail).foregroundStyle(theme.list.secondaryText)
+                }
                 Image(systemName: "chevron.right")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(theme.list.secondaryText.opacity(0.6))

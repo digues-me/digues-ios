@@ -32,6 +32,24 @@ enum StorageKind: CaseIterable {
         case .apps: \.apps
         }
     }
+
+    var icon: String {
+        switch self {
+        case .media: "photo.on.rectangle.angled"
+        case .audio: "waveform"
+        case .files: "doc.fill"
+        case .apps: "square.grid.2x2.fill"
+        }
+    }
+
+    var iconColor: SettingsIconColor {
+        switch self {
+        case .media: .blue
+        case .audio: .purple
+        case .files: .orange
+        case .apps: .teal
+        }
+    }
 }
 
 /// One file on this iPhone and every message that shares it: core stores a forwarded file once.

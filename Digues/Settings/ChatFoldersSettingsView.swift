@@ -110,11 +110,19 @@ struct ChatFoldersSettingsView: View {
             Button {
                 editorTarget = .create
             } label: {
-                Text("Create a Folder")
-                    .font(DiguesTypography.listRowTitle)
-                    .foregroundStyle(theme.accent)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .contentShape(Rectangle())
+                Label {
+                    Text("Create a Folder")
+                        .font(DiguesTypography.listRowTitle)
+                        .foregroundStyle(theme.accent)
+                } icon: {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 20))
+                        .foregroundStyle(theme.accent)
+                        .frame(width: DiguesMetrics.List.settingsIconSize)
+                }
+                .labelStyle(.settingsRow)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .deleteDisabled(true)
@@ -143,10 +151,15 @@ struct ChatFoldersSettingsView: View {
     private func folderRow(for tab: ChatFolderTabId) -> some View {
         switch tab {
         case .allChats:
-            Text("All Chats")
-                .font(DiguesTypography.listRowTitle)
-                .foregroundStyle(theme.list.primaryText)
-                .deleteDisabled(true)
+            Label {
+                Text("All Chats")
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            } icon: {
+                SettingsIconBadge(systemName: "tray.full.fill", color: .blue)
+            }
+            .labelStyle(.settingsRow)
+            .deleteDisabled(true)
         case .folder(let id):
             if let folder = folderStore.folder(id: id) {
                 Button {
@@ -154,17 +167,19 @@ struct ChatFoldersSettingsView: View {
                     editorTarget = .edit(folder)
                 } label: {
                     HStack(spacing: 10) {
-                        Text(folder.title)
-                            .font(DiguesTypography.listRowTitle)
-                            .foregroundStyle(theme.list.primaryText)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        if let color = folder.color {
-                            Circle()
-                                .fill(color.color(isDark: theme.isDark))
-                                .frame(width: 20, height: 20)
-                                .accessibilityHidden(true)
+                        Label {
+                            Text(folder.title)
+                                .font(DiguesTypography.listRowTitle)
+                                .foregroundStyle(theme.list.primaryText)
+                                .lineLimit(1)
+                        } icon: {
+                            SettingsIconBadge(
+                                systemName: "folder.fill",
+                                background: folder.color.map { $0.color(isDark: theme.isDark) }
+                                    ?? SettingsIconColor.cyan.color)
                         }
+                        .labelStyle(.settingsRow)
+                        Spacer(minLength: 8)
                         if !editMode.isEditing {
                             Image(systemName: "chevron.forward")
                                 .font(.footnote.weight(.semibold))

@@ -34,7 +34,12 @@ struct StickerSettingsView: View {
         List(selection: $selection) {
             Section {
                 Toggle(isOn: $largeEmoji) {
-                    SettingsRowText("Large Emoji", detail: "Show emoji-only messages bigger")
+                    Label {
+                        SettingsRowText("Large Emoji", detail: "Show emoji-only messages bigger")
+                    } icon: {
+                        SettingsIconBadge(systemName: "face.smiling.fill", color: .orange)
+                    }
+                    .labelStyle(.settingsRow)
                 }
                 .tint(theme.list.switchOn)
                 Group {
@@ -96,9 +101,20 @@ struct StickerSettingsView: View {
                 }
                 .onMove { library.movePacks(fromOffsets: $0, toOffset: $1) }
                 if !editMode.isEditing {
-                    Button("Import Stickers…") { importing = true }
-                        .font(DiguesTypography.listRowTitle)
+                    Button {
+                        importing = true
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "square.and.arrow.down")
+                                .font(.system(size: 20))
+                                .frame(width: 36)
+                                .accessibilityHidden(true)
+                            Text("Import Stickers…")
+                                .font(DiguesTypography.listRowTitle)
+                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                        }
                         .foregroundStyle(theme.accent)
+                    }
                 }
             } header: {
                 Text("My Stickers")
@@ -292,13 +308,14 @@ struct StickerSettingsView: View {
             quickReactionEnabled
             ? (quickReactionEmoji.isEmpty ? ReactionUsage.quickDefault : quickReactionEmoji)
             : String(localized: "Off")
-        return SettingsValueRow(title: "Quick Reaction", value: value)
+        return SettingsRow(title: "Quick Reaction", icon: "heart.fill", color: .red, detail: value)
     }
 
     private var animatedEmojiRow: some View {
         let name = library.animatedEmojiPack
-        return SettingsValueRow(
-            title: "Animated Emoji", value: largeEmoji ? name ?? String(localized: "Off") : String(localized: "Off"))
+        return SettingsRow(
+            title: "Animated Emoji", icon: "sparkles", color: .purple,
+            detail: largeEmoji ? name ?? String(localized: "Off") : String(localized: "Off"))
     }
 
     private func row(_ pack: StickerPack) -> some View {

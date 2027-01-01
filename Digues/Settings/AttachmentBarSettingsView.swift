@@ -19,13 +19,15 @@ struct AttachmentBarSettingsView: View {
                         TabNavigationLink {
                             AttachmentBarEntryView(client: client, accountId: accountId, entryId: entry.id)
                         } label: {
-                            HStack(spacing: 12) {
-                                AttachmentBarEntryIcon(entry: entry, isOn: true).foregroundStyle(theme.accent)
+                            Label {
                                 Text(verbatim: entry.displayName)
                                     .font(DiguesTypography.listRowTitle)
                                     .foregroundStyle(theme.list.primaryText)
                                     .lineLimit(1)
+                            } icon: {
+                                AttachmentBarEntryIcon(entry: entry, isOn: true).foregroundStyle(theme.accent)
                             }
+                            .labelStyle(.settingsRow)
                         }
                     }
                     .onDelete { bar.remove(atOffsets: $0) }
@@ -35,8 +37,17 @@ struct AttachmentBarSettingsView: View {
                     TabNavigationLink {
                         AttachmentBarAddView(client: client, accountId: accountId)
                     } label: {
-                        Text("Add App").font(DiguesTypography.listRowTitle)
-                            .foregroundStyle(isFull ? theme.list.secondaryText : theme.accent)
+                        Label {
+                            Text("Add App")
+                                .font(DiguesTypography.listRowTitle)
+                                .foregroundStyle(isFull ? theme.list.secondaryText : theme.accent)
+                        } icon: {
+                            Image(systemName: "plus")
+                                .font(.system(size: 20))
+                                .foregroundStyle(isFull ? theme.list.secondaryText : theme.accent)
+                                .frame(width: DiguesMetrics.List.settingsIconSize)
+                        }
+                        .labelStyle(.settingsRow)
                     }
                     .disabled(isFull)
                 } footer: {
@@ -46,7 +57,8 @@ struct AttachmentBarSettingsView: View {
                     TabNavigationLink {
                         AppCatalogSettingsView(client: client, accountId: accountId)
                     } label: {
-                        SettingsValueRow(title: "App Catalog", value: appCatalogValue)
+                        SettingsRow(
+                            title: "App Catalog", icon: "square.grid.2x2.fill", color: .indigo, detail: appCatalogValue)
                     }
                 }
                 Section {

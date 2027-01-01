@@ -170,9 +170,10 @@ struct DataStorageView: View {
                     TabNavigationLink {
                         StorageView(settings: settings)
                     } label: {
-                        SettingsValueRow(
-                            title: "Storage",
-                            value: settings.usage.map { $0.total.formatted(.byteCount(style: .file, spellsOutZero: false)) } ?? ""
+                        SettingsRow(
+                            title: "Storage", icon: "internaldrive.fill", color: .blue,
+                            detail: settings.usage.map { $0.total.formatted(.byteCount(style: .file, spellsOutZero: false)) }
+                                ?? ""
                         )
                     }
                 }
@@ -186,12 +187,22 @@ struct DataStorageView: View {
                             footer: "Messages over the limit show a download button", error: { settings.error }
                         ) { value in Task { await settings.setDownloadLimit(value) } }
                     } label: {
-                        SettingsValueRow(
-                            title: "Auto-Download",
-                            value: settings.downloadLimit.map(DataStorageSettings.downloadLimitTitle) ?? "")
+                        SettingsRow(
+                            title: "Auto-Download", icon: "arrow.down.circle.fill", color: .green,
+                            detail: settings.downloadLimit.map(DataStorageSettings.downloadLimitTitle) ?? "")
                     }
                     .disabled(settings.downloadLimit == nil)
-                    Toggle("Auto-download in open chats", isOn: $autoDownloadInOpenChats)
+                    Toggle(isOn: $autoDownloadInOpenChats) {
+                        Label {
+                            Text("Auto-download in open chats")
+                                .font(DiguesTypography.listRowTitle)
+                                .foregroundStyle(theme.list.primaryText)
+                        } icon: {
+                            SettingsIconBadge(systemName: "arrow.down.doc.fill", color: .cyan)
+                        }
+                        .labelStyle(.settingsRow)
+                    }
+                    .tint(theme.list.switchOn)
                 } header: {
                     Text("Downloads")
                 } footer: {
@@ -208,8 +219,9 @@ struct DataStorageView: View {
                             error: { settings.error }
                         ) { value in Task { await settings.setMediaQuality(value) } }
                     } label: {
-                        SettingsValueRow(
-                            title: "Media Quality", value: settings.mediaQuality.map(DataStorageSettings.mediaQualityTitle) ?? "")
+                        SettingsRow(
+                            title: "Media Quality", icon: "photo.fill", color: .orange,
+                            detail: settings.mediaQuality.map(DataStorageSettings.mediaQualityTitle) ?? "")
                     }
                     .disabled(settings.mediaQuality == nil)
                 } header: {
@@ -382,10 +394,10 @@ struct StorageView: View {
                         TabNavigationLink {
                             StorageItemsView(settings: settings, kind: kind)
                         } label: {
-                            row(kind.title, kind.usage)
+                            row(kind.title, kind.usage, icon: kind.icon, color: kind.iconColor)
                         }
                     }
-                    row("Messages", \.messages)
+                    row("Messages", \.messages, icon: "bubble.left.and.bubble.right.fill", color: .green)
                 } header: {
                     Text("On This iPhone")
                 } footer: {
@@ -399,7 +411,7 @@ struct StorageView: View {
                     }
                 }
                 Section {
-                    row("Cache", \.cache)
+                    row("Cache", \.cache, icon: "archivebox.fill", color: .gray)
                     Button {
                         clearing = true
                         Task {
@@ -410,7 +422,14 @@ struct StorageView: View {
                             clearing = false
                         }
                     } label: {
-                        Text("Clear Cache").font(DiguesTypography.listRowTitle)
+                        Label {
+                            Text("Clear Cache").font(DiguesTypography.listRowTitle)
+                        } icon: {
+                            Image(systemName: "trash")
+                                .font(.system(size: 20))
+                                .frame(width: DiguesMetrics.List.settingsIconSize)
+                        }
+                        .labelStyle(.settingsRow)
                     }
                     .disabled(clearing || (settings.usage?.cache ?? 0) == 0)
                 } footer: {
@@ -422,9 +441,9 @@ struct StorageView: View {
                     TabNavigationLink {
                         DeleteOldMessagesView(settings: settings, profileName: profileName)
                     } label: {
-                        SettingsValueRow(
-                            title: "Delete Old Messages",
-                            value: settings.deleteAfter.map(DataStorageSettings.deleteAfterTitle) ?? "")
+                        SettingsRow(
+                            title: "Delete Old Messages", icon: "timer", color: .red,
+                            detail: settings.deleteAfter.map(DataStorageSettings.deleteAfterTitle) ?? "")
                     }
                     .disabled(settings.deleteAfter == nil)
                 } footer: {
@@ -447,10 +466,22 @@ struct StorageView: View {
     }
 
     /// A placeholder of the same height holds each row's place until the sizes arrive.
-    private func row(_ title: LocalizedStringKey, _ size: KeyPath<StorageUsage, Int64>) -> some View {
+    private func row(
+        _ title: LocalizedStringKey, _ size: KeyPath<StorageUsage, Int64>,
+        icon: String? = nil, color: SettingsIconColor? = nil
+    ) -> some View {
         let value = settings.usage?[keyPath: size] ?? 0
         return HStack(spacing: 0) {
-            Text(title).font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
+            if let icon, let color {
+                Label {
+                    Text(title).font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
+                } icon: {
+                    SettingsIconBadge(systemName: icon, color: color)
+                }
+                .labelStyle(.settingsRow)
+            } else {
+                Text(title).font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
+            }
             Spacer(minLength: 8)
             Text(value.formatted(.byteCount(style: .file, spellsOutZero: false)))
                 .font(DiguesTypography.listRowDetail).foregroundStyle(theme.list.secondaryText)

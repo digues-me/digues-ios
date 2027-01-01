@@ -785,6 +785,7 @@ struct SettingsRow: View {
             } icon: {
                 SettingsIconBadge(systemName: icon, color: color)
             }
+            .labelStyle(.settingsRow)
             Spacer(minLength: 8)
             if !dynamicTypeSize.isAccessibilitySize, let detail { detailText(detail) }
         }

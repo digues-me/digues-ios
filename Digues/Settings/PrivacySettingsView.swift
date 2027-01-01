@@ -34,8 +34,10 @@ struct PrivacySettingsView: View {
                     TabNavigationLink {
                         BlockedContactsView(client: client, accountId: accountId)
                     } label: {
-                        Text("Blocked Contacts").font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
+                        SettingsRow(title: "Blocked Contacts", icon: "hand.raised.slash.fill", color: .red)
                     }
+                }
+                Section {
                     ProfileConfigToggle(client: client, accountId: accountId, key: PrivacyPreferences.readReceiptsConfigKey) {
                         SettingsRowText(
                             "Read Receipts", detail: "Show others when you read messages, and see when they read yours")
@@ -174,24 +176,35 @@ struct PrivacySettingsView: View {
 
     private var groupsPrivacySection: some View {
         Section {
-            Picker(
-                selection: Binding(
-                    get: { groupInvitePolicy },
-                    set: { newValue in
-                        groupInvitePolicy = newValue
-                        GroupRequestPreferences.setPolicy(newValue, accountId: accountId)
-                        model.chatLockSync?.recordLocalChange(groupPolicyChanged: true)
-                    }
-                )
-            ) {
-                Text("Ask Before Joining").tag(GroupInvitePolicy.askConfirmation)
-                Text("Everyone").tag(GroupInvitePolicy.everyone)
+            TabNavigationLink {
+                SettingsChoiceView(
+                    title: "Who Can Add You to Groups",
+                    choices: [0, 1],
+                    selected: { groupInvitePolicy == .askConfirmation ? 0 : 1 },
+                    label: {
+                        $0 == 0 ? String(localized: "Ask Before Joining") : String(localized: "Everyone")
+                    },
+                    footer: groupInvitePolicy == .askConfirmation
+                        ? "New groups you didn't create or join by link arrive muted in Requests until you accept. Existing groups aren't affected."
+                        : "Contacts you've chatted with can add you directly to new groups. Groups from people you don't know still go to Requests."
+                ) { index in
+                    let next: GroupInvitePolicy = index == 0 ? .askConfirmation : .everyone
+                    guard next != groupInvitePolicy else { return }
+                    groupInvitePolicy = next
+                    GroupRequestPreferences.setPolicy(next, accountId: accountId)
+                    model.chatLockSync?.recordLocalChange(groupPolicyChanged: true)
+                    DiguesHaptics.tap()
+                }
             } label: {
-                Text("Who Can Add You to Groups")
-                    .font(DiguesTypography.listRowTitle)
-                    .foregroundStyle(theme.list.primaryText)
+                SettingsRowText(
+                    title: Text("Who Can Add You to Groups"),
+                    detail: Text(
+                        groupInvitePolicy == .askConfirmation
+                            ? "Ask Before Joining"
+                            : "Everyone"
+                    )
+                )
             }
-            .tint(theme.list.secondaryText)
         } header: {
             Text("Groups")
         } footer: {

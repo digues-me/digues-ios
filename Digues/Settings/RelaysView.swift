@@ -49,14 +49,17 @@ struct RelaysView: View {
                         showingScanner = true
                     } label: {
                         HStack {
-                            Text("Scan QR Code")
-                                .font(DiguesTypography.listRowTitle)
+                            Label {
+                                Text("Scan QR Code").font(DiguesTypography.listRowTitle)
+                            } icon: {
+                                Image(systemName: "qrcode.viewfinder")
+                                    .font(.system(size: 20))
+                                    .frame(width: DiguesMetrics.List.settingsIconSize)
+                            }
+                            .labelStyle(.settingsRow)
                             Spacer()
                             if isCheckingQR || addingQR {
                                 ProgressView()
-                            } else {
-                                Image(systemName: "qrcode.viewfinder")
-                                    .font(DiguesFont(size: 18, weight: .medium))
                             }
                         }
                         .foregroundStyle(theme.accent)
@@ -64,30 +67,44 @@ struct RelaysView: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(store.busyDomain != nil || isCheckingQR)
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
 
                     HStack {
-                        TextField("Relay Address", text: $customDomain, prompt: Text(verbatim: "relay.example.org"))
-                            .font(DiguesTypography.listRowTitle)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .submitLabel(.done)
-                            .onSubmit(addCustom)
+                        Label {
+                            TextField("Relay Address", text: $customDomain, prompt: Text(verbatim: "relay.example.org"))
+                                .font(DiguesTypography.listRowTitle)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .submitLabel(.done)
+                                .onSubmit(addCustom)
+                        } icon: {
+                            Image(systemName: "globe")
+                                .font(.system(size: 20))
+                                .foregroundStyle(theme.list.secondaryText)
+                                .frame(width: DiguesMetrics.List.settingsIconSize)
+                        }
+                        .labelStyle(.settingsRow)
                         Button("Add", action: addCustom)
                             .font(DiguesTypography.listRowTitle)
                             .disabled(trimmedCustomInput.isEmpty || store.busyDomain != nil || isCheckingQR)
                     }
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
 
                     Button(action: { Task { await store.discover() } }) {
-                        SettingsRowText(
-                            title: Text(store.discovery.title),
-                            detail: Text("Finds the relays your contacts use on all your profiles"),
-                            titleColor: theme.accent)
+                        Label {
+                            SettingsRowText(
+                                title: Text(store.discovery.title),
+                                detail: Text("Finds the relays your contacts use on all your profiles"),
+                                titleColor: theme.accent
+                            )
+                        } icon: {
+                            Image(systemName: "antenna.radiowaves.left.and.right")
+                                .font(.system(size: 20))
+                                .foregroundStyle(theme.accent)
+                                .frame(width: DiguesMetrics.List.settingsIconSize)
+                        }
+                        .labelStyle(.settingsRow)
                     }
                     .disabled(store.discovery != .idle)
-                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 } header: {
                     Text("Add Relay")
                 }

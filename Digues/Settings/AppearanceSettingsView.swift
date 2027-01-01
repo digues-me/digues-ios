@@ -112,7 +112,8 @@ struct AppearanceSettingsView: View {
                     TabNavigationLink {
                         MessageAppearanceEditor()
                     } label: {
-                        SettingsValueRow(title: "Text Size", value: messages.textSizeLabel)
+                        SettingsRow(
+                            title: "Text Size", icon: "textformat.size", color: .blue, detail: messages.textSizeLabel)
                     }
                 } header: {
                     Text("Messages")
@@ -122,28 +123,23 @@ struct AppearanceSettingsView: View {
                     TabNavigationLink {
                         HomeButtonsSettingsView()
                     } label: {
-                        Text("Chat List Buttons")
-                            .font(DiguesTypography.listRowTitle)
-                            .foregroundStyle(theme.list.primaryText)
+                        SettingsRow(title: "Chat List Buttons", icon: "square.grid.2x2.fill", color: .purple)
                     }
                     TabNavigationLink {
                         ChatHeaderSettingsView()
                     } label: {
-                        Text("Chat Header")
-                            .font(DiguesTypography.listRowTitle)
-                            .foregroundStyle(theme.list.primaryText)
+                        SettingsRow(title: "Chat Header", icon: "rectangle.topthird.inset.filled", color: .blue)
                     }
                     TabNavigationLink {
                         ComposerSettingsView()
                     } label: {
-                        Text("Message Bar")
-                            .font(DiguesTypography.listRowTitle)
-                            .foregroundStyle(theme.list.primaryText)
+                        SettingsRow(title: "Message Bar", icon: "ellipsis.message.fill", color: .green)
                     }
                     TabNavigationLink {
                         AttachmentBarSettingsView(client: client, accountId: accountId)
                     } label: {
-                        SettingsValueRow(title: "Attachment Bar", value: attachmentBarValue)
+                        SettingsRow(
+                            title: "Attachment Bar", icon: "paperclip", color: .orange, detail: attachmentBarValue)
                     }
                 } header: {
                     Text("Interface")
@@ -533,13 +529,18 @@ private struct AccentValueRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
-                .font(DiguesTypography.listRowTitle)
-                .foregroundStyle(theme.list.primaryText)
+            Label {
+                Text(title)
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            } icon: {
+                SettingsIconBadge(systemName: "paintpalette.fill", color: .purple)
+            }
+            .labelStyle(.settingsRow)
             Spacer(minLength: 8)
             AccentSwatchCircle(pair: pair, diameter: 20)
             Text(verbatim: value)
-                .font(DiguesTypography.listRowTitle)
+                .font(DiguesTypography.listRowDetail)
                 .foregroundStyle(theme.list.secondaryText)
                 .lineLimit(1)
         }
@@ -554,9 +555,14 @@ private struct WallpaperValueRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(title)
-                .font(DiguesTypography.listRowTitle)
-                .foregroundStyle(theme.list.primaryText)
+            Label {
+                Text(title)
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            } icon: {
+                SettingsIconBadge(systemName: "photo.fill", color: .cyan)
+            }
+            .labelStyle(.settingsRow)
             Spacer(minLength: 8)
             ChatWallpaperView(wallpaper: palette)
                 .frame(width: 20, height: 24)
@@ -567,7 +573,7 @@ private struct WallpaperValueRow: View {
                 }
                 .accessibilityIgnoresInvertColors()
             Text(verbatim: value)
-                .font(DiguesTypography.listRowTitle)
+                .font(DiguesTypography.listRowDetail)
                 .foregroundStyle(theme.list.secondaryText)
                 .lineLimit(1)
         }
