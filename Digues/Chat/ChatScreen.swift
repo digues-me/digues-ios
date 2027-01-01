@@ -134,12 +134,9 @@ private struct ChatScreenContent: View {
     private var botAvatar: BotAvatar? {
         BotAvatarStore.shared.avatar(accountId: store.accountId, chatId: store.chatId)
     }
-    /// 1:1 bots with `webxdc-native` support and an avatar automatically use the centered header with live status below.
+    /// Bots with `webxdc-native` support and an avatar automatically use the centered header with live status below.
     private var usesCenteredBotHeader: Bool {
-        guard search == nil,
-            store.chat?.chatType == "Single",
-            store.peer?.isBot == true
-        else { return false }
+        guard search == nil, store.isOneToOneBotChat else { return false }
         let hasAvatar = botAvatar != nil || store.chat?.profileImage != nil || seed?.avatarPath != nil
         guard hasAvatar else { return false }
         return botAvatar != nil
@@ -1158,15 +1155,13 @@ private struct ChatScreenContent: View {
                     store.markRead()
                     // Webxdc notifications don't increment fresh count, so core may not emit `MsgsNoticed` on open.
                     model.clearDeliveredNotifications(accountId: store.accountId, chatId: store.chatId)
-                    if store.chat?.chatType == "Single", store.chat?.isContactRequest != true,
-                        store.chat?.canSend == true
-                    {
-                        if store.peer?.isBot == true {
+                    if store.chat?.isContactRequest != true, store.chat?.canSend == true {
+                        if store.isOneToOneBotChat {
                             PresenceStore.shared.syncBotChat(
                                 accountId: store.accountId, chatId: store.chatId, isBot: true, isGroup: false)
                             PresenceStore.shared.downloadPendingNativeApps(
                                 accountId: store.accountId, chatId: store.chatId, messageIds: store.pendingWebxdcIds)
-                        } else if store.peer != nil {
+                        } else if store.chat?.chatType == "Single", store.peer != nil {
                             PresenceStore.shared.syncHumanChat(
                                 accountId: store.accountId, chatId: store.chatId, isBot: false, isGroup: false,
                                 isAccepted: true)
@@ -1376,13 +1371,13 @@ private struct ChatScreenContent: View {
     }
 
     private var effectiveBotCommands: [BotCommand] {
-        guard store.chat?.chatType == "Single",
-            let peer = store.peer, peer.isBot,
+        guard store.isOneToOneBotChat,
+            let botPeer = bots.first ?? store.peer,
             let msgId = BotConfigStore.shared.latestMessageId(accountId: store.accountId, chatId: store.chatId),
             let snapshot = BotConfigStore.shared.state(accountId: store.accountId, messageId: msgId)?.snapshot,
             !snapshot.commands.isEmpty
         else { return botCommands }
-        let member = bots.first.map { MentionRoster.Member($0) } ?? MentionRoster.Member(peer)
+        let member = MentionRoster.Member(botPeer)
         return BotCommands.fromConfig(snapshot.commands, bot: member)
     }
 
@@ -1399,9 +1394,8 @@ private struct ChatScreenContent: View {
     }
 
     private func syncWebxdcNativeBotChannels() {
-        let isSingle = store.chat?.chatType == "Single"
         let isAccepted = store.chat?.isContactRequest != true && store.chat?.canSend == true
-        guard isSingle, isAccepted, store.peer?.isBot == true else { return }
+        guard store.isOneToOneBotChat, isAccepted else { return }
         BotProfileIndex.shared.markBotChat(accountId: store.accountId, chatId: store.chatId)
         BotRuntimeRegistry.shared.ensureRuntime(accountId: store.accountId, client: session.client)
         PresenceStore.shared.syncBotChat(

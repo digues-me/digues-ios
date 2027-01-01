@@ -1268,8 +1268,16 @@ final class ChatStore {
     }
 
     var isOneToOneBotChat: Bool {
-        guard let chat, chat.chatType == "Single", !chat.isSelfTalk, !chat.isDeviceChat else { return false }
-        return peer?.isBot == true
+        guard let chat, !chat.isSelfTalk, !chat.isDeviceChat else { return false }
+        if chat.chatType == "Single" {
+            return peer?.isBot == true
+        }
+        if chat.chatType == "Group" {
+            // Strictly 2-member private bot topic group (self + 1 bot, zero other humans)
+            // so no human member can spoof native bot cards or presence.
+            return members.count == 2 && members.filter(\.isBot).count == 1
+        }
+        return false
     }
 
     /// True when this is a 1:1 chat with a bot that supports `webxdc-native`.
