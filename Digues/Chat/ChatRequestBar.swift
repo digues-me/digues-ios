@@ -3,13 +3,17 @@ import SwiftUI
 
 /// What the chat shows where the composer goes.
 enum ChatBottomBar: Equatable {
-    case deviceNotice, request, composer, draftError, none
+    case deviceNotice, request, groupRequest, composer, draftError, none
 
-    static func kind(for chat: ChatInfo?, hasReadDraft: Bool, hasDraftError: Bool, isSearching: Bool) -> Self {
+    static func kind(
+        for chat: ChatInfo?, hasReadDraft: Bool, hasDraftError: Bool, isSearching: Bool,
+        isPendingGroupRequest: Bool = false
+    ) -> Self {
         guard let chat else { return .none }
         if chat.isDeviceChat { return isSearching ? .none : .deviceNotice }
         // Core can't send to a request until it is accepted.
         if chat.isContactRequest { return isSearching ? .none : .request }
+        if isPendingGroupRequest { return isSearching ? .none : .groupRequest }
         guard chat.canSend == true else { return .none }
         if hasReadDraft { return .composer }
         return hasDraftError && !isSearching ? .draftError : .none
@@ -43,6 +47,63 @@ struct ChatRequestBar: View {
             HStack(spacing: Self.padding) {
                 Button(action: block) {
                     Text("Block")
+                        .font(DiguesTypography.compactButton)
+                        .foregroundStyle(theme.list.destructive)
+                        .frame(maxWidth: .infinity, minHeight: Self.buttonHeight)
+                        .diguesGlassPill(.panel, interactive: true)
+                }
+                Button(action: accept) {
+                    Text("Accept")
+                        .font(DiguesTypography.compactButton)
+                        .foregroundStyle(theme.composer.sendButtonIcon)
+                        .frame(maxWidth: .infinity, minHeight: Self.buttonHeight)
+                        .diguesGlassPill(.tinted(theme.composer.sendButtonBackground), interactive: true)
+                }
+            }
+        }
+        .buttonStyle(.pressDim)
+        .padding(Self.padding)
+        .diguesGlassCard(.panel, cornerRadius: Self.buttonHeight / 2 + Self.padding)
+        .padding(.horizontal, insets.horizontal)
+        .padding(.bottom, insets.bottom)
+    }
+}
+
+/// Pending group request bar in the composer's place: shows who added the user and Accept / Leave… actions.
+struct GroupRequestBar: View {
+    let name: String
+    let inviterName: String?
+    let aboveMinimizedApp: Bool
+    let accept: () -> Void
+    let leave: () -> Void
+    @Environment(\.diguesTheme) private var theme
+
+    private static let buttonHeight: CGFloat = 50
+    private static let padding: CGFloat = 12
+
+    var body: some View {
+        let insets = DiguesMetrics.Composer.insets(
+            keyboardPresented: false,
+            safeBottom: aboveMinimizedApp ? 0 : UIApplication.shared.activeWindow?.safeAreaInsets.bottom ?? 0)
+        VStack(spacing: Self.padding) {
+            VStack(spacing: 4) {
+                Text("Join \"\(name)\"?")
+                    .font(DiguesTypography.chatListTitle)
+                    .foregroundStyle(theme.composer.inputText)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                if let inviterName, !inviterName.isEmpty {
+                    Text("Added by \(inviterName)")
+                        .font(DiguesTypography.servicePill)
+                        .foregroundStyle(theme.list.secondaryText)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.top, 4)
+            HStack(spacing: Self.padding) {
+                Button(action: leave) {
+                    Text("Leave…")
                         .font(DiguesTypography.compactButton)
                         .foregroundStyle(theme.list.destructive)
                         .frame(maxWidth: .infinity, minHeight: Self.buttonHeight)

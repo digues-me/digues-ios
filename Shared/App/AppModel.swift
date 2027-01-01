@@ -512,7 +512,9 @@ final class AppModel {
                 try await client.addTransportFromQR(accountId: accountId, qr: code)
             case "askVerifyContact", "askVerifyGroup", "askJoinBroadcast":
                 try await client.addTransportFromQR(accountId: accountId, qr: ChatmailRelay.all[0].accountQR)
-                await joined.set(try await client.request("secure_join", [accountId, code], as: Int.self))
+                let joinedId = try await client.request("secure_join", [accountId, code], as: Int.self)
+                GroupRequestPreferences.markAccepted(accountId: accountId, chatId: joinedId)
+                await joined.set(joinedId)
             default:
                 throw OnboardingError(String(localized: "This code can't create a profile."))
             }
@@ -639,6 +641,7 @@ final class AppModel {
         ChatListStore.forget(accountId: accountId, in: defaults)
         ChatFolderStore.forget(accountId: accountId, in: defaults)
         ChatLockSyncStore.forget(accountId: accountId, in: defaults)
+        GroupRequestPreferences.forget(accountId: accountId)
         if chatLockSync?.accountId == accountId { chatLockSync = nil }
         await ChatStore.forgetDrafts(accountId: accountId, in: defaults)
         ViewOnceReaper.shared.clearAccount(accountId: accountId)

@@ -186,6 +186,7 @@ struct NewGroupNameView: View {
                     chatId = createdChatId
                 } else {
                     chatId = try await client.request("create_group_chat", [accountId, trimmed, true], as: Int.self)
+                    GroupRequestPreferences.markAccepted(accountId: accountId, chatId: chatId)
                     createdChatId = chatId
                     if let photo {
                         // Core copies the file; a failure leaves the new group without a photo.

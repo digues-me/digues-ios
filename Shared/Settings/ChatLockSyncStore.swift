@@ -11,22 +11,74 @@ struct ChatLockSyncEntry: Codable, Equatable, Sendable {
     var updatedAt: Date
 }
 
-/// Serializable snapshot of locked chats and notification privacy settings for one profile, using SHA-256 hashes of
-/// stable cross-device chat keys so neither contact addresses nor chat names appear in plaintext in iCloud Drive.
+/// Per-group invite decision with timestamp for conflict-free cross-device merge. Remote `.declined` only hides locally
+/// and never executes a group leave automatically.
+struct GroupRequestSyncEntry: Codable, Equatable, Sendable {
+    var decision: GroupRequestDecision
+    var updatedAt: Date
+}
+
+/// Serializable snapshot of privacy settings (locked chats, notification levels, group invite policy and per-group
+/// decisions) for one profile, using SHA-256 hashes of stable cross-device chat keys so neither contact addresses nor
+/// chat names appear in plaintext in iCloud Drive.
 struct ChatLockSyncSnapshot: Codable, Equatable, Sendable {
-    static let currentVersion = 2
+    static let currentVersion = 3
     var version: Int = currentVersion
     var updatedAt: Date
     var entries: [String: ChatLockSyncEntry]
     var defaultNotificationLevel: LockedChatNotificationLevel
     var defaultNotificationUpdatedAt: Date
+    var groupInvitePolicy: GroupInvitePolicy
+    var groupInvitePolicyUpdatedAt: Date
+    var groupRequests: [String: GroupRequestSyncEntry]
 
     static let empty = ChatLockSyncSnapshot(
         updatedAt: .distantPast,
         entries: [:],
         defaultNotificationLevel: .name,
-        defaultNotificationUpdatedAt: .distantPast
+        defaultNotificationUpdatedAt: .distantPast,
+        groupInvitePolicy: .askConfirmation,
+        groupInvitePolicyUpdatedAt: .distantPast,
+        groupRequests: [:]
     )
+
+    init(
+        version: Int = currentVersion,
+        updatedAt: Date,
+        entries: [String: ChatLockSyncEntry],
+        defaultNotificationLevel: LockedChatNotificationLevel,
+        defaultNotificationUpdatedAt: Date,
+        groupInvitePolicy: GroupInvitePolicy = .askConfirmation,
+        groupInvitePolicyUpdatedAt: Date = .distantPast,
+        groupRequests: [String: GroupRequestSyncEntry] = [:]
+    ) {
+        self.version = version
+        self.updatedAt = updatedAt
+        self.entries = entries
+        self.defaultNotificationLevel = defaultNotificationLevel
+        self.defaultNotificationUpdatedAt = defaultNotificationUpdatedAt
+        self.groupInvitePolicy = groupInvitePolicy
+        self.groupInvitePolicyUpdatedAt = groupInvitePolicyUpdatedAt
+        self.groupRequests = groupRequests
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case version, updatedAt, entries, defaultNotificationLevel, defaultNotificationUpdatedAt
+        case groupInvitePolicy, groupInvitePolicyUpdatedAt, groupRequests
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 2
+        updatedAt = try c.decode(Date.self, forKey: .updatedAt)
+        entries = try c.decode([String: ChatLockSyncEntry].self, forKey: .entries)
+        defaultNotificationLevel = try c.decode(LockedChatNotificationLevel.self, forKey: .defaultNotificationLevel)
+        defaultNotificationUpdatedAt = try c.decode(Date.self, forKey: .defaultNotificationUpdatedAt)
+        groupInvitePolicy = try c.decodeIfPresent(GroupInvitePolicy.self, forKey: .groupInvitePolicy) ?? .askConfirmation
+        groupInvitePolicyUpdatedAt =
+            try c.decodeIfPresent(Date.self, forKey: .groupInvitePolicyUpdatedAt) ?? .distantPast
+        groupRequests = try c.decodeIfPresent([String: GroupRequestSyncEntry].self, forKey: .groupRequests) ?? [:]
+    }
 
     var hasLockedChats: Bool {
         entries.values.contains { $0.locked }
@@ -84,6 +136,8 @@ final class ChatLockSyncStore {
     @ObservationIgnored private var localDirty = false
     /// Timestamp of the last local default-notification-level edit, so remote pulls don't clobber a newer local choice.
     @ObservationIgnored private var pendingDefaultLevelDate: Date?
+    /// Timestamp of the last local group-invite policy edit, so remote pulls don't clobber a newer local choice.
+    @ObservationIgnored private var pendingGroupPolicyDate: Date?
 
     init(
         accountId: Int,
@@ -186,18 +240,22 @@ final class ChatLockSyncStore {
 
     // MARK: Local Change Recording & Remote Application
 
-    /// Marks local lock state dirty and schedules a coalesced snapshot update + iCloud reconcile.
-    func recordLocalChange(defaultLevelChanged: Bool = false) {
+    /// Marks local privacy state dirty and schedules a coalesced snapshot update + iCloud reconcile.
+    func recordLocalChange(defaultLevelChanged: Bool = false, groupPolicyChanged: Bool = false) {
         localDirty = true
         if defaultLevelChanged { pendingDefaultLevelDate = Date() }
+        if groupPolicyChanged { pendingGroupPolicyDate = Date() }
         scheduleStep()
     }
 
-    /// Folds current local `ChatLockPreferences` into `lastSnapshot` with per-entry timestamps and explicit tombstones.
-    /// Entries for chats not present in `chatHashes` are preserved untouched.
-    func foldLocalPreferences(chatHashes: [Int: String], defaultLevelChangedAt: Date? = nil, now: Date = Date())
-        -> ChatLockSyncSnapshot
-    {
+    /// Folds current local `ChatLockPreferences` and `GroupRequestPreferences` into `lastSnapshot` with per-entry
+    /// timestamps and explicit tombstones. Entries for chats not present in `chatHashes` are preserved untouched.
+    func foldLocalPreferences(
+        chatHashes: [Int: String],
+        defaultLevelChangedAt: Date? = nil,
+        groupPolicyChangedAt: Date? = nil,
+        now: Date = Date()
+    ) -> ChatLockSyncSnapshot {
         var entries = lastSnapshot.entries
         var changed = false
 
@@ -231,12 +289,45 @@ final class ChatLockSyncStore {
             changed = true
         }
 
+        var groupPolicy = lastSnapshot.groupInvitePolicy
+        var groupPolicyUpdatedAt = lastSnapshot.groupInvitePolicyUpdatedAt
+        let localGroupPolicy = GroupRequestPreferences.policy(accountId: accountId, in: lockDefaults)
+        if let groupPolicyChangedAt {
+            groupPolicy = localGroupPolicy
+            groupPolicyUpdatedAt = max(groupPolicyUpdatedAt, groupPolicyChangedAt)
+            changed = true
+        } else if groupPolicyUpdatedAt == .distantPast,
+            GroupRequestPreferences.hasExplicitPolicy(accountId: accountId, in: lockDefaults)
+        {
+            groupPolicy = localGroupPolicy
+            groupPolicyUpdatedAt = now
+            changed = true
+        }
+
+        var groupRequests = lastSnapshot.groupRequests
+        let localGroupStates = GroupRequestPreferences.states(accountId: accountId, in: lockDefaults)
+        for (chatId, hash) in chatHashes {
+            guard let decision = localGroupStates[chatId] else { continue }
+            if let existing = groupRequests[hash] {
+                if existing.decision != decision {
+                    groupRequests[hash] = GroupRequestSyncEntry(decision: decision, updatedAt: now)
+                    changed = true
+                }
+            } else {
+                groupRequests[hash] = GroupRequestSyncEntry(decision: decision, updatedAt: now)
+                changed = true
+            }
+        }
+
         let updatedAt = changed ? max(now, lastSnapshot.updatedAt) : lastSnapshot.updatedAt
         return ChatLockSyncSnapshot(
             updatedAt: updatedAt,
             entries: entries,
             defaultNotificationLevel: defaultLevel,
-            defaultNotificationUpdatedAt: defaultLevelUpdatedAt
+            defaultNotificationUpdatedAt: defaultLevelUpdatedAt,
+            groupInvitePolicy: groupPolicy,
+            groupInvitePolicyUpdatedAt: groupPolicyUpdatedAt,
+            groupRequests: groupRequests
         )
     }
 
@@ -271,6 +362,22 @@ final class ChatLockSyncStore {
             ChatLockPreferences.defaultNotificationLevel(in: lockDefaults) != snapshot.defaultNotificationLevel
         {
             ChatLockPreferences.setDefaultNotificationLevel(snapshot.defaultNotificationLevel, in: lockDefaults)
+        }
+        if applyDefaultLevel,
+            snapshot.groupInvitePolicyUpdatedAt > lastSnapshot.groupInvitePolicyUpdatedAt
+                || (lastSnapshot.groupInvitePolicyUpdatedAt == .distantPast
+                    && snapshot.groupInvitePolicyUpdatedAt > .distantPast),
+            GroupRequestPreferences.policy(accountId: accountId, in: lockDefaults) != snapshot.groupInvitePolicy
+        {
+            GroupRequestPreferences.setPolicy(snapshot.groupInvitePolicy, accountId: accountId, in: lockDefaults)
+        }
+        // Apply per-group decisions safely: remote `.declined` only updates local state and never triggers a core leave.
+        for (chatId, hash) in chatHashes {
+            guard let entry = snapshot.groupRequests[hash] else { continue }
+            let localState = GroupRequestPreferences.state(accountId: accountId, chatId: chatId, in: lockDefaults)
+            if localState != entry.decision {
+                GroupRequestPreferences.setState(entry.decision, accountId: accountId, chatId: chatId, in: lockDefaults)
+            }
         }
         lastSnapshot = snapshot
         updatedAt = snapshot.updatedAt
@@ -330,11 +437,17 @@ final class ChatLockSyncStore {
         }
         guard !Task.isCancelled else { return }
 
-        if localDirty || (lastSnapshot.updatedAt == .distantPast && hasLocalLockedChats) {
+        if localDirty
+            || (lastSnapshot.updatedAt == .distantPast
+                && (hasLocalLockedChats || GroupRequestPreferences.hasExplicitPolicy(accountId: accountId, in: lockDefaults)))
+        {
             let defaultDate = pendingDefaultLevelDate
+            let groupPolicyDate = pendingGroupPolicyDate
             localDirty = false
             pendingDefaultLevelDate = nil
-            let folded = foldLocalPreferences(chatHashes: hashes, defaultLevelChangedAt: defaultDate)
+            pendingGroupPolicyDate = nil
+            let folded = foldLocalPreferences(
+                chatHashes: hashes, defaultLevelChangedAt: defaultDate, groupPolicyChangedAt: groupPolicyDate)
             lastSnapshot = folded
             updatedAt = folded.updatedAt
             saveLocal()
@@ -528,11 +641,55 @@ final class ChatLockSyncStore {
             defaultUpdatedAt = remote.defaultNotificationUpdatedAt
         }
 
+        let groupPolicy: GroupInvitePolicy
+        let groupPolicyUpdatedAt: Date
+        if local.groupInvitePolicyUpdatedAt > remote.groupInvitePolicyUpdatedAt {
+            groupPolicy = local.groupInvitePolicy
+            groupPolicyUpdatedAt = local.groupInvitePolicyUpdatedAt
+            needsPush = true
+        } else if remote.groupInvitePolicyUpdatedAt > local.groupInvitePolicyUpdatedAt {
+            groupPolicy = remote.groupInvitePolicy
+            groupPolicyUpdatedAt = remote.groupInvitePolicyUpdatedAt
+            remoteHadNewer = true
+        } else {
+            groupPolicy = remote.groupInvitePolicy
+            groupPolicyUpdatedAt = remote.groupInvitePolicyUpdatedAt
+        }
+
+        var mergedGroupRequests: [String: GroupRequestSyncEntry] = [:]
+        let allGroupKeys = Set(local.groupRequests.keys).union(remote.groupRequests.keys)
+        for key in allGroupKeys {
+            switch (local.groupRequests[key], remote.groupRequests[key]) {
+            case (let l?, nil):
+                mergedGroupRequests[key] = l
+                needsPush = true
+            case (nil, let r?):
+                mergedGroupRequests[key] = r
+                remoteHadNewer = true
+            case (let l?, let r?):
+                if l.updatedAt > r.updatedAt {
+                    mergedGroupRequests[key] = l
+                    needsPush = true
+                } else if r.updatedAt > l.updatedAt {
+                    mergedGroupRequests[key] = r
+                    remoteHadNewer = true
+                } else {
+                    mergedGroupRequests[key] = r
+                    if l != r { remoteHadNewer = true }
+                }
+            case (nil, nil):
+                break
+            }
+        }
+
         let merged = ChatLockSyncSnapshot(
             updatedAt: max(local.updatedAt, remote.updatedAt),
             entries: mergedEntries,
             defaultNotificationLevel: defaultLevel,
-            defaultNotificationUpdatedAt: defaultUpdatedAt
+            defaultNotificationUpdatedAt: defaultUpdatedAt,
+            groupInvitePolicy: groupPolicy,
+            groupInvitePolicyUpdatedAt: groupPolicyUpdatedAt,
+            groupRequests: mergedGroupRequests
         )
         return MergeResult(merged: merged, needsPush: needsPush, remoteHadNewer: remoteHadNewer)
     }

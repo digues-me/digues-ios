@@ -107,6 +107,8 @@ private struct ChatScreenContent: View {
     @State private var emojiSuggestionQuery: String?
     @State private var emojiStickerEvent: EmojiStickerSendEvent?
     @State private var confirmsBlock = false
+    @State private var confirmsLeaveGroupRequest = false
+    @State private var isPendingGroupRequest = false
     private struct VCardSheetTarget: Identifiable {
         let messageId: Int
         let vcard: VCardMessageData
@@ -345,6 +347,15 @@ private struct ChatScreenContent: View {
                     panelLift: $panelLift,
                     panelPull: panelPull,
                     confirmsBlock: $confirmsBlock,
+                    confirmsLeaveGroupRequest: $confirmsLeaveGroupRequest,
+                    isPendingGroupRequest: isPendingGroupRequest,
+                    onAcceptGroupRequest: {
+                        isPendingGroupRequest = false
+                        Task {
+                            await store.acceptGroupRequest()
+                            model.chatLockSync?.recordLocalChange()
+                        }
+                    },
                     forwarding: $forwarding,
                     replyTarget: { replyTarget },
                     onAttach: {
@@ -503,6 +514,12 @@ private struct ChatScreenContent: View {
             vcardSheet: $vcardSheet,
             vcardError: $vcardError,
             confirmsBlock: $confirmsBlock,
+            confirmsLeaveGroupRequest: $confirmsLeaveGroupRequest,
+            isPendingGroupRequest: $isPendingGroupRequest,
+            onGroupRequestDeclined: {
+                isPendingGroupRequest = false
+                model.chatLockSync?.recordLocalChange()
+            },
             forwarding: $forwarding,
             showingOriginal: $showingOriginal,
             quickLookURL: $quickLookURL,
@@ -726,6 +743,9 @@ private struct ChatScreenContent: View {
         @Binding var vcardSheet: VCardSheetTarget?
         @Binding var vcardError: String?
         @Binding var confirmsBlock: Bool
+        @Binding var confirmsLeaveGroupRequest: Bool
+        @Binding var isPendingGroupRequest: Bool
+        let onGroupRequestDeclined: () -> Void
         @Binding var forwarding: ChatScreenForwardBatch?
         @Binding var showingOriginal: ChatMessage?
         @Binding var quickLookURL: URL?
@@ -749,6 +769,41 @@ private struct ChatScreenContent: View {
                     Button("Cancel", role: .cancel) {}
                 } message: {
                     Text("You will no longer receive messages from this contact, and the chat will be deleted.")
+                }
+                .confirmationDialog(
+                    String(localized: "Leave \"\(store.chat?.name ?? "")\"?"),
+                    isPresented: $confirmsLeaveGroupRequest,
+                    titleVisibility: .visible
+                ) {
+                    Button("Leave Group", role: .destructive) {
+                        Task {
+                            if await store.declineGroupRequest() {
+                                onGroupRequestDeclined()
+                                tabRouter?.pop()
+                            }
+                        }
+                    }
+                    if let inviter = store.pendingGroupInviter {
+                        Button("Leave & Block \(inviter.name)", role: .destructive) {
+                            Task {
+                                if await store.declineGroupRequest(blockInviterId: inviter.id) {
+                                    onGroupRequestDeclined()
+                                    tabRouter?.pop()
+                                }
+                            }
+                        }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("If you leave, other members will see that you left the group.")
+                }
+                .onAppear {
+                    isPendingGroupRequest = GroupRequestPreferences.isPending(
+                        accountId: store.accountId, chatId: store.chatId)
+                }
+                .onReceive(NotificationCenter.default.publisher(for: GroupRequestPreferences.didChangeNotification)) { _ in
+                    isPendingGroupRequest = GroupRequestPreferences.isPending(
+                        accountId: store.accountId, chatId: store.chatId)
                 }
                 .sheet(item: $forwarding) { batch in
                     ChatPicker(client: session.client, accountId: store.accountId, profiles: model.profiles.profiles) {
@@ -2393,6 +2448,9 @@ private struct ChatBottomBarView: View {
     @Binding var panelLift: CGFloat
     let panelPull: PanelPull
     @Binding var confirmsBlock: Bool
+    @Binding var confirmsLeaveGroupRequest: Bool
+    let isPendingGroupRequest: Bool
+    let onAcceptGroupRequest: () -> Void
     @Binding var forwarding: ChatScreenForwardBatch?
     let replyTarget: () -> ChatMessage?
     let onAttach: (String) -> Void
@@ -2430,7 +2488,7 @@ private struct ChatBottomBarView: View {
         } else {
             switch ChatBottomBar.kind(
                 for: store.chat, hasReadDraft: store.hasReadDraft, hasDraftError: store.draftReadError != nil,
-                isSearching: isSearching)
+                isSearching: isSearching, isPendingGroupRequest: isPendingGroupRequest)
             {
             case .deviceNotice:
                 Text("Messages from Digues about your profile")
@@ -2450,6 +2508,16 @@ private struct ChatBottomBarView: View {
                         DiguesHaptics.success()
                         Task { await store.acceptRequest() }
                     }, block: { confirmsBlock = true })
+            case .groupRequest:
+                GroupRequestBar(
+                    name: store.chat?.name ?? "",
+                    inviterName: store.pendingGroupInviter?.name,
+                    aboveMinimizedApp: aboveMinimizedApp,
+                    accept: {
+                        DiguesHaptics.success()
+                        onAcceptGroupRequest()
+                    },
+                    leave: { confirmsLeaveGroupRequest = true })
             case .composer:
                 ChatComposerContainerView(
                     store: store,

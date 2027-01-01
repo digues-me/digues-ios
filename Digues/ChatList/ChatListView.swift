@@ -7,6 +7,7 @@ enum ChatListRoute {
     case contact(PeerContact)
     case address(String)
     case archive
+    case requests
 }
 
 /// Shared swipe actions and long-press context menu builders used by both `ModernHomeViewController` and `ArchivedChatsView`.

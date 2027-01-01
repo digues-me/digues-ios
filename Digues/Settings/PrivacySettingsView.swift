@@ -25,6 +25,7 @@ struct PrivacySettingsView: View {
     @State private var download: Task<Void, Never>?
     @State private var confirmingDisableScreenshots = false
     @State private var showingAppSwitcherLockedInfo = false
+    @State private var groupInvitePolicy: GroupInvitePolicy = .askConfirmation
 
     var body: some View {
         List {
@@ -40,6 +41,7 @@ struct PrivacySettingsView: View {
                             "Read Receipts", detail: "Show others when you read messages, and see when they read yours")
                     }
                 }
+                groupsPrivacySection
                 Section {
                     Toggle(isOn: $offersDeleteForMe) {
                         SettingsRowText(
@@ -163,6 +165,43 @@ struct PrivacySettingsView: View {
         .background(theme.list.blocksBackground)
         .navigationTitle("Privacy and Security")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear {
+            groupInvitePolicy = GroupRequestPreferences.policy(accountId: accountId)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: GroupRequestPreferences.didChangeNotification)) { _ in
+            groupInvitePolicy = GroupRequestPreferences.policy(accountId: accountId)
+        }
+    }
+
+    private var groupsPrivacySection: some View {
+        Section {
+            Picker(
+                selection: Binding(
+                    get: { groupInvitePolicy },
+                    set: { newValue in
+                        groupInvitePolicy = newValue
+                        GroupRequestPreferences.setPolicy(newValue, accountId: accountId)
+                        model.chatLockSync?.recordLocalChange(groupPolicyChanged: true)
+                    }
+                )
+            ) {
+                Text("Ask Before Joining").tag(GroupInvitePolicy.askConfirmation)
+                Text("Everyone").tag(GroupInvitePolicy.everyone)
+            } label: {
+                Text("Who Can Add You to Groups")
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            }
+            .tint(theme.list.secondaryText)
+        } header: {
+            Text("Groups")
+        } footer: {
+            Text(
+                groupInvitePolicy == .askConfirmation
+                    ? "New groups you didn't create or join by link arrive muted in Requests until you accept. Existing groups aren't affected."
+                    : "Contacts you've chatted with can add you directly to new groups. Groups from people you don't know still go to Requests."
+            )
+        }
     }
 
     @ViewBuilder
@@ -175,13 +214,13 @@ struct PrivacySettingsView: View {
                         set: { store.syncWithICloud = $0 }
                     )
                 ) {
-                    Text("Sync locked chats with iCloud Drive")
+                    Text("Sync privacy with iCloud Drive")
                         .font(DiguesTypography.listRowTitle)
                         .foregroundStyle(theme.list.primaryText)
                 }
                 .tint(theme.list.switchOn)
             } header: {
-                Text("Locked Chats")
+                Text("iCloud Privacy Sync")
             } footer: {
                 Text(lockedChatsSyncFooter(store))
             }
@@ -193,17 +232,17 @@ struct PrivacySettingsView: View {
         case .idle:
             String(
                 localized:
-                    "Keep locked chats and their notification settings in sync across your iPhone and Mac. Only hashed chat identifiers are stored in iCloud Drive."
+                    "Keep locked chats, notification privacy, and group invite preferences in sync across your iPhone and Mac. Only hashed chat identifiers are stored in iCloud Drive."
             )
         case .syncing:
-            String(localized: "Syncing locked chats with iCloud Drive…")
+            String(localized: "Syncing privacy settings with iCloud Drive…")
         case .synced(let date):
             if date == .distantPast {
-                String(localized: "Locked chats are synced with iCloud Drive.")
+                String(localized: "Privacy settings are synced with iCloud Drive.")
             } else {
                 String(
                     localized:
-                        "Locked chats are saved in iCloud Drive. Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
+                        "Privacy settings are saved in iCloud Drive. Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
                 )
             }
         case .unavailable:

@@ -381,6 +381,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
         case .chat(let item): item.isPinned
         // A hidden archive looks pinned only above pinned chats, so it doesn't stand out from plain ones.
         case .archive: !archiveHidden || Self.hasPinned(rows)
+        case .requests: Self.hasPinned(rows)
         }
     }
 

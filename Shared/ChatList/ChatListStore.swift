@@ -7,11 +7,14 @@ final class ChatListStore {
         case chat(ChatListItem)
         /// "Archived Chats" row: unread count and the names of the newest archived chats.
         case archive(unread: Int, names: [String])
+        /// "Requests" inbox row: total pending contact + group requests and the names of the newest ones.
+        case requests(count: Int, names: [String])
 
         var id: String {
             switch self {
             case .chat(let item): "chat-\(item.id)"
             case .archive: "archive"
+            case .requests: "requests"
             }
         }
 
@@ -26,6 +29,7 @@ final class ChatListStore {
                     && x.name == y.name && x.color == y.color && x.avatarPath == y.avatarPath
                     && x.isContactRequest == y.isContactRequest
             case let (.archive(u1, n1), .archive(u2, n2)): u1 == u2 && n1 == n2
+            case let (.requests(c1, n1), .requests(c2, n2)): c1 == c2 && n1 == n2
             default: false
             }
         }
@@ -63,6 +67,10 @@ final class ChatListStore {
     private(set) var archivedTop: [ChatListItem] = []
     /// All archived chats for the active profile, so custom folders can show archived chats when not excluded.
     private(set) var archivedChats: [ChatListItem] = []
+    /// Pending contact requests (`Blocked::Request`) and unconfirmed group requests shown in the Requests inbox.
+    private(set) var requestRows: [Row] = []
+    @ObservationIgnored private var groupRequestObserver: NSObjectProtocol?
+    @ObservationIgnored private var mutePendingTask: Task<Void, Never>?
 
     /// All chats (active + archived), used by custom folders and the folder chat picker.
     var allChatsIncludingArchived: [ChatListItem] {
@@ -105,6 +113,8 @@ final class ChatListStore {
     /// Chats whose cached item is out of date; nil when all of them are.
     @ObservationIgnored private var dirty: Set<Int>?
     @ObservationIgnored private let defaults: UserDefaults
+    /// Shared App Group defaults in production; falls back to injected `defaults` when tests pass a fresh suite.
+    @ObservationIgnored private let groupRequestDefaults: UserDefaults
     /// The Archived Chats row shows only while pulled down; remembered per profile.
     var archiveHidden: Bool {
         didSet { defaults.set(archiveHidden, forKey: Self.archiveHiddenKey(accountId)) }
@@ -120,8 +130,39 @@ final class ChatListStore {
         self.accountId = accountId
         self.archived = archived
         self.defaults = defaults
+        self.groupRequestDefaults = defaults === UserDefaults.standard ? GroupRequestPreferences.store : defaults
         archiveHidden = defaults.bool(forKey: Self.archiveHiddenKey(accountId))
         pinnedOrder = defaults.array(forKey: Self.pinnedOrderKey(accountId)) as? [Int] ?? []
+        if !archived {
+            groupRequestObserver = NotificationCenter.default.addObserver(
+                forName: GroupRequestPreferences.didChangeNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.dirty = nil
+                    self?.refresh()
+                }
+            }
+        }
+    }
+
+    isolated deinit {
+        if let groupRequestObserver { NotificationCenter.default.removeObserver(groupRequestObserver) }
+        mutePendingTask?.cancel()
+    }
+
+    private func muteNewlyPendingGroups(_ chatIds: [Int]) {
+        guard !chatIds.isEmpty else { return }
+        mutePendingTask?.cancel()
+        let accountId = accountId
+        let client = client
+        mutePendingTask = Task {
+            for chatId in chatIds {
+                guard !Task.isCancelled else { return }
+                // Failure leaves the group unmuted in core, while local/NSE suppression still silences banners.
+                _ = try? await client.request(
+                    "set_chat_mute_duration", [accountId, chatId, ["kind": "Forever"]], as: CoreNull.self)
+            }
+        }
     }
 
     static func archiveHiddenKey(_ accountId: Int) -> String { "archiveHidden.\(accountId)" }
@@ -147,7 +188,8 @@ final class ChatListStore {
             // Sent for nearly every incoming message, without saying who. Core names the one-to-one chat itself, but not
             // the groups that show a renamed sender or count a blocked one's messages.
             // shortcut: groups below the first 50 rows wait for the next full load, until CoreEvent carries the contact id
-            dirty?.formUnion(rows.prefix(50).compactMap(\.chat).filter { $0.chatType != "Single" }.map(\.id))
+            let visibleGroups = (rows.prefix(50) + requestRows).compactMap(\.chat).filter { $0.chatType != "Single" }
+            dirty?.formUnion(visibleGroups.map(\.id))
         case .overflow:
             dirty = nil
             refreshConnectivity()
@@ -220,7 +262,10 @@ final class ChatListStore {
     @discardableResult
     func refresh() -> Task<Void, Never> { reloader.run { await self.load() } }
 
-    func item(_ id: Int) -> ChatListItem? { rows.lazy.compactMap(\.chat).first { $0.id == id } }
+    func item(_ id: Int) -> ChatListItem? {
+        rows.lazy.compactMap(\.chat).first { $0.id == id }
+            ?? requestRows.lazy.compactMap(\.chat).first { $0.id == id }
+    }
 
     func mediaPreview(for chatId: Int) -> ChatListMediaPreview? { mediaPreviews[chatId] }
 
@@ -282,7 +327,49 @@ final class ChatListStore {
             let enriched = await enrichSummaries(in: chats, messageTypes: items.compactMapValues(\.lastMessageType))
             let marked = Self.applyingDisappearedMarkers(enriched.rows, accountId: accountId)
             chats = marked.rows
-            // Core appends the archive link; it goes on top of the list.
+            var pendingRequests: [Row] = []
+            var requestsRow: Row?
+            if !archived {
+                let activeGroupIds = chats.compactMap { row -> Int? in
+                    guard let item = row.chat, item.chatType == "Group", !item.isContactRequest else { return nil }
+                    return item.id
+                }
+                let outgoingGroupIds = Set(
+                    chats.compactMap { row -> Int? in
+                        guard let item = row.chat, item.chatType == "Group", !item.isContactRequest,
+                            (20...28).contains(item.summaryStatus)
+                        else { return nil }
+                        return item.id
+                    })
+                let reconciled = GroupRequestPreferences.reconcileActiveGroups(
+                    accountId: accountId, activeGroupIds: activeGroupIds, outgoingGroupIds: outgoingGroupIds,
+                    in: groupRequestDefaults)
+                if !reconciled.newlyPending.isEmpty {
+                    muteNewlyPendingGroups(reconciled.newlyPending)
+                }
+                var regular: [Row] = []
+                regular.reserveCapacity(chats.count)
+                for row in chats {
+                    guard let item = row.chat else { continue }
+                    if item.isContactRequest || reconciled.pendingIds.contains(item.id) {
+                        pendingRequests.append(row)
+                    } else if item.chatType == "Group",
+                        GroupRequestPreferences.isDeclined(
+                            accountId: accountId, chatId: item.id, in: groupRequestDefaults)
+                    {
+                        // Remote iCloud `.declined` hides the group locally without issuing a core leave.
+                        continue
+                    } else {
+                        regular.append(row)
+                    }
+                }
+                chats = regular
+                if !pendingRequests.isEmpty {
+                    let previewNames = pendingRequests.compactMap { $0.chat?.displayName }.prefix(4)
+                    requestsRow = .requests(count: pendingRequests.count, names: Array(previewNames))
+                }
+            }
+            // Core appends the archive link; it goes on top of the list, followed by Requests when non-empty.
             let reconciledOrder: [Int]? =
                 archived
                 ? nil
@@ -290,18 +377,21 @@ final class ChatListStore {
                     pinnedOrder,
                     pinned: chats.compactMap { $0.chat?.isPinned == true ? $0.chat?.id : nil },
                     retaining: retained)
-            let newRows = Self.ordering(
-                (archiveRow.map { [$0] } ?? []) + chats, pinnedBy: reconciledOrder ?? pinnedOrder)
+            let topRows = (archiveRow.map { [$0] } ?? []) + (requestsRow.map { [$0] } ?? [])
+            let newRows = Self.ordering(topRows + chats, pinnedBy: reconciledOrder ?? pinnedOrder)
             guard edit == edits else { return }
             committed = true
             if let reconciledOrder, reconciledOrder != pinnedOrder { pinnedOrder = reconciledOrder }
             itemCache = items.merging(archivedEntries) { active, _ in active }
             let liveMessageIds = Set(
-                chats.compactMap { $0.chat?.lastMessageId } + allArchived.compactMap(\.lastMessageId))
+                chats.compactMap { $0.chat?.lastMessageId }
+                    + pendingRequests.compactMap { $0.chat?.lastMessageId }
+                    + allArchived.compactMap(\.lastMessageId))
             summaryCache = summaryCache.filter { liveMessageIds.contains($0.key) }
             directContacts = items.compactMapValues(\.contactId)
             archivedTop = top
             archivedChats = allArchived
+            requestRows = pendingRequests
             let activePreviews = enriched.previews.filter { !marked.clearedPreviewChatIds.contains($0.key) }
             let combinedPreviews = archivedPreviews.merging(activePreviews) { _, active in active }
             if combinedPreviews != mediaPreviews { mediaPreviews = combinedPreviews }

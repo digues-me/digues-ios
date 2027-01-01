@@ -1115,6 +1115,7 @@ final class ModernHomeViewController: UIViewController {
                 switch row {
                 case .chat(let item): openRoute(.chat(item.id), clearSelection: clearSelection)
                 case .archive: openRoute(.archive, clearSelection: clearSelection)
+                case .requests: openRoute(.requests, clearSelection: clearSelection)
                 }
             },
             leading: { [weak self] row in
@@ -1137,6 +1138,8 @@ final class ModernHomeViewController: UIViewController {
                             tint: hidden ? theme.chatList.swipePin : theme.chatList.swipeArchive
                         ) { [weak self] in self?.setArchiveHidden(!hidden) }
                     ]
+                case .requests:
+                    return []
                 }
             },
             menu: { [weak self] row in
@@ -1163,6 +1166,7 @@ final class ModernHomeViewController: UIViewController {
                         onCommit: { [weak self] in self?.openRoute(.chat(item.id)) }
                     )
                 case .archive(let unread, _): return archiveContextMenu(unread: unread)
+                case .requests: return nil
                 }
             },
             scrolled: { [weak self] offset, dragging in
@@ -1406,6 +1410,16 @@ final class ModernHomeViewController: UIViewController {
                 let pushed = router.push(ArchivedChatsView(session: session, store: archive))
                 if !pushed { clearSelection?() }
             }
+        case .requests:
+            let inbox = RequestsInboxViewController(
+                session: session,
+                store: store,
+                model: model,
+                appearance: appearance,
+                router: router
+            )
+            let pushed = router.push(inbox)
+            if !pushed { clearSelection?() }
         }
     }
 

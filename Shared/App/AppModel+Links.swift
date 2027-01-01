@@ -147,6 +147,7 @@ extension AppModel {
         }
         let join = LinkPrompt.Action(title: String(localized: "Join")) { [self] in
             let chatId = try await client.request("secure_join", [accountId, qr], as: Int.self)
+            GroupRequestPreferences.markAccepted(accountId: accountId, chatId: chatId)
             await openChat(accountId: accountId, chatId: chatId)
         }
         let applyConfig = { (title: String, role: ButtonRole?) in

@@ -465,6 +465,15 @@ extension MessageNotification {
             guard banners.count < limit, !Task.isCancelled else { break }
             do {
                 let chat = try await client.getBasicChatInfo(accountId: message.accountId, chatId: message.chatId)
+                if GroupRequestPreferences.shouldSuppressNotification(
+                    accountId: message.accountId,
+                    chatType: chat.chatType,
+                    chatId: chat.id,
+                    isContactRequest: chat.isContactRequest,
+                    in: defaults
+                ) {
+                    continue
+                }
                 let isLocked = ChatLockPreferences.isLocked(accountId: message.accountId, chatId: message.chatId, in: defaults)
                 let level = ChatLockPreferences.effectiveNotificationLevel(
                     accountId: message.accountId, chatId: message.chatId, globalPreview: preview, in: defaults)

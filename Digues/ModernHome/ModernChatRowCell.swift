@@ -39,6 +39,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let isPinned: Bool
         let isDraft: Bool
         let isArchivedRow: Bool
+        var isRequestsRow: Bool = false
         let isSelfTalk: Bool
         let isDeviceTalk: Bool
         let isContactRequest: Bool
@@ -500,7 +501,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     }
 
     private func configureAvatarGradient(_ model: Model, theme: DiguesTheme) {
-        if model.isArchivedRow || model.isSelfTalk || model.isDeviceTalk {
+        if model.isArchivedRow || model.isRequestsRow || model.isSelfTalk || model.isDeviceTalk {
             let fill = UIColor(theme.accentFill).resolvedColor(with: traitCollection)
             let top = Self.lightened(fill, by: 0.14)
             avatarContainer.gradientLayer.colors = [top.cgColor, fill.cgColor]
@@ -529,7 +530,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
     }
 
     private func configureAvatar(_ model: Model, theme: DiguesTheme) {
-        if !model.isArchivedRow, !model.isSelfTalk, !model.isDeviceTalk, !model.isContactRequest,
+        if !model.isArchivedRow, !model.isRequestsRow, !model.isSelfTalk, !model.isDeviceTalk, !model.isContactRequest,
             let botAvatar = model.botAvatar,
             botAvatar.presentation == .floating || botAvatar.idleVideoURL != nil
         {
@@ -567,6 +568,18 @@ final class ModernChatRowCell: UICollectionViewListCell {
             avatarImageView.image = UIImage(
                 systemName: "archivebox.fill",
                 withConfiguration: UIImage.SymbolConfiguration(pointSize: 22, weight: .medium))
+            avatarImageView.contentMode = .center
+            avatarImageView.tintColor = .white
+            avatarImageView.isHidden = false
+            avatarInitials.isHidden = true
+            return
+        }
+
+        if model.isRequestsRow {
+            loadedAvatarPath = nil
+            avatarImageView.image = UIImage(
+                systemName: "tray.and.arrow.down.fill",
+                withConfiguration: UIImage.SymbolConfiguration(pointSize: 21, weight: .medium))
             avatarImageView.contentMode = .center
             avatarImageView.tintColor = .white
             avatarImageView.isHidden = false
@@ -720,6 +733,34 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 isPinned: false,
                 isDraft: false,
                 isArchivedRow: true,
+                isSelfTalk: false,
+                isDeviceTalk: false,
+                isContactRequest: false,
+                isLocked: false,
+                avatarPath: nil,
+                avatarColor: nil,
+                avatarSeedId: 0,
+                botAvatar: nil,
+                mediaPreview: nil,
+                folderTagColors: []
+            )
+        case .requests(let count, let names):
+            let preview = names.isEmpty ? String(localized: "Message and group requests") : names.joined(separator: ", ")
+            return Model(
+                id: row.id,
+                chatId: nil,
+                title: String(localized: "Requests"),
+                preview: preview,
+                isActionPreview: false,
+                timestamp: "",
+                deliveryStatus: nil,
+                unreadCount: count,
+                isMuted: false,
+                isSilent: false,
+                isPinned: false,
+                isDraft: false,
+                isArchivedRow: false,
+                isRequestsRow: true,
                 isSelfTalk: false,
                 isDeviceTalk: false,
                 isContactRequest: false,

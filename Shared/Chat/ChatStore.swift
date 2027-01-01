@@ -776,6 +776,7 @@ final class ChatStore {
     /// Marks what a preloaded chat shows as read when it appears, without waiting for the reload after the push.
     @discardableResult
     func markRead() -> Task<Void, Never>? {
+        guard !GroupRequestPreferences.isPending(accountId: accountId, chatId: chatId) else { return nil }
         let awaitingUnreadBoundary = opensAtFirstUnread && !readUnreadBoundary && (chat?.freshMessageCounter ?? 0) > 0
         guard isVisible, hasLoadedHistory, !awaitingUnreadBoundary else { return nil }
         let unseen = captureUnseenIds()
@@ -1465,6 +1466,43 @@ final class ChatStore {
     /// Accepts a contact request; the chat can send from then on.
     func acceptRequest() async {
         _ = await perform { _ = try await client.request("accept_chat", [accountId, chatId], as: Int?.self) }
+    }
+
+    /// Best-effort inviter for a pending group: prefers the `MemberAddedToGroup` system message's sender, falling back
+    /// to the first non-self message sender in the history.
+    var pendingGroupInviter: (id: Int, name: String)? {
+        if let added = messages.first(where: { $0.systemMessageType == "MemberAddedToGroup" && $0.fromId > 9 }) {
+            return (added.fromId, added.sender.displayName)
+        }
+        if let first = messages.first(where: { !$0.isOutgoing && $0.fromId > 9 }) {
+            return (first.fromId, first.sender.displayName)
+        }
+        return nil
+    }
+
+    /// Accepts a pending group request: marks it accepted, unmutes it in core, and marks current messages read.
+    func acceptGroupRequest() async {
+        GroupRequestPreferences.markAccepted(accountId: accountId, chatId: chatId)
+        _ = await perform {
+            _ = try await client.request(
+                "set_chat_mute_duration", [accountId, chatId, ["kind": "NotMuted"]], as: CoreNull.self)
+        }
+        markRead()
+    }
+
+    /// Declines a pending group request: leaves the group in core, optionally blocks the inviter, and deletes the chat.
+    func declineGroupRequest(blockInviterId: Int? = nil) async -> Bool {
+        GroupRequestPreferences.markDeclined(accountId: accountId, chatId: chatId)
+        let left = await perform {
+            // 1 is ContactId.SELF in Delta Chat core; sends the member-removed message so other devices drop us too.
+            _ = try await client.request("remove_contact_from_chat", [accountId, chatId, 1], as: CoreNull.self)
+            if let inviterId = blockInviterId, inviterId > 9 {
+                _ = try await client.request("block_contact", [accountId, inviterId], as: CoreNull.self)
+            }
+            _ = try await client.request("delete_chat", [accountId, chatId], as: CoreNull.self)
+        }
+        if left { snapshotCache?.invalidate(accountId: accountId, chatId: chatId) }
+        return left
     }
 
     /// Blocks the chat's sender; core hides the chat.

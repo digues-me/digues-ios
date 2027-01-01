@@ -725,6 +725,15 @@ final class SplitRoot: UIViewController {
         return !navigation.isSplit
     }
 
+    /// Pushes a pure UIKit view controller onto the active navigation stack.
+    @discardableResult
+    func push(_ controller: UIViewController) -> Bool {
+        guard isCurrent, let source, let navigation else { return false }
+        UIApplication.shared.dismissKeyboard()
+        navigation.show(controller, from: source)
+        return !navigation.isSplit
+    }
+
     func push<V: View>(_ view: @autoclosure () -> V, zoomFrom kind: ProfileSourceKind, needsInitials: Bool) {
         guard isCurrent, let source, let navigation else { return }
         // shortcut: the split pane opens a profile without the avatar zoom, add it if the pane needs one.

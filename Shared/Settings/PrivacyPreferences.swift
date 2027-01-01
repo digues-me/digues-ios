@@ -371,3 +371,199 @@ nonisolated enum ChatLockPreferences {
         NotificationCenter.default.post(name: didChangeNotification, object: nil)
     }
 }
+
+/// Who can add the user directly to a new group without going through the Requests inbox.
+nonisolated enum GroupInvitePolicy: String, Codable, CaseIterable, Sendable {
+    /// Existing core behavior: accepted contacts can add you directly to new groups.
+    case everyone
+    /// New groups you did not create or join by invite link land silently in Requests until accepted.
+    case askConfirmation
+}
+
+/// Local/synced decision state for one group chat under `GroupInvitePolicy.askConfirmation`.
+nonisolated enum GroupRequestDecision: String, Codable, Equatable, Sendable {
+    case pending
+    case accepted
+    case declined
+}
+
+/// Per-profile group-invite policy and pending/accepted/declined group states stored in the shared App Group defaults
+/// so both the main app and the notification service extension enforce silent group requests.
+nonisolated enum GroupRequestPreferences {
+    static let didChangeNotification = Notification.Name("GroupRequestPreferencesDidChange")
+
+    static var store: UserDefaults { NotificationPreferences.store }
+
+    private static func policyKey(_ accountId: Int) -> String { "privacyGroupInvitePolicy.\(accountId)" }
+    private static func baselineKey(_ accountId: Int) -> String { "privacyGroupRequestsBaseline.\(accountId)" }
+    private static func statesKey(_ accountId: Int) -> String { "privacyGroupRequestStates.\(accountId)" }
+
+    /// Defaults to `.askConfirmation` for everyone; pre-existing groups are baselined as `.accepted` on first load.
+    static func policy(accountId: Int, in defaults: UserDefaults = store) -> GroupInvitePolicy {
+        guard let raw = defaults.string(forKey: policyKey(accountId)),
+            let parsed = GroupInvitePolicy(rawValue: raw)
+        else { return .askConfirmation }
+        return parsed
+    }
+
+    static func setPolicy(_ policy: GroupInvitePolicy, accountId: Int, in defaults: UserDefaults = store) {
+        defaults.set(policy.rawValue, forKey: policyKey(accountId))
+        notifyChanged(in: defaults)
+    }
+
+    static func hasExplicitPolicy(accountId: Int, in defaults: UserDefaults = store) -> Bool {
+        defaults.string(forKey: policyKey(accountId)) != nil
+    }
+
+    static func isBaselineEstablished(accountId: Int, in defaults: UserDefaults = store) -> Bool {
+        defaults.bool(forKey: baselineKey(accountId))
+    }
+
+    static func states(accountId: Int, in defaults: UserDefaults = store) -> [Int: GroupRequestDecision] {
+        guard let raw = defaults.dictionary(forKey: statesKey(accountId)) as? [String: String] else { return [:] }
+        var result: [Int: GroupRequestDecision] = [:]
+        result.reserveCapacity(raw.count)
+        for (key, value) in raw {
+            if let chatId = Int(key), let decision = GroupRequestDecision(rawValue: value) {
+                result[chatId] = decision
+            }
+        }
+        return result
+    }
+
+    static func state(accountId: Int, chatId: Int, in defaults: UserDefaults = store) -> GroupRequestDecision? {
+        states(accountId: accountId, in: defaults)[chatId]
+    }
+
+    /// True only when `.askConfirmation` is active and this group is currently awaiting user confirmation.
+    static func isPending(accountId: Int, chatId: Int, in defaults: UserDefaults = store) -> Bool {
+        policy(accountId: accountId, in: defaults) == .askConfirmation
+            && state(accountId: accountId, chatId: chatId, in: defaults) == .pending
+    }
+
+    static func isAccepted(accountId: Int, chatId: Int, in defaults: UserDefaults = store) -> Bool {
+        state(accountId: accountId, chatId: chatId, in: defaults) == .accepted
+    }
+
+    static func isDeclined(accountId: Int, chatId: Int, in defaults: UserDefaults = store) -> Bool {
+        state(accountId: accountId, chatId: chatId, in: defaults) == .declined
+    }
+
+    static func markAccepted(accountId: Int, chatId: Int, in defaults: UserDefaults = store) {
+        setState(.accepted, accountId: accountId, chatId: chatId, in: defaults)
+    }
+
+    static func markPending(accountId: Int, chatId: Int, in defaults: UserDefaults = store) {
+        setState(.pending, accountId: accountId, chatId: chatId, in: defaults)
+    }
+
+    static func markDeclined(accountId: Int, chatId: Int, in defaults: UserDefaults = store) {
+        setState(.declined, accountId: accountId, chatId: chatId, in: defaults)
+    }
+
+    static func setState(
+        _ decision: GroupRequestDecision, accountId: Int, chatId: Int, in defaults: UserDefaults = store
+    ) {
+        var current = states(accountId: accountId, in: defaults)
+        guard current[chatId] != decision else { return }
+        current[chatId] = decision
+        saveStates(current, accountId: accountId, in: defaults)
+    }
+
+    /// Records all currently known groups as `.accepted` the first time this profile loads so existing users never
+    /// lose or pend groups they were already part of.
+    static func establishBaselineIfNeeded(
+        accountId: Int, existingGroupIds: [Int], in defaults: UserDefaults = store
+    ) -> Bool {
+        guard !isBaselineEstablished(accountId: accountId, in: defaults) else { return false }
+        var current = states(accountId: accountId, in: defaults)
+        for id in existingGroupIds where current[id] == nil {
+            current[id] = .accepted
+        }
+        defaults.set(true, forKey: baselineKey(accountId))
+        saveStates(current, accountId: accountId, in: defaults, notify: false)
+        return true
+    }
+
+    /// Reconciles active non-request groups on chat list load. Groups with an outgoing last message (for example,
+    /// created from another device) are automatically marked `.accepted`. Returns newly discovered pending group IDs
+    /// (to be muted in core) and the full set of currently pending group IDs for this profile.
+    static func reconcileActiveGroups(
+        accountId: Int, activeGroupIds: [Int], outgoingGroupIds: Set<Int> = [], in defaults: UserDefaults = store
+    ) -> (newlyPending: [Int], pendingIds: Set<Int>) {
+        if establishBaselineIfNeeded(accountId: accountId, existingGroupIds: activeGroupIds, in: defaults) {
+            return ([], [])
+        }
+        guard policy(accountId: accountId, in: defaults) == .askConfirmation else {
+            return ([], [])
+        }
+        var current = states(accountId: accountId, in: defaults)
+        var newlyPending: [Int] = []
+        var pendingIds: Set<Int> = []
+        var mutated = false
+        for id in activeGroupIds {
+            switch current[id] {
+            case nil:
+                if outgoingGroupIds.contains(id) {
+                    current[id] = .accepted
+                } else {
+                    current[id] = .pending
+                    newlyPending.append(id)
+                    pendingIds.insert(id)
+                }
+                mutated = true
+            case .pending:
+                if outgoingGroupIds.contains(id) {
+                    current[id] = .accepted
+                    mutated = true
+                } else {
+                    pendingIds.insert(id)
+                }
+            case .accepted, .declined:
+                break
+            }
+        }
+        if mutated {
+            saveStates(current, accountId: accountId, in: defaults, notify: false)
+        }
+        return (newlyPending, pendingIds)
+    }
+
+    /// Used by both the app and the Notification Service Extension to silence pushes for unseen or pending groups.
+    static func shouldSuppressNotification(
+        accountId: Int, chatType: String, chatId: Int, isContactRequest: Bool, in defaults: UserDefaults = store
+    ) -> Bool {
+        guard chatType == "Group", !isContactRequest else { return false }
+        guard policy(accountId: accountId, in: defaults) == .askConfirmation else { return false }
+        guard isBaselineEstablished(accountId: accountId, in: defaults) else { return false }
+        return state(accountId: accountId, chatId: chatId, in: defaults) != .accepted
+    }
+
+    static func forget(accountId: Int, in defaults: UserDefaults = store) {
+        defaults.removeObject(forKey: policyKey(accountId))
+        defaults.removeObject(forKey: baselineKey(accountId))
+        defaults.removeObject(forKey: statesKey(accountId))
+        notifyChanged(in: defaults)
+    }
+
+    private static func saveStates(
+        _ states: [Int: GroupRequestDecision], accountId: Int, in defaults: UserDefaults, notify: Bool = true
+    ) {
+        if states.isEmpty {
+            defaults.removeObject(forKey: statesKey(accountId))
+        } else {
+            var encoded: [String: String] = [:]
+            encoded.reserveCapacity(states.count)
+            for (chatId, decision) in states {
+                encoded[String(chatId)] = decision.rawValue
+            }
+            defaults.set(encoded, forKey: statesKey(accountId))
+        }
+        if notify { notifyChanged(in: defaults) }
+    }
+
+    private static func notifyChanged(in defaults: UserDefaults) {
+        guard defaults === store else { return }
+        NotificationCenter.default.post(name: didChangeNotification, object: nil)
+    }
+}

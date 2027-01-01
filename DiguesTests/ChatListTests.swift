@@ -532,8 +532,11 @@ struct ChatListTests {
 
     /// Chats 11 and 12 (a group), the archive link (6) and archived chat 21.
     @Test func anEventReadsOnlyTheChatsItCanHaveChanged() async throws {
+        let suite = "ChatListTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let core = ItemReadsCore()
-        let store = ChatListStore(client: core, accountId: 7)
+        let store = ChatListStore(client: core, accountId: 7, defaults: defaults)
         func send(_ kind: String, chatId: String? = nil, account: Int = 7) async throws -> Set<Int> {
             let fields = (chatId.map { ",\"chatId\":\($0),\"msgId\":0" } ?? "") + ",\"n\":1"
             let json = "{\"contextId\":\(account),\"event\":{\"kind\":\"\(kind)\"\(fields)}}"
