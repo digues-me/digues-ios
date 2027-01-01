@@ -215,7 +215,7 @@ struct MessageRow: View {
     private var bubbleRow: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if message.isOutgoing { Spacer(minLength: 0) }
-            if showsAvatar {
+            if showsAvatar && !isNativeAssistantTask {
                 Button {
                     actions.openSenderProfile(message.sender.id)
                 } label: {
@@ -232,7 +232,7 @@ struct MessageRow: View {
                 .opacity(entrance?.avatarHidden == true ? 0 : 1)
                 .padding(.leading, DiguesMetrics.Bubble.groupAvatarLeadingInset)
                 .padding(.trailing, DiguesMetrics.Bubble.groupAvatarTrailingGap)
-            } else if reservesAvatarColumn {
+            } else if reservesAvatarColumn && !isNativeAssistantTask {
                 Color.clear.frame(width: DiguesMetrics.Bubble.groupAvatarColumnWidth, height: 1)
             }
             let isBubblelessRow = kind == .emoji || kind == .sticker || isNativeAssistantTask
@@ -265,7 +265,7 @@ struct MessageRow: View {
             }
             if !message.isOutgoing && !isNativeAssistantTask { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn))
+        .padding(.horizontal, isNativeAssistantTask ? 12 : metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn))
         .padding(.top, metrics.rowTopInset(for: effectivePosition))
         .padding(.bottom, metrics.rowBottomInset(for: effectivePosition))
         .padding(.vertical, kind == .sticker || kind == .emoji ? DiguesMetrics.Bubble.backgroundInset : 0)
@@ -283,7 +283,7 @@ struct MessageRow: View {
     private var isNativeEdgeToEdgeCard: Bool {
         guard message.viewType == "Webxdc", !message.isOutgoing, actions.isOneToOneBotChat(),
             (message.downloadState ?? "Done") == "Done",
-            shownText.isEmpty, !hasHeader,
+            shownText.isEmpty,
             let nativeType = WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id)
         else { return false }
         switch nativeType {
@@ -407,20 +407,26 @@ struct MessageRow: View {
             }
         case .file:
             if isNativeAssistantTask {
-                let fullStripWidth = max(
-                    200,
-                    metrics.containerWidth - metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn) * 2
-                )
+                let fullStripWidth = max(200, metrics.containerWidth - 24)
                 WebxdcBubbleRow(
                     message: message, maxWidth: fullStripWidth,
                     showsMeta: false
                 ) { meta }
             } else if isNativeEdgeToEdgeCard {
                 let edgeWidth = max(0, maxBubbleWidth)
-                WebxdcBubbleRow(
-                    message: message, maxWidth: edgeWidth,
-                    showsMeta: false
-                ) { meta }
+                VStack(alignment: .leading, spacing: 0) {
+                    if hasHeader {
+                        header
+                            .padding(.leading, 14)
+                            .padding(.trailing, 14)
+                            .padding(.top, 10)
+                            .padding(.bottom, -6)
+                    }
+                    WebxdcBubbleRow(
+                        message: message, maxWidth: edgeWidth,
+                        showsMeta: false
+                    ) { meta }
+                }
                 .background(theme.bubbles.incomingFill)
                 .clipShape(
                     RoundedRectangle(cornerRadius: DiguesMetrics.Bubble.mainRadius, style: .continuous)
