@@ -215,7 +215,7 @@ struct MessageRow: View {
     private var bubbleRow: some View {
         HStack(alignment: .bottom, spacing: 0) {
             if message.isOutgoing { Spacer(minLength: 0) }
-            if showsAvatar && !isNativeAssistantTask {
+            if showsAvatar {
                 Button {
                     actions.openSenderProfile(message.sender.id)
                 } label: {
@@ -232,13 +232,12 @@ struct MessageRow: View {
                 .opacity(entrance?.avatarHidden == true ? 0 : 1)
                 .padding(.leading, DiguesMetrics.Bubble.groupAvatarLeadingInset)
                 .padding(.trailing, DiguesMetrics.Bubble.groupAvatarTrailingGap)
-            } else if reservesAvatarColumn && !isNativeAssistantTask {
+            } else if reservesAvatarColumn {
                 Color.clear.frame(width: DiguesMetrics.Bubble.groupAvatarColumnWidth, height: 1)
             }
-            let isBubblelessRow = kind == .emoji || kind == .sticker || isNativeAssistantTask
             OutsideReactionsLayout(
                 isOutgoing: message.isOutgoing,
-                isBubbleless: isBubblelessRow,
+                isBubbleless: kind == .emoji || kind == .sticker,
                 outerInset: kind == .emoji && StickerLibrary.shared.animatedEmojiPath(for: shownText) == nil
                     ? tailGutter : 0
             ) {
@@ -252,10 +251,7 @@ struct MessageRow: View {
                 if reactionsOutsideBubble { reactionChips }
             }
             .background(HistoryExtractedMarker())
-            .frame(
-                maxWidth: isNativeAssistantTask ? .infinity : maxBubbleWidth,
-                alignment: isNativeAssistantTask ? .center : (message.isOutgoing ? .trailing : .leading)
-            )
+            .frame(maxWidth: maxBubbleWidth, alignment: message.isOutgoing ? .trailing : .leading)
             if isFailed {
                 // 29pt column: 6pt gap, 22pt marker, 1pt trailing breathing room.
                 failedMarker
@@ -263,9 +259,9 @@ struct MessageRow: View {
                     .padding(.trailing, 1)
                     .padding(.bottom, 7)
             }
-            if !message.isOutgoing && !isNativeAssistantTask { Spacer(minLength: 0) }
+            if !message.isOutgoing { Spacer(minLength: 0) }
         }
-        .padding(.horizontal, isNativeAssistantTask ? 12 : metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn))
+        .padding(.horizontal, metrics.rowHorizontalInset(reservesAvatarColumn: reservesAvatarColumn))
         .padding(.top, metrics.rowTopInset(for: effectivePosition))
         .padding(.bottom, metrics.rowBottomInset(for: effectivePosition))
         .padding(.vertical, kind == .sticker || kind == .emoji ? DiguesMetrics.Bubble.backgroundInset : 0)
@@ -274,6 +270,7 @@ struct MessageRow: View {
     private var isNativeAssistantTask: Bool {
         guard message.viewType == "Webxdc", !message.isOutgoing, actions.isOneToOneBotChat(),
             (message.downloadState ?? "Done") == "Done",
+            shownText.isEmpty,
             WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) == .assistantTaskV1,
             AssistantTaskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot != nil
         else { return false }
@@ -407,13 +404,29 @@ struct MessageRow: View {
             }
         case .file:
             if isNativeAssistantTask {
-                let fullStripWidth = max(200, metrics.containerWidth - 24)
-                WebxdcBubbleRow(
-                    message: message, maxWidth: fullStripWidth,
-                    showsMeta: false
-                ) { meta }
+                let taskMaxWidth = max(120, maxBubbleWidth - 24 - tailGutter)
+                VStack(alignment: .leading, spacing: 4) {
+                    if hasHeader {
+                        header
+                    }
+                    WebxdcBubbleRow(
+                        message: message, maxWidth: taskMaxWidth,
+                        showsMeta: false
+                    ) { meta }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(theme.bubbles.incomingFill)
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay {
+                    if let stroke = theme.bubbles.incomingStroke {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(stroke, lineWidth: hairline)
+                    }
+                }
+                .padding(.leading, tailGutter)
             } else if isNativeEdgeToEdgeCard {
-                let edgeWidth = max(0, maxBubbleWidth)
+                let edgeWidth = max(0, maxBubbleWidth - tailGutter)
                 VStack(alignment: .leading, spacing: 0) {
                     if hasHeader {
                         header
@@ -428,9 +441,14 @@ struct MessageRow: View {
                     ) { meta }
                 }
                 .background(theme.bubbles.incomingFill)
-                .clipShape(
-                    RoundedRectangle(cornerRadius: DiguesMetrics.Bubble.mainRadius, style: .continuous)
-                )
+                .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .overlay {
+                    if let stroke = theme.bubbles.incomingStroke {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(stroke, lineWidth: hairline)
+                    }
+                }
+                .padding(.leading, tailGutter)
             } else {
                 let contentMaxWidth = max(0, maxBubbleWidth - 21 - tailGutter)
                 // A file caption uses the same text edges and final baseline as an ordinary message.

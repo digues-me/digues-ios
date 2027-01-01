@@ -46,7 +46,8 @@ struct BotConfigBubbleRow<Meta: View>: View {
         let openAction = NativeCardAction(
             id: "open-settings",
             title: String(localized: "Open settings"),
-            role: .primary
+            role: .primary,
+            isEnabled: actions.canSend()
         ) {
             showingSheet = true
         }

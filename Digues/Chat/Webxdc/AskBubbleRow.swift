@@ -74,6 +74,18 @@ struct AskBubbleRow<Meta: View>: View {
             }
 
         if opensSheet {
+            let cancelAction = NativeCardAction(
+                id: "cancel",
+                title: String(localized: "Cancel"),
+                role: .muted,
+                isEnabled: canInteract
+            ) {
+                let seq = snapshot.seq
+                Task {
+                    await AskStore.shared.dismiss(
+                        accountId: actions.accountId, messageId: message.id, expectedSeq: seq)
+                }
+            }
             let answerAction = NativeCardAction(
                 id: "answer",
                 title: String(localized: "Answer"),
@@ -88,7 +100,7 @@ struct AskBubbleRow<Meta: View>: View {
                 codePreview: snapshot.details,
                 onTapCodePreview: snapshot.details != nil ? { showingDetailsSheet = true } : nil,
                 errorText: errorText,
-                actionRows: [NativeCardActionRow([answerAction])],
+                actionRows: [NativeCardActionRow([cancelAction, answerAction])],
                 prefersFullWidth: true
             )
         }
@@ -162,7 +174,7 @@ struct AskBubbleRow<Meta: View>: View {
             rows.append(NativeCardActionRow([makeAction(secondary, roleOverride: .muted)]))
         } else {
             for opt in options {
-                rows.append(NativeCardActionRow([makeAction(opt)]))
+                rows.append(NativeCardActionRow([makeAction(opt)], style: .list))
             }
         }
 
@@ -175,7 +187,23 @@ struct AskBubbleRow<Meta: View>: View {
             ) {
                 showingAskSheet = true
             }
-            rows.append(NativeCardActionRow([noteAction]))
+            rows.append(NativeCardActionRow([noteAction], style: .inputPrompt))
+        }
+
+        if snapshot.kind == .question && rows.contains(where: { $0.style == .list }) {
+            let cancelAction = NativeCardAction(
+                id: "cancel",
+                title: String(localized: "Cancel"),
+                role: .muted,
+                isEnabled: canInteract
+            ) {
+                let seq = snapshot.seq
+                Task {
+                    await AskStore.shared.dismiss(
+                        accountId: actions.accountId, messageId: message.id, expectedSeq: seq)
+                }
+            }
+            rows.append(NativeCardActionRow([cancelAction], style: .buttons))
         }
 
         return rows
@@ -239,11 +267,10 @@ struct AskBubbleRow<Meta: View>: View {
             let labels = chosenOpts.map(\.label).joined(separator: ", ")
             let parts = [labels, freeText ?? ""].filter { !$0.isEmpty }
             let text = parts.isEmpty ? String(localized: "Answered") : parts.joined(separator: " — ")
-            let isDestructive = chosenOpts.count == 1 && chosenOpts[0].style == .destructive
             outcome = NativeCardOutcome(
-                symbolName: isDestructive ? "xmark" : "checkmark",
+                symbolName: "checkmark",
                 text: text,
-                tone: isDestructive ? .destructive : .positive,
+                tone: .positive,
                 showsDisclosure: snapshot.details != nil || !snapshot.prompt.isEmpty
             )
         }
@@ -270,6 +297,14 @@ final class AskSheetViewController: UITableViewController {
     private var selectedByQuestionId: [String: Set<String>] = [:]
     private var textByQuestionId: [String: String] = [:]
     private var isSubmitting = false
+    private var submitErrorText: String?
+    private var currentStep = 0
+    private var stepperTitleView: AskNavStepperView?
+    private var headerView: AskQuestionHeaderView?
+
+    private var isSteppedBatch: Bool {
+        items.count > 1 && !isReadOnly
+    }
 
     private struct QuestionItem {
         let id: String
@@ -326,6 +361,9 @@ final class AskSheetViewController: UITableViewController {
             if let ans = snapshot.answer {
                 selectedByQuestionId["_single"] = Set(ans.options)
                 if let t = ans.text { textByQuestionId["_single"] = t }
+            } else if case .answer(let opts, let text, _) = pendingAction {
+                selectedByQuestionId["_single"] = Set(opts)
+                if let text, !text.isEmpty { textByQuestionId["_single"] = text }
             } else {
                 let draft = AskStore.shared.draft(accountId: accountId, messageId: messageId, seq: snapshot.seq)
                 selectedByQuestionId["_single"] = draft.selectedOptions
@@ -341,7 +379,6 @@ final class AskSheetViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        title = snapshot.title ?? String(localized: "Answer")
         navigationItem.largeTitleDisplayMode = .never
         tableView.keyboardDismissMode = .interactive
 
@@ -350,34 +387,132 @@ final class AskSheetViewController: UITableViewController {
             primaryAction: UIAction { [weak self] _ in self?.onDismiss() }
         )
 
+        if isSteppedBatch {
+            let stepper = AskNavStepperView(
+                onPrev: { [weak self] in
+                    guard let self else { return }
+                    self.jumpToStep(max(0, self.currentStep - 1))
+                },
+                onNext: { [weak self] in
+                    guard let self else { return }
+                    self.jumpToStep(min(self.items.count - 1, self.currentStep + 1))
+                }
+            )
+            navigationItem.titleView = stepper
+            stepperTitleView = stepper
+        } else {
+            title = nil
+        }
+
+        let header = AskQuestionHeaderView()
+        tableView.tableHeaderView = header
+        headerView = header
+
         if !isReadOnly {
+            updateNavigationAction()
+        }
+        refreshHeaderAndStepper()
+    }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        layoutQuestionHeader()
+    }
+
+    private func layoutQuestionHeader() {
+        guard let header = headerView else { return }
+        let width = tableView.bounds.width
+        guard width > 0 else { return }
+        let targetSize = header.systemLayoutSizeFitting(
+            CGSize(width: width, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        )
+        let h = ceil(targetSize.height)
+        if abs(header.frame.width - width) > 0.5 || abs(header.frame.height - h) > 0.5 {
+            header.frame = CGRect(x: 0, y: 0, width: width, height: h)
+            tableView.tableHeaderView = header
+        }
+    }
+
+    private func isQuestionAnswered(_ item: QuestionItem) -> Bool {
+        let selected = selectedByQuestionId[item.id] ?? []
+        let note = (textByQuestionId[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if note.unicodeScalars.count > AskReducer.maxAnswerTextCodePoints { return false }
+        return !selected.isEmpty || (item.allowFreeText && !note.isEmpty)
+    }
+
+    private func canSubmit() -> Bool {
+        guard !isReadOnly, !isSubmitting else { return false }
+        return items.allSatisfy(isQuestionAnswered)
+    }
+
+    private func updateNavigationAction() {
+        if isSteppedBatch && currentStep < items.count - 1 {
+            navigationItem.rightBarButtonItem = UIBarButtonItem(
+                title: String(localized: "Next"),
+                style: .prominent,
+                target: self,
+                action: #selector(handleNextStep)
+            )
+            navigationItem.rightBarButtonItem?.isEnabled = !isSubmitting
+        } else {
             navigationItem.rightBarButtonItem = UIBarButtonItem(
                 title: String(localized: "Send"),
                 style: .prominent,
                 target: self,
                 action: #selector(handleSubmit)
             )
-            updateSubmitEnabled()
-        }
-    }
-
-    private func canSubmit() -> Bool {
-        guard !isReadOnly, !isSubmitting else { return false }
-        return items.allSatisfy { item in
-            let selected = selectedByQuestionId[item.id] ?? []
-            let note = (textByQuestionId[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            if note.unicodeScalars.count > AskReducer.maxAnswerTextCodePoints { return false }
-            return !selected.isEmpty || (item.allowFreeText && !note.isEmpty)
+            navigationItem.rightBarButtonItem?.isEnabled = canSubmit()
         }
     }
 
     private func updateSubmitEnabled() {
-        navigationItem.rightBarButtonItem?.isEnabled = canSubmit()
+        updateNavigationAction()
+        refreshHeaderAndStepper()
+    }
+
+    private func refreshHeaderAndStepper() {
+        if isSteppedBatch {
+            let item = activeQuestion
+            stepperTitleView?.update(
+                currentStep: currentStep,
+                totalSteps: items.count,
+                isCurrentAnswered: isQuestionAnswered(item)
+            )
+            headerView?.configure(
+                title: item.title ?? snapshot.title,
+                subtitle: item.prompt.isEmpty ? nil : item.prompt
+            )
+        } else {
+            let singlePrompt = items.count == 1 ? items[0].prompt : snapshot.prompt
+            headerView?.configure(
+                title: snapshot.title ?? String(localized: "Answer"),
+                subtitle: singlePrompt.isEmpty ? nil : singlePrompt
+            )
+        }
+        layoutQuestionHeader()
+    }
+
+    @objc private func handleNextStep() {
+        jumpToStep(min(items.count - 1, currentStep + 1))
+    }
+
+    private func jumpToStep(_ index: Int) {
+        guard isSteppedBatch, index >= 0, index < items.count, index != currentStep else { return }
+        view.endEditing(true)
+        currentStep = index
+        submitErrorText = nil
+        DiguesHaptics.tap()
+        tableView.reloadData()
+        updateSubmitEnabled()
+        tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: false)
     }
 
     @objc private func handleSubmit() {
         guard canSubmit() else { return }
         isSubmitting = true
+        submitErrorText = nil
         updateSubmitEnabled()
 
         if snapshot.questions != nil {
@@ -389,10 +524,18 @@ final class AskSheetViewController: UITableViewController {
             }
             Task { [weak self] in
                 guard let self else { return }
-                await AskStore.shared.submitBatchAnswer(
+                let ok = await AskStore.shared.submitBatchAnswer(
                     accountId: accountId, messageId: messageId, expectedSeq: snapshot.seq, answers: batchAnswers)
                 self.isSubmitting = false
-                self.onDismiss()
+                if ok || AskStore.shared.state(accountId: accountId, messageId: messageId)?.snapshot?.state != .open {
+                    self.onDismiss()
+                } else {
+                    self.submitErrorText =
+                        AskStore.shared.errorMessage(accountId: accountId, messageId: messageId)
+                        ?? String(localized: "Could not send message.")
+                    self.updateSubmitEnabled()
+                    self.tableView.reloadData()
+                }
             }
         } else {
             let item = items[0]
@@ -401,27 +544,64 @@ final class AskSheetViewController: UITableViewController {
             let note = (textByQuestionId[item.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             Task { [weak self] in
                 guard let self else { return }
-                await AskStore.shared.submitAnswer(
+                let ok = await AskStore.shared.submitAnswer(
                     accountId: accountId, messageId: messageId, expectedSeq: snapshot.seq,
                     options: ordered, text: note.isEmpty ? nil : note)
                 self.isSubmitting = false
-                self.onDismiss()
+                if ok || AskStore.shared.state(accountId: accountId, messageId: messageId)?.snapshot?.state != .open {
+                    self.onDismiss()
+                } else {
+                    self.submitErrorText =
+                        AskStore.shared.errorMessage(accountId: accountId, messageId: messageId)
+                        ?? String(localized: "Could not send message.")
+                    self.updateSubmitEnabled()
+                    self.tableView.reloadData()
+                }
             }
         }
     }
 
+    override func tableView(_ tableView: UITableView, titleForFooterInSection section: Int) -> String? {
+        let lastSection = numberOfSections(in: tableView) - 1
+        return section == lastSection ? submitErrorText : nil
+    }
+
+    private var activeQuestion: QuestionItem {
+        items[isSteppedBatch ? currentStep : 0]
+    }
+
+    private var usesSeparateNoteSection: Bool {
+        if isSteppedBatch {
+            return activeQuestion.allowFreeText
+        }
+        return items.count == 1 && items[0].allowFreeText
+            && (!isReadOnly || !(textByQuestionId[items[0].id] ?? "").isEmpty)
+    }
+
     override func numberOfSections(in tableView: UITableView) -> Int {
-        items.count
+        if isSteppedBatch {
+            return usesSeparateNoteSection ? 2 : 1
+        }
+        return usesSeparateNoteSection ? 2 : items.count
     }
 
     override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
-        let item = items[section]
+        if usesSeparateNoteSection && section == 1 {
+            return 1
+        }
+        let item = isSteppedBatch ? activeQuestion : items[section]
         let hasDetails = item.details != nil ? 1 : 0
-        let hasFreeText = (item.allowFreeText && (!isReadOnly || !(textByQuestionId[item.id] ?? "").isEmpty)) ? 1 : 0
-        return hasDetails + item.options.count + hasFreeText
+        let hasInlineFreeText =
+            !usesSeparateNoteSection && item.allowFreeText
+            && (!isReadOnly || !(textByQuestionId[item.id] ?? "").isEmpty)
+        return hasDetails + item.options.count + (hasInlineFreeText ? 1 : 0)
     }
 
     override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+        if isSteppedBatch || items.count == 1 {
+            // Single-question and stepped batch titles/prompts live in the multi-line tableHeaderView.
+            return nil
+        }
         let item = items[section]
         if let title = item.title, !title.isEmpty {
             return item.prompt.isEmpty ? title : "\(title) · \(item.prompt)"
@@ -430,7 +610,10 @@ final class AskSheetViewController: UITableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
-        let item = items[indexPath.section]
+        if usesSeparateNoteSection && indexPath.section == 1 {
+            return makeFreeTextCell(for: activeQuestion.id)
+        }
+        let item = isSteppedBatch ? activeQuestion : items[indexPath.section]
         let hasDetails = item.details != nil
         var row = indexPath.row
 
@@ -451,32 +634,33 @@ final class AskSheetViewController: UITableViewController {
 
         if row < item.options.count {
             let opt = item.options[row]
-            let cell = UITableViewCell(style: .subtitle, reuseIdentifier: nil)
-            cell.selectionStyle = isReadOnly ? .none : .default
-            var cfg = cell.defaultContentConfiguration()
-            cfg.text = opt.label
-            cfg.secondaryText = opt.description
-            if opt.style == .destructive {
-                cfg.textProperties.color = .systemRed
-            }
-            cell.contentConfiguration = cfg
+            let cell = AskOptionTableCell()
             let isSelected = (selectedByQuestionId[item.id] ?? []).contains(opt.id)
-            cell.accessoryType = isSelected ? .checkmark : .none
+            cell.configure(option: opt, isSelected: isSelected, isReadOnly: isReadOnly)
             return cell
         }
 
-        // Free-text note row
+        return makeFreeTextCell(for: item.id)
+    }
+
+    private func makeFreeTextCell(for questionId: String) -> UITableViewCell {
         let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
         cell.selectionStyle = .none
+        if isReadOnly {
+            var cfg = cell.defaultContentConfiguration()
+            cfg.text = textByQuestionId[questionId] ?? ""
+            cfg.textProperties.numberOfLines = 0
+            cell.contentConfiguration = cfg
+            return cell
+        }
         let tf = UITextField()
         tf.placeholder = String(localized: "Additional notes…")
-        tf.text = textByQuestionId[item.id] ?? ""
-        tf.isEnabled = !isReadOnly
+        tf.text = textByQuestionId[questionId] ?? ""
         tf.clearButtonMode = .whileEditing
         tf.translatesAutoresizingMaskIntoConstraints = false
         tf.addAction(
             UIAction { [weak self, weak tf] _ in
-                self?.textByQuestionId[item.id] = tf?.text ?? ""
+                self?.textByQuestionId[questionId] = tf?.text ?? ""
                 self?.updateSubmitEnabled()
             },
             for: .editingChanged
@@ -494,7 +678,8 @@ final class AskSheetViewController: UITableViewController {
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         guard !isReadOnly else { return }
-        let item = items[indexPath.section]
+        if usesSeparateNoteSection && indexPath.section == 1 { return }
+        let item = isSteppedBatch ? activeQuestion : items[indexPath.section]
         let offset = item.details != nil ? 1 : 0
         let optIndex = indexPath.row - offset
         guard optIndex >= 0, optIndex < item.options.count else { return }
@@ -509,7 +694,217 @@ final class AskSheetViewController: UITableViewController {
             selected.insert(opt.id)
         }
         selectedByQuestionId[item.id] = selected
-        tableView.reloadSections(IndexSet(integer: indexPath.section), with: .none)
+        DiguesHaptics.tap()
+
+        // Update visible option cells in place so text width never shifts and UITextField never loses focus.
+        for idx in 0..<item.options.count {
+            let ip = IndexPath(row: offset + idx, section: indexPath.section)
+            if let cell = tableView.cellForRow(at: ip) as? AskOptionTableCell {
+                cell.setSelectedOption(selected.contains(item.options[idx].id), animated: true)
+            }
+        }
         updateSubmitEnabled()
+    }
+}
+
+/// Fixed-geometry option cell for `AskSheetViewController` (zero reflow when toggling selection).
+private final class AskOptionTableCell: UITableViewCell {
+    private let iconView = UIImageView()
+    private let textStack = UIStackView()
+    private let titleLabel = UILabel()
+    private let descriptionLabel = UILabel()
+    private var isDestructive = false
+
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: style, reuseIdentifier: reuseIdentifier)
+        setupViews()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    private func setupViews() {
+        iconView.contentMode = .scaleAspectFit
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(iconView)
+
+        textStack.axis = .vertical
+        textStack.spacing = 2
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(textStack)
+
+        titleLabel.numberOfLines = 0
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(titleLabel)
+
+        descriptionLabel.numberOfLines = 0
+        descriptionLabel.lineBreakMode = .byWordWrapping
+        descriptionLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(descriptionLabel)
+
+        NSLayoutConstraint.activate([
+            iconView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor, constant: 16),
+            iconView.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 12),
+            iconView.widthAnchor.constraint(equalToConstant: 22),
+            iconView.heightAnchor.constraint(equalToConstant: 22),
+
+            textStack.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 12),
+            textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
+            textStack.topAnchor.constraint(equalTo: contentView.topAnchor, constant: 11),
+            textStack.bottomAnchor.constraint(equalTo: contentView.bottomAnchor, constant: -12),
+        ])
+    }
+
+    func configure(option: AskOption, isSelected: Bool, isReadOnly: Bool) {
+        selectionStyle = isReadOnly ? .none : .default
+        isDestructive = !isReadOnly && option.style == .destructive
+        titleLabel.font = UIFontMetrics(forTextStyle: .callout).scaledFont(
+            for: .systemFont(ofSize: 16, weight: .semibold))
+        titleLabel.text = option.label
+        titleLabel.textColor = isDestructive ? .systemRed : .label
+
+        if let desc = option.description, !desc.isEmpty {
+            descriptionLabel.isHidden = false
+            descriptionLabel.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(
+                for: .systemFont(ofSize: 13.5, weight: .regular))
+            descriptionLabel.text = desc
+            descriptionLabel.textColor = .secondaryLabel
+        } else {
+            descriptionLabel.isHidden = true
+            descriptionLabel.text = nil
+        }
+
+        setSelectedOption(isSelected, animated: false)
+    }
+
+    func setSelectedOption(_ selected: Bool, animated: Bool) {
+        let symbol = selected ? "checkmark.circle.fill" : "circle"
+        let weight: UIImage.SymbolWeight = selected ? .semibold : .light
+        let cfg = UIImage.SymbolConfiguration(pointSize: 19, weight: weight)
+        iconView.image = UIImage(systemName: symbol, withConfiguration: cfg)
+        iconView.tintColor = selected ? nil : .tertiaryLabel
+    }
+}
+
+/// Compact T3 Code-style navigation stepper (`<  1 / 3  >`) for batch `AskSheetViewController`.
+private final class AskNavStepperView: UIView {
+    private let prevButton = UIButton(type: .system)
+    private let countLabel = UILabel()
+    private let checkIcon = UIImageView()
+    private let nextButton = UIButton(type: .system)
+
+    init(onPrev: @escaping () -> Void, onNext: @escaping () -> Void) {
+        super.init(frame: .zero)
+
+        let chevCfg = UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+        prevButton.setImage(UIImage(systemName: "chevron.backward", withConfiguration: chevCfg), for: .normal)
+        prevButton.addAction(UIAction { _ in onPrev() }, for: .touchUpInside)
+        prevButton.accessibilityLabel = String(localized: "Back")
+
+        nextButton.setImage(UIImage(systemName: "chevron.forward", withConfiguration: chevCfg), for: .normal)
+        nextButton.addAction(UIAction { _ in onNext() }, for: .touchUpInside)
+        nextButton.accessibilityLabel = String(localized: "Next")
+
+        countLabel.font = .monospacedDigitSystemFont(ofSize: 14, weight: .semibold)
+        countLabel.textColor = .label
+
+        let checkCfg = UIImage.SymbolConfiguration(pointSize: 12.5, weight: .semibold)
+        checkIcon.image = UIImage(systemName: "checkmark.circle.fill", withConfiguration: checkCfg)
+        checkIcon.tintColor = .systemGreen
+        checkIcon.isHidden = true
+
+        let centerStack = UIStackView(arrangedSubviews: [countLabel, checkIcon])
+        centerStack.axis = .horizontal
+        centerStack.alignment = .center
+        centerStack.spacing = 4
+
+        let stack = UIStackView(arrangedSubviews: [prevButton, centerStack, nextButton])
+        stack.axis = .horizontal
+        stack.alignment = .center
+        stack.spacing = 10
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            prevButton.widthAnchor.constraint(equalToConstant: 32),
+            prevButton.heightAnchor.constraint(equalToConstant: 32),
+            nextButton.widthAnchor.constraint(equalToConstant: 32),
+            nextButton.heightAnchor.constraint(equalToConstant: 32),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor),
+            stack.topAnchor.constraint(equalTo: topAnchor),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update(currentStep: Int, totalSteps: Int, isCurrentAnswered: Bool) {
+        countLabel.text = "\(currentStep + 1) / \(totalSteps)"
+        checkIcon.isHidden = !isCurrentAnswered
+        prevButton.isEnabled = currentStep > 0
+        nextButton.isEnabled = currentStep < totalSteps - 1
+    }
+}
+
+/// Multi-line question title and prompt header placed below the navigation bar so long text never truncates.
+private final class AskQuestionHeaderView: UIView {
+    private let stack = UIStackView()
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+
+        stack.axis = .vertical
+        stack.spacing = 6
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+
+        titleLabel.font = UIFontMetrics(forTextStyle: .title3).scaledFont(
+            for: .systemFont(ofSize: 20, weight: .bold))
+        titleLabel.textColor = .label
+        titleLabel.numberOfLines = 0
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.adjustsFontForContentSizeCategory = true
+        stack.addArrangedSubview(titleLabel)
+
+        subtitleLabel.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 15, weight: .regular))
+        subtitleLabel.textColor = .secondaryLabel
+        subtitleLabel.numberOfLines = 0
+        subtitleLabel.lineBreakMode = .byWordWrapping
+        subtitleLabel.adjustsFontForContentSizeCategory = true
+        stack.addArrangedSubview(subtitleLabel)
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 12),
+            stack.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -6),
+        ])
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(title: String?, subtitle: String?) {
+        if let title, !title.isEmpty {
+            titleLabel.isHidden = false
+            titleLabel.text = title
+        } else {
+            titleLabel.isHidden = true
+            titleLabel.text = nil
+        }
+        if let subtitle, !subtitle.isEmpty {
+            subtitleLabel.isHidden = false
+            subtitleLabel.text = subtitle
+        } else {
+            subtitleLabel.isHidden = true
+            subtitleLabel.text = nil
+        }
     }
 }

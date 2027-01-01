@@ -28,6 +28,7 @@ struct SecretBubbleRow<Meta: View>: View {
             )
             .transaction { $0.animation = nil }
             .task(id: snapshot.expiresAt) {
+                expiredTick = false
                 guard snapshot.state == .open else { return }
                 let remaining = Double(snapshot.expiresAt) - Date().timeIntervalSince1970
                 if remaining > 0 {
@@ -104,7 +105,7 @@ struct SecretBubbleRow<Meta: View>: View {
         }
 
         return NativeHairlineCardModel(
-            title: snapshot.title ?? String(localized: "Secret request"),
+            title: heading,
             body: snapshot.prompt,
             metadata: hostMeta,
             errorText: errorText,
@@ -283,6 +284,7 @@ final class SecretSheetViewController: UITableViewController, UITextFieldDelegat
                 let isRevealed = revealedFields.contains(field.id)
                 eye.setImage(UIImage(systemName: isRevealed ? "eye.slash" : "eye"), for: .normal)
                 eye.tintColor = .secondaryLabel
+                eye.accessibilityLabel = isRevealed ? String(localized: "Hide") : String(localized: "Show")
                 eye.translatesAutoresizingMaskIntoConstraints = false
                 eye.addAction(
                     UIAction { [weak self, weak tf, weak eye] _ in
@@ -295,6 +297,7 @@ final class SecretSheetViewController: UITableViewController, UITextFieldDelegat
                         let nowRevealed = self.revealedFields.contains(field.id)
                         tf?.isSecureTextEntry = !nowRevealed
                         eye?.setImage(UIImage(systemName: nowRevealed ? "eye.slash" : "eye"), for: .normal)
+                        eye?.accessibilityLabel = nowRevealed ? String(localized: "Hide") : String(localized: "Show")
                     },
                     for: .touchUpInside
                 )
@@ -303,11 +306,11 @@ final class SecretSheetViewController: UITableViewController, UITextFieldDelegat
                     tf.leadingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.leadingAnchor),
                     tf.topAnchor.constraint(equalTo: cell.contentView.topAnchor, constant: 11),
                     tf.bottomAnchor.constraint(equalTo: cell.contentView.bottomAnchor, constant: -11),
-                    eye.leadingAnchor.constraint(equalTo: tf.trailingAnchor, constant: 8),
+                    eye.leadingAnchor.constraint(equalTo: tf.trailingAnchor, constant: 4),
                     eye.trailingAnchor.constraint(equalTo: cell.contentView.layoutMarginsGuide.trailingAnchor),
                     eye.centerYAnchor.constraint(equalTo: cell.contentView.centerYAnchor),
-                    eye.widthAnchor.constraint(equalToConstant: 32),
-                    eye.heightAnchor.constraint(equalToConstant: 32),
+                    eye.widthAnchor.constraint(equalToConstant: 44),
+                    eye.heightAnchor.constraint(equalToConstant: 44),
                 ])
             } else {
                 NSLayoutConstraint.activate([

@@ -25,8 +25,8 @@ struct NativeCardPalette: Equatable {
                 : UIColor(red: 0.85, green: 0.18, blue: 0.13, alpha: 1),
             positive: isDark ? .systemGreen : UIColor(red: 0.14, green: 0.54, blue: 0.24, alpha: 1),
             hairline: isDark
-                ? UIColor.white.withAlphaComponent(0.12)
-                : UIColor(red: 60 / 255, green: 60 / 255, blue: 67 / 255, alpha: 0.14),
+                ? UIColor.white.withAlphaComponent(0.14)
+                : UIColor(red: 60 / 255, green: 60 / 255, blue: 67 / 255, alpha: 0.18),
             codeFill: isDark
                 ? UIColor.white.withAlphaComponent(0.06)
                 : UIColor.black.withAlphaComponent(0.045),
@@ -75,12 +75,21 @@ struct NativeCardAction {
     }
 }
 
-/// One row of 1 or 2 side-by-side hairline actions.
+/// Visual layout for one row inside `NativeHairlineCardUIView`.
+enum NativeCardActionRowStyle: Equatable {
+    case buttons
+    case list
+    case inputPrompt
+}
+
+/// One row of 1 or 2 side-by-side hairline actions, an option-list row, or a composer-style input prompt.
 struct NativeCardActionRow {
     let actions: [NativeCardAction]
+    let style: NativeCardActionRowStyle
 
-    init(_ actions: [NativeCardAction]) {
+    init(_ actions: [NativeCardAction], style: NativeCardActionRowStyle = .buttons) {
         self.actions = actions
+        self.style = style
     }
 }
 
@@ -179,7 +188,7 @@ private final class NativeHairlineButton: UIControl {
 
         subtitleLabel.textAlignment = .center
         subtitleLabel.numberOfLines = 1
-        subtitleLabel.lineBreakMode = .byTruncatingMiddle
+        subtitleLabel.lineBreakMode = .byTruncatingTail
         subtitleLabel.adjustsFontForContentSizeCategory = true
         stack.addArrangedSubview(subtitleLabel)
 
@@ -198,8 +207,16 @@ private final class NativeHairlineButton: UIControl {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
 
-    func configure(action: NativeCardAction, palette: NativeCardPalette, traits: UITraitCollection) {
-        self.handler = action.handler
+    func configure(
+        action: NativeCardAction,
+        palette: NativeCardPalette,
+        traits: UITraitCollection,
+        onInteraction: (() -> Void)? = nil
+    ) {
+        self.handler = {
+            onInteraction?()
+            action.handler()
+        }
         self.highlightColor = palette.pressHighlight
         self.isEnabled = action.isEnabled
 
@@ -258,8 +275,250 @@ private final class NativeHairlineButton: UIControl {
     }
 
     static func subtitleFont(traits: UITraitCollection) -> UIFont {
-        UIFontMetrics(forTextStyle: .caption2).scaledFont(
-            for: .monospacedSystemFont(ofSize: 11.5, weight: .regular), compatibleWith: traits)
+        UIFontMetrics(forTextStyle: .caption1).scaledFont(
+            for: .systemFont(ofSize: 12, weight: .regular), compatibleWith: traits)
+    }
+}
+
+// MARK: - Left-Aligned Option List Row (Opus A1)
+
+private final class NativeOptionListButton: UIControl {
+    static let leadingInset: CGFloat = 16
+    static let trailingInset: CGFloat = 16
+    static let circleSize: CGFloat = 22
+    static let circleGap: CGFloat = 12
+    static let textLeadingInset: CGFloat = leadingInset + circleSize + circleGap  // 50 pt
+    static let topInset: CGFloat = 11
+    static let bottomInset: CGFloat = 12
+
+    private let circleView = UIImageView()
+    private let textStack = UIStackView()
+    private let titleLabel = UILabel()
+    private let descriptionLabel = UILabel()
+    private var handler: (() -> Void)?
+    private var onInteraction: (() -> Void)?
+    private var highlightColor: UIColor = .clear
+    private var selectedTint: UIColor = .systemBlue
+
+    override var isHighlighted: Bool {
+        didSet {
+            backgroundColor = isHighlighted ? highlightColor : .clear
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+
+        circleView.contentMode = .scaleAspectFit
+        circleView.isUserInteractionEnabled = false
+        circleView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(circleView)
+
+        textStack.axis = .vertical
+        textStack.alignment = .fill
+        textStack.spacing = 2
+        textStack.isUserInteractionEnabled = false
+        textStack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(textStack)
+
+        titleLabel.textAlignment = .natural
+        titleLabel.numberOfLines = 0
+        titleLabel.lineBreakMode = .byWordWrapping
+        titleLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(titleLabel)
+
+        descriptionLabel.textAlignment = .natural
+        descriptionLabel.numberOfLines = 0
+        descriptionLabel.lineBreakMode = .byWordWrapping
+        descriptionLabel.adjustsFontForContentSizeCategory = true
+        textStack.addArrangedSubview(descriptionLabel)
+
+        let bottomConstraint = textStack.bottomAnchor.constraint(
+            equalTo: bottomAnchor, constant: -Self.bottomInset)
+        bottomConstraint.priority = UILayoutPriority(999)
+        NSLayoutConstraint.activate([
+            circleView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.leadingInset),
+            circleView.topAnchor.constraint(equalTo: topAnchor, constant: Self.topInset),
+            circleView.widthAnchor.constraint(equalToConstant: Self.circleSize),
+            circleView.heightAnchor.constraint(equalToConstant: Self.circleSize),
+
+            textStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.textLeadingInset),
+            textStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -Self.trailingInset),
+            textStack.topAnchor.constraint(equalTo: topAnchor, constant: Self.topInset),
+            bottomConstraint,
+            heightAnchor.constraint(greaterThanOrEqualToConstant: 52),
+        ])
+
+        addTarget(self, action: #selector(handleTap), for: .touchUpInside)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    func configure(
+        action: NativeCardAction,
+        palette: NativeCardPalette,
+        traits: UITraitCollection,
+        onInteraction: (() -> Void)? = nil
+    ) {
+        self.handler = action.handler
+        self.onInteraction = onInteraction
+        self.highlightColor = palette.pressHighlight
+        self.selectedTint = palette.accent
+        self.isEnabled = action.isEnabled
+
+        let circleCfg = UIImage.SymbolConfiguration(pointSize: 19, weight: .light)
+        circleView.image = UIImage(systemName: "circle", withConfiguration: circleCfg)
+        circleView.tintColor = palette.secondaryText.withAlphaComponent(action.isEnabled ? 0.55 : 0.28)
+
+        let titleColor: UIColor = action.role == .destructive ? palette.destructive : palette.primaryText
+        titleLabel.font = Self.titleFont(traits: traits)
+        titleLabel.text = action.title
+        titleLabel.textColor = action.isEnabled ? titleColor : titleColor.withAlphaComponent(0.4)
+
+        if let sub = action.subtitle, !sub.isEmpty {
+            descriptionLabel.isHidden = false
+            descriptionLabel.font = Self.descriptionFont(traits: traits)
+            descriptionLabel.text = sub
+            descriptionLabel.textColor = palette.secondaryText
+        } else {
+            descriptionLabel.isHidden = true
+            descriptionLabel.text = nil
+        }
+
+        accessibilityLabel = action.subtitle.map { "\(action.title), \($0)" } ?? action.title
+        accessibilityTraits = action.isEnabled ? .button : [.button, .notEnabled]
+    }
+
+    @objc private func handleTap() {
+        onInteraction?()
+        DiguesHaptics.tap()
+        isEnabled = false
+        let checkCfg = UIImage.SymbolConfiguration(pointSize: 19, weight: .semibold)
+        circleView.image = UIImage(systemName: "checkmark.circle.fill", withConfiguration: checkCfg)
+        circleView.tintColor = selectedTint
+
+        let actionHandler = handler
+        if UIAccessibility.isReduceMotionEnabled {
+            actionHandler?()
+            return
+        }
+        // Keep the committed tap alive even if an unrelated store update rebuilds the button during the 110 ms feedback.
+        Task { @MainActor in
+            do { try await Task.sleep(for: .milliseconds(110)) } catch { return }
+            actionHandler?()
+        }
+    }
+
+    static func titleFont(traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .callout).scaledFont(
+            for: .systemFont(ofSize: 15.5, weight: .semibold), compatibleWith: traits)
+    }
+
+    static func descriptionFont(traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .footnote).scaledFont(
+            for: .systemFont(ofSize: 13.5, weight: .regular), compatibleWith: traits)
+    }
+}
+
+// MARK: - Composer-Style Input Prompt Row (Opus A1)
+
+private final class NativeCardInputPromptControl: UIControl {
+    static let height: CGFloat = 40
+
+    private let iconView = UIImageView()
+    private let label = UILabel()
+    private var handler: (() -> Void)?
+    private var normalFill: UIColor = .clear
+    private var highlightFill: UIColor = .clear
+
+    override var isHighlighted: Bool {
+        didSet {
+            backgroundColor = isHighlighted ? highlightFill : normalFill
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        layer.cornerRadius = 12
+        layer.cornerCurve = .continuous
+        isAccessibilityElement = true
+        accessibilityTraits = .button
+
+        let cfg = UIImage.SymbolConfiguration(pointSize: 14, weight: .regular)
+        iconView.image = UIImage(systemName: "pencil", withConfiguration: cfg)
+        iconView.contentMode = .scaleAspectFit
+        iconView.isUserInteractionEnabled = false
+        iconView.setContentHuggingPriority(.required, for: .horizontal)
+        iconView.setContentCompressionResistancePriority(.required, for: .horizontal)
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(iconView)
+
+        label.numberOfLines = 1
+        label.lineBreakMode = .byTruncatingTail
+        label.adjustsFontForContentSizeCategory = true
+        label.isUserInteractionEnabled = false
+        label.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(label)
+
+        NSLayoutConstraint.activate([
+            heightAnchor.constraint(greaterThanOrEqualToConstant: Self.height),
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 8),
+            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+
+        addTarget(self, action: #selector(handleTap), for: .touchUpInside)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        let dy = min(0, (bounds.height - 44) / 2)
+        return bounds.insetBy(dx: 0, dy: dy).contains(point)
+    }
+
+    func configure(
+        action: NativeCardAction,
+        palette: NativeCardPalette,
+        traits: UITraitCollection,
+        onInteraction: (() -> Void)? = nil
+    ) {
+        self.handler = {
+            onInteraction?()
+            action.handler()
+        }
+        self.normalFill = palette.codeFill
+        self.highlightFill = palette.pressHighlight
+        self.isEnabled = action.isEnabled
+        backgroundColor = normalFill
+
+        iconView.tintColor = palette.secondaryText.withAlphaComponent(action.isEnabled ? 0.85 : 0.4)
+        label.font = Self.labelFont(traits: traits)
+        label.text = action.title
+        label.textColor = palette.secondaryText.withAlphaComponent(action.isEnabled ? 1.0 : 0.4)
+        accessibilityLabel = action.title
+        accessibilityTraits = action.isEnabled ? .button : [.button, .notEnabled]
+    }
+
+    static func labelFont(traits: UITraitCollection) -> UIFont {
+        UIFontMetrics(forTextStyle: .subheadline).scaledFont(
+            for: .systemFont(ofSize: 15, weight: .regular), compatibleWith: traits)
+    }
+
+    static func measuredHeight(traits: UITraitCollection) -> CGFloat {
+        max(44, ceil(labelFont(traits: traits).lineHeight) + 16)
+    }
+
+    @objc private func handleTap() {
+        DiguesHaptics.tap()
+        handler?()
     }
 }
 
@@ -293,7 +552,7 @@ private final class NativeCardCodePreviewControl: UIControl {
         addSubview(codeLabel)
 
         let cfg = UIImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
-        chevronView.image = UIImage(systemName: "chevron.right", withConfiguration: cfg)
+        chevronView.image = UIImage(systemName: "chevron.forward", withConfiguration: cfg)
         chevronView.contentMode = .scaleAspectFit
         chevronView.setContentHuggingPriority(.required, for: .horizontal)
         chevronView.setContentCompressionResistancePriority(.required, for: .horizontal)
@@ -355,7 +614,7 @@ private final class NativeCardCodePreviewControl: UIControl {
 // MARK: - Unified Edge-to-Edge Hairline Card (UIKit)
 
 /// Pure UIKit edge-to-edge hairline card (`A1` + `H1`: zero nested boxes, zero internal timestamp).
-final class NativeHairlineCardUIView: UIView {
+final class NativeHairlineCardUIView: UIView, UIGestureRecognizerDelegate {
     private let rootStack = UIStackView()
     private let bodyContainer = UIView()
     private let bodyStack = UIStackView()
@@ -375,6 +634,7 @@ final class NativeHairlineCardUIView: UIView {
     private var bodyTrailingToChevron: NSLayoutConstraint?
 
     private var onTapCard: (() -> Void)?
+    private var onInteraction: (() -> Void)?
     private var lastModel: NativeHairlineCardModel?
     private var lastPalette: NativeCardPalette?
 
@@ -423,7 +683,7 @@ final class NativeHairlineCardUIView: UIView {
         bodyStack.addArrangedSubview(errorLabel)
 
         outcomeStack.axis = .horizontal
-        outcomeStack.alignment = .center
+        outcomeStack.alignment = .firstBaseline
         outcomeStack.spacing = 6
         outcomeIcon.contentMode = .scaleAspectFit
         outcomeIcon.setContentHuggingPriority(.required, for: .horizontal)
@@ -472,16 +732,43 @@ final class NativeHairlineCardUIView: UIView {
 
         cardTapRecognizer.addTarget(self, action: #selector(handleCardTap))
         cardTapRecognizer.cancelsTouchesInView = false
+        cardTapRecognizer.delegate = self
         bodyContainer.addGestureRecognizer(cardTapRecognizer)
     }
 
-    func configure(model: NativeHairlineCardModel, palette: NativeCardPalette) {
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gestureRecognizer === cardTapRecognizer {
+            var current: UIView? = touch.view
+            while let v = current, v !== bodyContainer {
+                if v is UIControl { return false }
+                current = v.superview
+            }
+        }
+        return true
+    }
+
+    func configure(
+        model: NativeHairlineCardModel,
+        palette: NativeCardPalette,
+        traits: UITraitCollection? = nil,
+        onInteraction: (() -> Void)? = nil
+    ) {
         lastModel = model
         lastPalette = palette
+        self.onInteraction = onInteraction
         onTapCard = model.onTapCard
         cardTapRecognizer.isEnabled = model.onTapCard != nil
+        bodyContainer.isAccessibilityElement = model.onTapCard != nil
+        if model.onTapCard != nil {
+            bodyContainer.accessibilityTraits = .button
+            bodyContainer.accessibilityLabel = [model.title, model.outcome?.text].compactMap { $0 }.joined(
+                separator: ", ")
+        } else {
+            bodyContainer.accessibilityTraits = .none
+            bodyContainer.accessibilityLabel = nil
+        }
 
-        let traits = traitCollection
+        let traits = traits ?? traitCollection
         if let title = model.title, !title.isEmpty {
             titleLabel.isHidden = false
             titleLabel.font = Self.titleFont(traits: traits)
@@ -504,7 +791,10 @@ final class NativeHairlineCardUIView: UIView {
 
         if let code = model.codePreview, !code.isEmpty, let onTap = model.onTapCodePreview {
             codeRow.isHidden = false
-            codeRow.configure(code: code, palette: palette, traits: traits, onTap: onTap)
+            codeRow.configure(code: code, palette: palette, traits: traits) { [weak self] in
+                self?.onInteraction?()
+                onTap()
+            }
         } else {
             codeRow.isHidden = true
         }
@@ -550,7 +840,7 @@ final class NativeHairlineCardUIView: UIView {
             if outcome.showsDisclosure {
                 outcomeChevron.isHidden = false
                 let chevCfg = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
-                outcomeChevron.image = UIImage(systemName: "chevron.right", withConfiguration: chevCfg)
+                outcomeChevron.image = UIImage(systemName: "chevron.forward", withConfiguration: chevCfg)
                 outcomeChevron.tintColor = palette.secondaryText
                 bodyTrailingToEdge?.isActive = false
                 bodyTrailingToChevron?.isActive = true
@@ -578,47 +868,92 @@ final class NativeHairlineCardUIView: UIView {
         guard !rows.isEmpty else { return }
 
         let hairlineThickness = 1.0 / max(1.0, traitCollection.displayScale)
+        var previousStyle: NativeCardActionRowStyle?
         for row in rows where !row.actions.isEmpty {
-            let topLine = UIView()
-            topLine.backgroundColor = palette.hairline
-            topLine.translatesAutoresizingMaskIntoConstraints = false
-            topLine.heightAnchor.constraint(equalToConstant: hairlineThickness).isActive = true
-            actionsStack.addArrangedSubview(topLine)
+            switch row.style {
+            case .list:
+                let sepWrap = UIView()
+                sepWrap.backgroundColor = .clear
+                let line = UIView()
+                line.backgroundColor = palette.hairline
+                line.translatesAutoresizingMaskIntoConstraints = false
+                sepWrap.addSubview(line)
+                let leadingInset: CGFloat = (previousStyle == .list) ? NativeOptionListButton.textLeadingInset : 0
+                NSLayoutConstraint.activate([
+                    line.leadingAnchor.constraint(equalTo: sepWrap.leadingAnchor, constant: leadingInset),
+                    line.trailingAnchor.constraint(equalTo: sepWrap.trailingAnchor),
+                    line.topAnchor.constraint(equalTo: sepWrap.topAnchor),
+                    line.bottomAnchor.constraint(equalTo: sepWrap.bottomAnchor),
+                    line.heightAnchor.constraint(equalToConstant: hairlineThickness),
+                ])
+                actionsStack.addArrangedSubview(sepWrap)
 
-            let rowStack = UIStackView()
-            rowStack.axis = .horizontal
-            rowStack.distribution = .fill
-            rowStack.alignment = .fill
-            rowStack.spacing = 0
-
-            var buttons: [NativeHairlineButton] = []
-            for (index, action) in row.actions.enumerated() {
-                if index > 0 {
-                    let vLine = UIView()
-                    vLine.backgroundColor = palette.hairline
-                    vLine.translatesAutoresizingMaskIntoConstraints = false
-                    vLine.widthAnchor.constraint(equalToConstant: hairlineThickness).isActive = true
-                    rowStack.addArrangedSubview(vLine)
+                for action in row.actions {
+                    let button = NativeOptionListButton()
+                    button.configure(action: action, palette: palette, traits: traits, onInteraction: onInteraction)
+                    actionsStack.addArrangedSubview(button)
                 }
-                let button = NativeHairlineButton()
-                button.configure(action: action, palette: palette, traits: traits)
-                rowStack.addArrangedSubview(button)
-                buttons.append(button)
+
+            case .inputPrompt:
+                guard let action = row.actions.first else { continue }
+                let wrap = UIView()
+                wrap.backgroundColor = .clear
+                let control = NativeCardInputPromptControl()
+                control.translatesAutoresizingMaskIntoConstraints = false
+                control.configure(action: action, palette: palette, traits: traits, onInteraction: onInteraction)
+                wrap.addSubview(control)
+                NSLayoutConstraint.activate([
+                    control.leadingAnchor.constraint(equalTo: wrap.leadingAnchor, constant: 12),
+                    control.trailingAnchor.constraint(equalTo: wrap.trailingAnchor, constant: -12),
+                    control.topAnchor.constraint(equalTo: wrap.topAnchor, constant: 4),
+                    control.bottomAnchor.constraint(equalTo: wrap.bottomAnchor, constant: -12),
+                ])
+                actionsStack.addArrangedSubview(wrap)
+
+            case .buttons:
+                let topLine = UIView()
+                topLine.backgroundColor = palette.hairline
+                topLine.translatesAutoresizingMaskIntoConstraints = false
+                topLine.heightAnchor.constraint(equalToConstant: hairlineThickness).isActive = true
+                actionsStack.addArrangedSubview(topLine)
+
+                let rowStack = UIStackView()
+                rowStack.axis = .horizontal
+                rowStack.distribution = .fill
+                rowStack.alignment = .fill
+                rowStack.spacing = 0
+
+                var buttons: [NativeHairlineButton] = []
+                for (index, action) in row.actions.enumerated() {
+                    if index > 0 {
+                        let vLine = UIView()
+                        vLine.backgroundColor = palette.hairline
+                        vLine.translatesAutoresizingMaskIntoConstraints = false
+                        vLine.widthAnchor.constraint(equalToConstant: hairlineThickness).isActive = true
+                        rowStack.addArrangedSubview(vLine)
+                    }
+                    let button = NativeHairlineButton()
+                    button.configure(action: action, palette: palette, traits: traits, onInteraction: onInteraction)
+                    rowStack.addArrangedSubview(button)
+                    buttons.append(button)
+                }
+                if buttons.count == 2 {
+                    buttons[0].widthAnchor.constraint(equalTo: buttons[1].widthAnchor).isActive = true
+                }
+                actionsStack.addArrangedSubview(rowStack)
             }
-            if buttons.count == 2 {
-                buttons[0].widthAnchor.constraint(equalTo: buttons[1].widthAnchor).isActive = true
-            }
-            actionsStack.addArrangedSubview(rowStack)
+            previousStyle = row.style
         }
     }
 
     @objc private func handleCardTap() {
+        onInteraction?()
         DiguesHaptics.tap()
         onTapCard?()
     }
 
     static func preferredWidth(for model: NativeHairlineCardModel, maxWidth: CGFloat, traits: UITraitCollection) -> CGFloat {
-        let clampedMax = max(180, maxWidth)
+        let clampedMax = max(120, maxWidth)
         if model.prefersFullWidth || model.codePreview != nil || model.body != nil {
             return clampedMax
         }
@@ -629,10 +964,19 @@ final class NativeHairlineCardUIView: UIView {
             ? 0 : ceil(((model.title ?? "") as NSString).size(withAttributes: [.font: tFont]).width)
         let outcomeW =
             model.outcome.map {
-                ceil(($0.text as NSString).size(withAttributes: [.font: oFont]).width) + 20
+                ceil(($0.text as NSString).size(withAttributes: [.font: oFont]).width) + 22
             } ?? 0
-        let chevronExtra: CGFloat = model.outcome?.showsDisclosure == true ? 20 : 0
-        let contentW = max(titleW, outcomeW) + chevronExtra + bodySideInset * 2
+        let chevronExtra: CGFloat = model.outcome?.showsDisclosure == true ? 22 : 0
+        var contentW = max(titleW, outcomeW) + chevronExtra + bodySideInset * 2
+        for row in model.actionRows where row.style == .buttons && !row.actions.isEmpty {
+            let cols = CGFloat(row.actions.count)
+            let maxLabelW =
+                row.actions.map { action -> CGFloat in
+                    let f = NativeHairlineButton.titleFont(role: action.role, traits: traits)
+                    return ceil((action.title as NSString).size(withAttributes: [.font: f]).width)
+                }.max() ?? 0
+            contentW = max(contentW, cols * (maxLabelW + 24) + (cols - 1))
+        }
         let minCardWidth: CGFloat = model.actionRows.isEmpty ? 168 : 210
         return min(clampedMax, max(minCardWidth, contentW))
     }
@@ -668,28 +1012,56 @@ final class NativeHairlineCardUIView: UIView {
             addHeight(measureText(error, font: metaFont(traits: traits), width: innerW, maxLines: 0))
         }
         if let outcome = model.outcome {
-            let avail = max(60, innerW - 22 - (outcome.showsDisclosure ? 16 : 0))
+            // `innerW` already subtracts `chevronExtra`; only reserve 20 pt for the outcome icon + spacing.
+            let avail = max(60, innerW - 20)
             addHeight(max(18, measureText(outcome.text, font: outcomeFont(traits: traits), width: avail, maxLines: 2)))
         }
 
         var actionsH: CGFloat = 0
         for row in model.actionRows where !row.actions.isEmpty {
-            let cols = max(1, row.actions.count)
-            let colW = max(60, (width - CGFloat(cols - 1)) / CGFloat(cols) - 20)
-            let rowH =
-                row.actions.map { action -> CGFloat in
+            switch row.style {
+            case .list:
+                let textW = max(
+                    60, width - NativeOptionListButton.textLeadingInset - NativeOptionListButton.trailingInset)
+                actionsH += 0.5
+                for action in row.actions {
                     let tH = measureText(
-                        action.title, font: NativeHairlineButton.titleFont(role: action.role, traits: traits),
-                        width: colW, maxLines: 2)
-                    let sH: CGFloat =
+                        action.title, font: NativeOptionListButton.titleFont(traits: traits),
+                        width: textW, maxLines: 0)
+                    let dH: CGFloat =
                         if let sub = action.subtitle, !sub.isEmpty {
-                            2 + ceil(NativeHairlineButton.subtitleFont(traits: traits).lineHeight)
+                            2
+                                + measureText(
+                                    sub, font: NativeOptionListButton.descriptionFont(traits: traits),
+                                    width: textW, maxLines: 0)
                         } else {
                             0
                         }
-                    return max(44, tH + sH + 18)
-                }.max() ?? 44
-            actionsH += 0.5 + rowH
+                    actionsH += max(
+                        52, tH + dH + NativeOptionListButton.topInset + NativeOptionListButton.bottomInset)
+                }
+
+            case .inputPrompt:
+                actionsH += 4 + NativeCardInputPromptControl.measuredHeight(traits: traits) + 12
+
+            case .buttons:
+                let cols = max(1, row.actions.count)
+                let colW = max(60, (width - CGFloat(cols - 1)) / CGFloat(cols) - 20)
+                let rowH =
+                    row.actions.map { action -> CGFloat in
+                        let tH = measureText(
+                            action.title, font: NativeHairlineButton.titleFont(role: action.role, traits: traits),
+                            width: colW, maxLines: 2)
+                        let sH: CGFloat =
+                            if let sub = action.subtitle, !sub.isEmpty {
+                                2 + ceil(NativeHairlineButton.subtitleFont(traits: traits).lineHeight)
+                            } else {
+                                0
+                            }
+                        return max(44, tH + sH + 18)
+                    }.max() ?? 44
+                actionsH += 0.5 + rowH
+            }
         }
 
         return ceil(bodyH + actionsH)
@@ -733,6 +1105,7 @@ struct NativeHairlineCardHost: View {
     let maxWidth: CGFloat
 
     @Environment(\.diguesTheme) private var theme
+    @Environment(\.chatActions) private var actions
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -741,23 +1114,30 @@ struct NativeHairlineCardHost: View {
         let height = NativeHairlineCardUIView.preferredHeight(for: model, width: width, traits: traits)
         let palette = NativeCardPalette.incoming(theme: theme)
 
-        NativeHairlineCardRepresentable(model: model, palette: palette)
-            .frame(width: width, height: height)
+        NativeHairlineCardRepresentable(
+            model: model,
+            palette: palette,
+            traits: traits,
+            onInteraction: { actions.lastBubbleActionAt = CACurrentMediaTime() }
+        )
+        .frame(width: width, height: height)
     }
 }
 
 private struct NativeHairlineCardRepresentable: UIViewRepresentable {
     let model: NativeHairlineCardModel
     let palette: NativeCardPalette
+    let traits: UITraitCollection
+    let onInteraction: () -> Void
 
     func makeUIView(context: Context) -> NativeHairlineCardUIView {
         let view = NativeHairlineCardUIView()
-        view.configure(model: model, palette: palette)
+        view.configure(model: model, palette: palette, traits: traits, onInteraction: onInteraction)
         return view
     }
 
     func updateUIView(_ uiView: NativeHairlineCardUIView, context: Context) {
-        uiView.configure(model: model, palette: palette)
+        uiView.configure(model: model, palette: palette, traits: traits, onInteraction: onInteraction)
     }
 }
 

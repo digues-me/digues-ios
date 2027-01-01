@@ -14,12 +14,13 @@ struct FormBubbleRow<Meta: View>: View {
     @Environment(\.chatActions) private var actions
     @State private var showEditSheet = false
     @State private var showSummarySheet = false
+    @State private var expiredTick = false
 
     var body: some View {
         if let snapshot = state.snapshot {
             let isExpiredNow: Bool = {
                 guard snapshot.state == .open, let exp = snapshot.expiresAt else { return false }
-                return Int(Date().timeIntervalSince1970) >= exp
+                return expiredTick || Int(Date().timeIntervalSince1970) >= exp
             }()
             let isTerminal = snapshot.state.isTerminal || isExpiredNow
 
@@ -28,6 +29,15 @@ struct FormBubbleRow<Meta: View>: View {
                 maxWidth: maxWidth
             )
             .transaction { $0.animation = nil }
+            .task(id: snapshot.expiresAt) {
+                expiredTick = false
+                guard snapshot.state == .open, let exp = snapshot.expiresAt else { return }
+                let remaining = Double(exp) - Date().timeIntervalSince1970
+                if remaining > 0 {
+                    do { try await Task.sleep(for: .seconds(remaining)) } catch { return }
+                }
+                expiredTick = true
+            }
             .sheet(isPresented: $showEditSheet) {
                 NativeUIKitSheetPresenter {
                     FormSheetViewController(
@@ -89,11 +99,24 @@ struct FormBubbleRow<Meta: View>: View {
             }
 
         let isPending = state.pendingAction != nil
+        let canAct = !isPending && actions.canSend()
+        let cancelAction = NativeCardAction(
+            id: "cancel",
+            title: String(localized: "Cancel"),
+            role: .muted,
+            isEnabled: canAct
+        ) {
+            let seq = snapshot.seq
+            Task {
+                await FormStore.shared.dismiss(
+                    accountId: actions.accountId, messageId: message.id, expectedSeq: seq)
+            }
+        }
         let fillAction = NativeCardAction(
             id: "fill",
             title: isPending ? String(localized: "Sending…") : (snapshot.submitLabel ?? String(localized: "Fill in")),
             role: .primary,
-            isEnabled: !isPending && actions.canSend()
+            isEnabled: canAct
         ) {
             showEditSheet = true
         }
@@ -102,7 +125,7 @@ struct FormBubbleRow<Meta: View>: View {
             title: heading,
             body: snapshot.prompt,
             errorText: errorText,
-            actionRows: [NativeCardActionRow([fillAction])],
+            actionRows: [NativeCardActionRow([cancelAction, fillAction])],
             prefersFullWidth: true
         )
     }
@@ -140,8 +163,12 @@ final class FormSheetViewController: UITableViewController {
                 self.values[field.id] = .toggle(def)
             case .choice(_, _, let def):
                 if let def { self.values[field.id] = .choice(def) }
-            case .date(_, _, _, let def):
-                if let def { self.values[field.id] = .date(def) }
+            case .date(let withTime, _, _, let def):
+                if let def {
+                    self.values[field.id] = .date(def)
+                } else if field.required {
+                    self.values[field.id] = .date(Self.dateFormatter(withTime: withTime).string(from: Date()))
+                }
             }
         }
     }
@@ -280,7 +307,7 @@ final class FormSheetViewController: UITableViewController {
             let cell = UITableViewCell(style: .default, reuseIdentifier: nil)
             cell.selectionStyle = .none
             let tf = UITextField()
-            tf.keyboardType = .decimalPad
+            tf.keyboardType = (minVal ?? 0) < 0 ? .numbersAndPunctuation : .decimalPad
             var placeholderParts: [String] = []
             if let minVal { placeholderParts.append("≥ \(FormValue.number(minVal).displayText)") }
             if let maxVal { placeholderParts.append("≤ \(FormValue.number(maxVal).displayText)") }
@@ -352,8 +379,6 @@ final class FormSheetViewController: UITableViewController {
             let fmt = Self.dateFormatter(withTime: withTime)
             if case .date(let str) = values[field.id], let d = fmt.date(from: str) {
                 picker.date = d
-            } else {
-                values[field.id] = .date(fmt.string(from: picker.date))
             }
             picker.addAction(
                 UIAction { [weak self, weak picker] _ in
@@ -397,7 +422,7 @@ final class FormSheetViewController: UITableViewController {
     private static func dateFormatter(withTime: Bool) -> DateFormatter {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(secondsFromGMT: 0)
+        f.timeZone = withTime ? TimeZone(secondsFromGMT: 0) : TimeZone.current
         f.dateFormat = withTime ? "yyyy-MM-dd'T'HH:mm:ss'Z'" : "yyyy-MM-dd"
         return f
     }

@@ -273,15 +273,17 @@ enum HistoryItem: Identifiable, Equatable {
     /// Seconds between two messages in a Modern burst cluster (3 minutes).
     private static let burstMergeTimeWindow: TimeInterval = 180
 
-    /// Same sender, same day, both regular messages, and within a 10-minute window.
+    /// Same sender, same day, both regular non-WebXDC messages, and within a 10-minute window.
     private static func merges(_ a: ChatMessage, _ b: ChatMessage, _ calendar: Calendar) -> Bool {
-        !a.isInfo && !b.isInfo && a.fromId == b.fromId && calendar.isDate(a.sortDate, inSameDayAs: b.sortDate)
+        !a.isInfo && !b.isInfo && a.viewType != "Webxdc" && b.viewType != "Webxdc"
+            && a.fromId == b.fromId && calendar.isDate(a.sortDate, inSameDayAs: b.sortDate)
             && abs(b.date.timeIntervalSince(a.date)) < DiguesMetrics.Bubble.mergeTimeWindow
     }
 
-    /// Modern burst clustering: same sender, same day, regular messages, no reactions on the earlier message, within 3 minutes.
+    /// Modern burst clustering: same sender, same day, regular non-WebXDC messages, no reactions on the earlier message, within 3 minutes.
     private static func burstMerges(_ a: ChatMessage, _ b: ChatMessage, _ calendar: Calendar) -> Bool {
-        !a.isInfo && !b.isInfo && a.fromId == b.fromId && calendar.isDate(a.sortDate, inSameDayAs: b.sortDate)
+        !a.isInfo && !b.isInfo && a.viewType != "Webxdc" && b.viewType != "Webxdc"
+            && a.fromId == b.fromId && calendar.isDate(a.sortDate, inSameDayAs: b.sortDate)
             && (a.reactions?.reactions.isEmpty ?? true)
             && abs(b.date.timeIntervalSince(a.date)) < burstMergeTimeWindow
     }
