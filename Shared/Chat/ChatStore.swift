@@ -14,12 +14,19 @@ final class ChatStore {
         didSet { if chat?.chatType != oldValue?.chatType { historyItemsRevision += 1 } }
     }
     private(set) var messages: [ChatMessage] = [] {
-        didSet { historyItemsRevision += 1 }
+        didSet {
+            historyItemsRevision += 1
+            syncPendingNativeGraceTimers()
+        }
     }
     private(set) var hasLoadedHistory = false
     private(set) var error: String?
     /// The other person in a one-to-one chat, for "last seen" and peer info.
-    private(set) var peer: PeerContact?
+    private(set) var peer: PeerContact? {
+        didSet {
+            if oldValue?.isBot != peer?.isBot { syncPendingNativeGraceTimers() }
+        }
+    }
     /// Chat members resolved during load, shared by mentions and bot commands so frame 0 needs no extra RPCs.
     private(set) var members: [PeerContact] = []
     /// Anti-collision avatar and sender-name hues for group chats, updated alongside `members` and `messages`.
@@ -211,6 +218,13 @@ final class ChatStore {
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
     @ObservationIgnored private var extraWebxdcTask: Task<Void, Never>?
+    /// Short grace window after a fresh incoming bot card arrives so an opening `seq: 1` status update sent in a
+    /// separate email (e.g. from older bots) can land before we ever fall back to the generic `.xdc` attachment bubble.
+    static let pendingNativeCardGraceSeconds: TimeInterval = 4
+    @ObservationIgnored private var pendingNativeGraceDeadlines: [Int: ContinuousClock.Instant] = [:]
+    @ObservationIgnored private var pendingNativeGraceExpired: Set<Int> = []
+    @ObservationIgnored private var pendingNativeGraceTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingNativeGraceGeneration: UInt64 = 0
 
     var historyItems: [HistoryItem] {
         let revision = historyItemsRevision
@@ -233,80 +247,126 @@ final class ChatStore {
         return items
     }
 
-    /// True while an incoming 1:1 bot `.ask.xdc` card is still waiting for its opening snapshot (`seq: 1`),
-    /// preventing a generic "Ask / App / Open" bubble flash before the native card can render.
-    private static func isPendingNativeAsk(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
+    /// True while an incoming 1:1 bot interactive card (`.ask.xdc`, `.secret.xdc`, `.form.xdc`, `.task.xdc`)
+    /// is still waiting for its opening snapshot (`seq: 1`), preventing a generic Webxdc bubble flash.
+    /// Fresh cards keep a short grace window after an empty first load so an opening update arriving in a second
+    /// email never flashes the raw `.xdc` attachment; old broken cards fall back immediately once loaded.
+    static func isPendingNativeInteractiveCard(
+        _ message: ChatMessage,
+        accountId: Int,
+        isSingle: Bool,
+        isPeerBot: Bool,
+        now: Date = .now,
+        graceExpired: Bool = false,
+        graceWindow: TimeInterval = pendingNativeCardGraceSeconds
     ) -> Bool {
         guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
             message.downloadState != "Failure"
         else { return false }
+
+        let isWithinGrace: Bool = {
+            guard !graceExpired else { return false }
+            let referenceTs = message.receivedTimestamp > 0 ? message.receivedTimestamp : message.timestamp
+            guard referenceTs > 0 else { return false }
+            let age = now.timeIntervalSince1970 - TimeInterval(referenceTs)
+            return age < graceWindow
+        }()
+
         if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.askV1) = resolution {
-                return AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            let hasSnapshot: Bool
+            let hasCompletedLoad: Bool
+            switch resolution {
+            case .supported(.askV1):
+                hasSnapshot = AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.secretV1):
+                hasSnapshot = SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = SecretStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.formV1):
+                hasSnapshot = FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.assistantTaskV1):
+                hasSnapshot =
+                    AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = AssistantTaskStore.shared.hasCompletedLoad(
+                    accountId: accountId, messageId: message.id)
+            case .supported, .unsupported:
+                return false
             }
-            return false
+            if hasSnapshot { return false }
+            return !hasCompletedLoad || isWithinGrace
         }
+
         guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".ask.xdc")
+        let isInteractiveFilename =
+            lower.hasSuffix(".ask.xdc") || lower.hasSuffix(".secret.xdc")
+            || lower.hasSuffix(".form.xdc") || lower.hasSuffix(".task.xdc")
+        guard isInteractiveFilename else { return false }
+        if (message.downloadState ?? "Done") != "Done" { return true }
+        return isWithinGrace
     }
 
-    /// True while an incoming 1:1 bot `.secret.xdc` card is still waiting for its opening snapshot (`seq: 1`),
-    /// preventing a generic Webxdc bubble flash before the native sealed card can render.
-    private static func isPendingNativeSecret(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
-    ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure", message.file != nil
-        else { return false }
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.secretV1) = resolution {
-                return SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !SecretStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            }
-            return false
+    private func syncPendingNativeGraceTimers(now: Date = .now) {
+        guard chat?.chatType == "Single", peer?.isBot == true else {
+            pendingNativeGraceGeneration &+= 1
+            pendingNativeGraceTask?.cancel()
+            pendingNativeGraceTask = nil
+            pendingNativeGraceDeadlines.removeAll()
+            return
         }
-        guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".secret.xdc")
+        var activePendingIds: Set<Int> = []
+        let clockNow = ContinuousClock.now
+        for message in messages {
+            guard
+                Self.isPendingNativeInteractiveCard(
+                    message, accountId: accountId, isSingle: true, isPeerBot: true, now: now,
+                    graceExpired: pendingNativeGraceExpired.contains(message.id))
+            else { continue }
+            activePendingIds.insert(message.id)
+            if pendingNativeGraceDeadlines[message.id] == nil {
+                let referenceTs = message.receivedTimestamp > 0 ? message.receivedTimestamp : message.timestamp
+                let elapsed = referenceTs > 0 ? max(0, now.timeIntervalSince1970 - TimeInterval(referenceTs)) : 0
+                let remaining = min(
+                    Self.pendingNativeCardGraceSeconds, max(0.05, Self.pendingNativeCardGraceSeconds - elapsed))
+                pendingNativeGraceDeadlines[message.id] = clockNow + .seconds(remaining)
+            }
+        }
+        pendingNativeGraceDeadlines = pendingNativeGraceDeadlines.filter { activePendingIds.contains($0.key) }
+        scheduleNextPendingNativeGraceDeadline()
     }
 
-    /// True while an incoming 1:1 bot `.form.xdc` card is still waiting for its opening snapshot (`seq: 1`),
-    /// preventing a generic Webxdc bubble flash before the native form card can render.
-    private static func isPendingNativeForm(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
-    ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure", message.file != nil
-        else { return false }
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.formV1) = resolution {
-                return FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+    private func scheduleNextPendingNativeGraceDeadline() {
+        pendingNativeGraceGeneration &+= 1
+        pendingNativeGraceTask?.cancel()
+        pendingNativeGraceTask = nil
+        guard let earliest = pendingNativeGraceDeadlines.values.min() else { return }
+        let gen = pendingNativeGraceGeneration
+        pendingNativeGraceTask = Task { [weak self] in
+            let remaining = earliest - ContinuousClock.now
+            if remaining > .zero {
+                do {
+                    try await Task.sleep(for: remaining, clock: .continuous)
+                } catch {
+                    return
+                }
             }
-            return false
+            guard let self, !Task.isCancelled, self.pendingNativeGraceGeneration == gen else { return }
+            self.expirePendingNativeGraceDeadlines()
         }
-        guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".form.xdc")
     }
 
-    /// True while an incoming 1:1 bot `.task.xdc` card is still waiting for its opening snapshot (`seq: 1`),
-    /// preventing a generic Webxdc bubble flash before the compact native task card can render.
-    static func isPendingNativeAssistantTask(
-        _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool
-    ) -> Bool {
-        guard isSingle, isPeerBot, !message.isOutgoing, message.viewType == "Webxdc",
-            message.downloadState != "Failure"
-        else { return false }
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            if case .supported(.assistantTaskV1) = resolution {
-                return AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot == nil
-                    && !AssistantTaskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            }
-            return false
+    private func expirePendingNativeGraceDeadlines() {
+        let clockNow = ContinuousClock.now
+        var didExpire = false
+        for (id, deadline) in pendingNativeGraceDeadlines where deadline <= clockNow {
+            pendingNativeGraceExpired.insert(id)
+            pendingNativeGraceDeadlines.removeValue(forKey: id)
+            didExpire = true
         }
-        guard let lower = message.fileName?.lowercased() else { return false }
-        return lower.hasSuffix(".task.xdc")
+        if didExpire {
+            historyItemsRevision += 1
+        }
+        scheduleNextPendingNativeGraceDeadline()
     }
 
     private static func isSilentNativeWebxdc(
@@ -378,14 +438,9 @@ final class ChatStore {
                 || Self.isSilentNativeWebxdc(
                     message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
                     pendingWebxdcIds: pendingNativeIds)
-                || Self.isPendingNativeAsk(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
-                || Self.isPendingNativeSecret(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
-                || Self.isPendingNativeForm(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
-                || Self.isPendingNativeAssistantTask(
-                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot)
+                || Self.isPendingNativeInteractiveCard(
+                    message, accountId: accountId, isSingle: isSingle, isPeerBot: isPeerBot,
+                    graceExpired: pendingNativeGraceExpired.contains(message.id))
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
             } else if !hidden, seenUnreadBoundary, effectiveUnreadBoundary == nil {
