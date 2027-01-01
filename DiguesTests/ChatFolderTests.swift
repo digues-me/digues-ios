@@ -795,4 +795,65 @@ struct ChatFolderTests {
         #expect(!pager.isSettling)
         #expect(settledPages.allSatisfy { $0.showsVerticalScrollIndicator })
     }
+
+    @Test(arguments: ChatFolderColor.presets)
+    func folderColorPresetRoundTrips(_ preset: ChatFolderColor) throws {
+        let data = try JSONEncoder().encode(preset)
+        let decoded = try JSONDecoder().decode(ChatFolderColor.self, from: data)
+        #expect(decoded == preset)
+        #expect(!decoded.isCustom)
+    }
+
+    @Test(arguments: ["blue", "green", "orange", "red", "purple", "cyan", "pink"])
+    func legacyFolderColorNamesRemainDecodable(_ legacy: String) throws {
+        let decoded = try JSONDecoder().decode(ChatFolderColor.self, from: Data("\"\(legacy)\"".utf8))
+        #expect(decoded.storageKey == legacy)
+    }
+
+    @Test(arguments: ["#+12345", "#-12345", "#12345", "#GGGGGG", "12345678", "unknown"])
+    func malformedFolderColorsAreRejected(_ raw: String) {
+        #expect(ChatFolderColor(storageKey: raw) == nil)
+        #expect((try? JSONDecoder().decode(ChatFolderColor.self, from: Data("\"\(raw)\"".utf8))) == nil)
+    }
+
+    @Test func customFolderColorNormalizesEqualityContrastAndUnknownSnapshotFallback() throws {
+        #expect(ChatFolderColor.presets.count == 23)
+        #expect(Set(ChatFolderColor.presets.map(\.storageKey)).count == 23)
+
+        let upperMasked = ChatFolderColor.custom(0xFF1A_2B3C)
+        let clean = ChatFolderColor.custom(0x1A2B3C)
+        #expect(upperMasked == clean)
+        #expect(upperMasked.hashValue == clean.hashValue)
+        #expect(clean.isCustom)
+        #expect(clean.storageKey == "#1A2B3C")
+
+        let encoded = try JSONEncoder().encode(upperMasked)
+        #expect(String(data: encoded, encoding: .utf8) == "\"#1A2B3C\"")
+        #expect(try JSONDecoder().decode(ChatFolderColor.self, from: Data("\"#1a2b3c\"".utf8)) == clean)
+
+        // Extreme black-on-dark and white-on-light picks are lifted/darkened for readable contrast.
+        let blackInDark = ChatFolderColor.custom(0x000000).resolvedHex(isDark: true)
+        #expect(NewDesignThemeCatalog.wcagContrastRatio(blackInDark, 0x1C1C1E) >= 3.5)
+        let whiteInLight = ChatFolderColor.custom(0xFFFFFF).resolvedHex(isDark: false)
+        #expect(NewDesignThemeCatalog.wcagContrastRatio(whiteInLight, 0xFFFFFF) >= 3.5)
+
+        // Snapshot preserves custom RGB and degrades unknown future colors to nil without failing decode.
+        let folder = ChatFolder(title: "Custom", color: clean, includeCategories: [.groups])
+        let snap = ChatFolderSnapshot(
+            updatedAt: Date(timeIntervalSinceReferenceDate: 100),
+            folders: [folder],
+            tabOrder: [.allChats, .folder(folder.id)],
+            showFolderTags: true
+        )
+        let encodedSnap = try JSONEncoder().encode(snap)
+        let roundTripped = try JSONDecoder().decode(ChatFolderSnapshot.self, from: encodedSnap)
+        #expect(roundTripped.folders.first?.color == clean)
+
+        let futureJSON = try #require(String(data: encodedSnap, encoding: .utf8))
+            .replacingOccurrences(of: "\"#1A2B3C\"", with: "\"future-color\"")
+        let futureSnap = try JSONDecoder().decode(ChatFolderSnapshot.self, from: Data(futureJSON.utf8))
+        #expect(futureSnap.folders.count == 1)
+        #expect(futureSnap.folders.first?.title == "Custom")
+        #expect(futureSnap.folders.first?.color == nil)
+    }
 }

@@ -9,6 +9,7 @@ struct ChatFolderEditorSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.diguesTheme) private var theme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var draft: ChatFolder
     @State private var expandedIncluded = false
     @State private var expandedExcluded = false
@@ -350,16 +351,55 @@ struct ChatFolderEditorSheet: View {
         }
     }
 
+    private var isCustomColor: Bool {
+        draft.color?.isCustom == true
+    }
+
+    private var customColorBinding: Binding<Color> {
+        Binding(
+            get: {
+                if let rawHex = draft.color?.customRGBHex {
+                    return Color(hex: rawHex)
+                }
+                if let color = draft.color {
+                    return color.color(isDark: theme.isDark)
+                }
+                return theme.accent
+            },
+            set: { newColor in
+                draft.color = .custom(newColor.rgbHex)
+            }
+        )
+    }
+
     private var colorSection: some View {
-        Section {
-            HStack(spacing: 0) {
-                ForEach(ChatFolderColor.allCases) { color in
+        let columnCount = dynamicTypeSize.isAccessibilitySize ? 4 : 8
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: columnCount)
+        return Section {
+            LazyVGrid(columns: columns, spacing: 2) {
+                ForEach(ChatFolderColor.presets) { color in
                     colorSwatch(color)
-                    Spacer(minLength: 4)
                 }
                 noTagSwatch
             }
-            .padding(.vertical, 6)
+            .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
+
+            HStack(spacing: 12) {
+                Text("Custom Color")
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+                Spacer(minLength: 8)
+                Image(systemName: "checkmark")
+                    .font(DiguesTypography.listRowTitle)
+                    .fontWeight(.semibold)
+                    .foregroundStyle(theme.accent)
+                    .opacity(isCustomColor ? 1 : 0)
+                    .animation(DiguesMotion.standardSpring, value: isCustomColor)
+                    .accessibilityHidden(true)
+                ColorPicker("Custom Color", selection: customColorBinding, supportsOpacity: false)
+                    .labelsHidden()
+                    .accessibilityAddTraits(isCustomColor ? [.isSelected] : [])
+            }
         } header: {
             HStack(spacing: 8) {
                 Text("Folder Color")
@@ -404,7 +444,8 @@ struct ChatFolderEditorSheet: View {
                     .fill(resolved)
                     .frame(width: selected ? 26 : 30, height: selected ? 26 : 30)
             }
-            .frame(width: 34, height: 34)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(color.accessibilityName)
@@ -428,7 +469,8 @@ struct ChatFolderEditorSheet: View {
                     .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(theme.list.primaryText.opacity(0.85))
             }
-            .frame(width: 34, height: 34)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("No Tag")
