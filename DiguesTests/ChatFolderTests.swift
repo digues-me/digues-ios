@@ -144,6 +144,71 @@ struct ChatFolderTests {
         #expect(store.cloudStatus == (address == nil ? .off : .syncing))
     }
 
+    @Test(arguments: [
+        // Repeated empty results do not trigger reconciliation.
+        (nil as CloudFileSignature?, nil as CloudFileSignature?, 0, false),
+        // File appearing in iCloud Drive triggers reconciliation.
+        (
+            nil, CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            0, true
+        ),
+        // Identical signature (e.g. upload progress / read access metadata) is ignored.
+        (
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            0, false
+        ),
+        // Changed content date triggers reconciliation.
+        (
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 200), fileSize: 42, downloadStatus: "current"),
+            0, true
+        ),
+        // Disappearing file (non-nil -> nil) triggers reconciliation so local copy can be re-pushed.
+        (
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            nil, 0, true
+        ),
+        // Bounded retry on transient read failure: retries at 1 and 2, stops at 3.
+        (
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            1, true
+        ),
+        (
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            CloudFileSignature(contentChangeDate: Date(timeIntervalSince1970: 100), fileSize: 42, downloadStatus: "current"),
+            3, false
+        ),
+    ])
+    func cloudFileSignatureDedupeAndDeletionRules(
+        previous: CloudFileSignature?,
+        current: CloudFileSignature?,
+        failedRetries: Int,
+        expected: Bool
+    ) {
+        #expect(
+            CloudFileSignature.shouldReconcile(previous: previous, current: current, failedRetries: failedRetries)
+                == expected)
+    }
+
+    @Test func backgroundSyncNowDoesNotFlashSyncingOnPrivacyOrFolderStore() throws {
+        let localDir = tempDir()
+        defer { try? FileManager.default.removeItem(at: localDir) }
+        let suiteName = "test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        // ChatLockSyncStore: background syncNow() never flashes .syncing.
+        defaults.set(true, forKey: ChatLockSyncStore.iCloudSyncKey(9))
+        let lockStore = ChatLockSyncStore(
+            accountId: 9, profileAddress: "marc@example.org", defaults: defaults,
+            lockDefaults: defaults, localDirectory: localDir, cloudDirectoryProvider: { nil })
+        #expect(lockStore.cloudStatus == .idle)
+        lockStore.syncNow()
+        #expect(lockStore.cloudStatus != .syncing)
+    }
+
     @Test func optInICloudSyncPushesAndPullsBetweenDevices() async throws {
         let deviceADir = tempDir()
         let deviceBDir = tempDir()

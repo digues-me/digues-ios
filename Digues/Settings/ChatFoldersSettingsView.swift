@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Settings -> Chat Folders: manage folders, reorder (including All Chats), add recommended presets,
-/// toggle folder tags in the chat list, and opt into iCloud Drive synchronization.
+/// and toggle folder tags in the chat list.
 struct ChatFoldersSettingsView: View {
     let folderStore: ChatFolderStore
     let chatListStore: ChatListStore
@@ -32,7 +32,6 @@ struct ChatFoldersSettingsView: View {
                     recommendedSection
                 }
                 tagsSection
-                iCloudSection
             }
             .listRowBackground(theme.list.blockCardBackground)
         }
@@ -224,44 +223,6 @@ struct ChatFoldersSettingsView: View {
                     .foregroundStyle(theme.list.primaryText)
             }
             .tint(theme.list.switchOn)
-        }
-    }
-
-    private var iCloudSection: some View {
-        Section {
-            Toggle(isOn: Bindable(folderStore).syncWithICloud) {
-                Text("Sync with iCloud Drive")
-                    .font(DiguesTypography.listRowTitle)
-                    .foregroundStyle(theme.list.primaryText)
-            }
-            .tint(theme.list.switchOn)
-        } footer: {
-            Text(iCloudFooterText)
-        }
-    }
-
-    private var iCloudFooterText: String {
-        switch folderStore.cloudStatus {
-        case .off:
-            String(localized: "Keeps folders the same on your devices")
-        case .syncing:
-            String(localized: "Syncing folders with iCloud Drive…")
-        case .synced(let date):
-            if date == .distantPast {
-                String(localized: "Folders are synced with iCloud Drive.")
-            } else {
-                String(
-                    localized:
-                        "Folders are saved in iCloud Drive. Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
-                )
-            }
-        case .unavailable:
-            String(
-                localized:
-                    "iCloud Drive is unavailable on this device. Check that you're signed in to iCloud and iCloud Drive is turned on in Settings."
-            )
-        case .failed(let message):
-            String(localized: "Couldn't sync with iCloud Drive: \(message)")
         }
     }
 }

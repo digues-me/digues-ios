@@ -165,7 +165,10 @@ struct SettingsView: View {
             loaded.bio = loaded.bio ?? profile.bio
             profile = loaded
         }
-        .onAppear { startPushRelayRefresh() }
+        .onAppear {
+            startPushRelayRefresh()
+            _ = model.ensureChatLockSync(accountId: accountId)
+        }
         .onDisappear {
             pushRelayRefreshTask?.cancel()
             removalCheckTask?.cancel()
@@ -293,9 +296,9 @@ struct SettingsView: View {
             // Offering the profile to another device stops its network, and with it the call.
             .disabled(model.calls.call?.accountId == accountId)
             TabNavigationLink {
-                BackupView(accountId: accountId, address: profile.address, events: events)
+                BackupView(accountId: accountId, address: profile.address, events: events, folderStore: folderStore)
             } label: {
-                BackupRow(address: profile.address)
+                BackupRow(accountId: accountId, address: profile.address, folderStore: folderStore)
             }
         } header: {
             Text("Account")
@@ -367,26 +370,6 @@ struct SettingsView: View {
                 appearanceDestination
             } label: {
                 SettingsRow(title: "Appearance", icon: "paintbrush.fill", color: .cyan)
-            }
-            TabNavigationLink {
-                HomeButtonsSettingsView()
-            } label: {
-                SettingsRow(title: "Chat List Buttons", icon: "square.grid.2x2.fill", color: .purple)
-            }
-            TabNavigationLink {
-                ChatHeaderSettingsView()
-            } label: {
-                SettingsRow(title: "Chat Header", icon: "rectangle.topthird.inset.filled", color: .blue)
-            }
-            TabNavigationLink {
-                ComposerSettingsView()
-            } label: {
-                SettingsRow(title: "Message Bar", icon: "ellipsis.message.fill", color: .green)
-            }
-            TabNavigationLink {
-                AttachmentBarSettingsView(client: client, accountId: accountId)
-            } label: {
-                SettingsRow(title: "Attachment Bar", icon: "paperclip", color: .orange, detail: attachmentBarValue)
             }
             TabNavigationLink {
                 StickerSettingsView()
@@ -484,11 +467,6 @@ struct SettingsView: View {
         return String(localized: "On")
     }
 
-    private var attachmentBarValue: String {
-        AttachmentBar.shared.entries.map(\.displayName)
-            .formatted(.list(type: .and, width: .narrow))
-    }
-
     @ViewBuilder
     private var editSections: some View {
         Section {
@@ -575,7 +553,7 @@ struct SettingsView: View {
     }
 
     private var appearanceDestination: some View {
-        AppearanceSettingsView(profile: profile)
+        AppearanceSettingsView(profile: profile, client: client, accountId: accountId)
     }
 
     private var searchItems: [SettingsSearchItem] {
@@ -613,7 +591,7 @@ struct SettingsView: View {
         case .linkDevice:
             router?.push(AddSecondDeviceView(client: client, accountId: accountId, events: events))
         case .backup:
-            router?.push(BackupView(accountId: accountId, address: profile.address, events: events))
+            router?.push(BackupView(accountId: accountId, address: profile.address, events: events, folderStore: folderStore))
         case .relays:
             router?.push(RelaysView(client: client, accountId: accountId, events: events))
         case .proxy:
@@ -891,23 +869,49 @@ private struct SettingsVersionFooter: View {
     }
 }
 
-/// Backup, with the most recent date across iCloud and manual file backups; refreshed on appear and after iCloud runs.
+/// Backup and Sync, showing the latest backup date, "On" when iCloud Sync is active without a backup, or "Off".
 private struct BackupRow: View {
+    let accountId: Int
     let address: String
+    let folderStore: ChatFolderStore
     @Environment(AppModel.self) private var model
-    @State private var detail: String
-    @State private var hasError: Bool
+    @State private var backupDetail: String?
+    @State private var hasBackupError: Bool
 
-    init(address: String) {
+    init(accountId: Int, address: String, folderStore: ChatFolderStore) {
+        self.accountId = accountId
         self.address = address
-        let snapshot = Self.read(address: address)
-        _detail = State(initialValue: snapshot.detail)
-        _hasError = State(initialValue: snapshot.hasError)
+        self.folderStore = folderStore
+        let snapshot = Self.readBackup(address: address)
+        _backupDetail = State(initialValue: snapshot.detail)
+        _hasBackupError = State(initialValue: snapshot.hasError)
+    }
+
+    private var syncEnabled: Bool {
+        if folderStore.syncWithICloud { return true }
+        if let privacy = model.chatLockSync, privacy.accountId == accountId, privacy.syncWithICloud { return true }
+        return false
+    }
+
+    private var hasSyncError: Bool {
+        if case .failed = folderStore.cloudStatus { return true }
+        if let privacy = model.chatLockSync, privacy.accountId == accountId, case .failed = privacy.cloudStatus {
+            return true
+        }
+        return false
+    }
+
+    private var hasError: Bool { hasBackupError || hasSyncError }
+
+    private var detail: String {
+        if let backupDetail { return backupDetail }
+        return syncEnabled ? String(localized: "On") : String(localized: "Off")
     }
 
     var body: some View {
         HStack(spacing: 6) {
-            SettingsRow(title: "Backup", icon: "externaldrive.fill", color: .orange, detail: hasError ? nil : detail)
+            SettingsRow(
+                title: "Backup and Sync", icon: "externaldrive.fill", color: .orange, detail: hasError ? nil : detail)
             if hasError {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
@@ -919,17 +923,17 @@ private struct BackupRow: View {
     }
 
     private func reload() {
-        let snapshot = Self.read(address: address)
-        detail = snapshot.detail
-        hasError = snapshot.hasError
+        let snapshot = Self.readBackup(address: address)
+        backupDetail = snapshot.detail
+        hasBackupError = snapshot.hasError
     }
 
-    private static func read(address: String) -> (detail: String, hasError: Bool) {
-        guard !address.isEmpty else { return (String(localized: "Off"), false) }
+    private static func readBackup(address: String) -> (detail: String?, hasError: Bool) {
+        guard !address.isEmpty else { return (nil, false) }
         let saved = ICloudProfile.load(address)
         let status = ICloudProfile.localStatus(for: address)
         if saved != nil, status.lastError != nil {
-            return ("", true)
+            return (nil, true)
         }
         let iCloudDate = saved.flatMap { $0.hasValidBackupDate ? $0.updatedAt : nil }
         let fileDate = RecoveryKey.lastBackup(for: address)
@@ -937,7 +941,7 @@ private struct BackupRow: View {
         if let latest {
             return (ICloudProfile.formattedBackupDate(latest, includeTime: false), false)
         }
-        return (String(localized: "Off"), false)
+        return (nil, false)
     }
 }
 

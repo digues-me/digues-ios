@@ -4,6 +4,8 @@ import SwiftUI
 
 struct AppearanceSettingsView: View {
     let profile: SettingsProfile
+    let client: RPCClient
+    let accountId: Int
     @Environment(AppearanceStore.self) private var appearance
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.diguesTheme) private var theme
@@ -31,6 +33,11 @@ struct AppearanceSettingsView: View {
 
     private var activeWallpaperPalette: DiguesTheme.WallpaperPalette {
         appearance.chatTheme(isDark: colorScheme == .dark).wallpaper
+    }
+
+    private var attachmentBarValue: String {
+        AttachmentBar.shared.entries.map(\.displayName)
+            .formatted(.list(type: .and, width: .narrow))
     }
 
     var body: some View {
@@ -109,6 +116,37 @@ struct AppearanceSettingsView: View {
                     }
                 } header: {
                     Text("Messages")
+                }
+
+                Section {
+                    TabNavigationLink {
+                        HomeButtonsSettingsView()
+                    } label: {
+                        Text("Chat List Buttons")
+                            .font(DiguesTypography.listRowTitle)
+                            .foregroundStyle(theme.list.primaryText)
+                    }
+                    TabNavigationLink {
+                        ChatHeaderSettingsView()
+                    } label: {
+                        Text("Chat Header")
+                            .font(DiguesTypography.listRowTitle)
+                            .foregroundStyle(theme.list.primaryText)
+                    }
+                    TabNavigationLink {
+                        ComposerSettingsView()
+                    } label: {
+                        Text("Message Bar")
+                            .font(DiguesTypography.listRowTitle)
+                            .foregroundStyle(theme.list.primaryText)
+                    }
+                    TabNavigationLink {
+                        AttachmentBarSettingsView(client: client, accountId: accountId)
+                    } label: {
+                        SettingsValueRow(title: "Attachment Bar", value: attachmentBarValue)
+                    }
+                } header: {
+                    Text("Interface")
                 }
 
                 AppearanceExtrasSections()

@@ -54,7 +54,6 @@ struct PrivacySettingsView: View {
                     hideInAppSwitcherRow
                     blockScreenshotsRow
                 }
-                lockedChatsSyncSection
                 Section {
                     Toggle(isOn: $relayCalls) {
                         SettingsRowText(
@@ -201,57 +200,6 @@ struct PrivacySettingsView: View {
                     ? "New groups you didn't create or join by link arrive muted in Requests until you accept. Existing groups aren't affected."
                     : "Contacts you've chatted with can add you directly to new groups. Groups from people you don't know still go to Requests."
             )
-        }
-    }
-
-    @ViewBuilder
-    private var lockedChatsSyncSection: some View {
-        if let store = model.chatLockSync, store.accountId == accountId {
-            Section {
-                Toggle(
-                    isOn: Binding(
-                        get: { store.syncWithICloud },
-                        set: { store.syncWithICloud = $0 }
-                    )
-                ) {
-                    Text("Sync privacy with iCloud Drive")
-                        .font(DiguesTypography.listRowTitle)
-                        .foregroundStyle(theme.list.primaryText)
-                }
-                .tint(theme.list.switchOn)
-            } header: {
-                Text("iCloud Privacy Sync")
-            } footer: {
-                Text(lockedChatsSyncFooter(store))
-            }
-        }
-    }
-
-    private func lockedChatsSyncFooter(_ store: ChatLockSyncStore) -> String {
-        switch store.cloudStatus {
-        case .idle:
-            String(
-                localized:
-                    "Keep locked chats, notification privacy, and group invite preferences in sync across your iPhone and Mac. Only hashed chat identifiers are stored in iCloud Drive."
-            )
-        case .syncing:
-            String(localized: "Syncing privacy settings with iCloud Drive…")
-        case .synced(let date):
-            if date == .distantPast {
-                String(localized: "Privacy settings are synced with iCloud Drive.")
-            } else {
-                String(
-                    localized:
-                        "Privacy settings are saved in iCloud Drive. Last synced \(date.formatted(date: .abbreviated, time: .shortened))."
-                )
-            }
-        case .unavailable:
-            String(
-                localized:
-                    "iCloud Drive is unavailable on this device. Check that you're signed in to iCloud and iCloud Drive is turned on in Settings."
-            )
-        case .failed(let message):
-            String(localized: "Couldn't sync with iCloud Drive: \(message)")
         }
     }
 

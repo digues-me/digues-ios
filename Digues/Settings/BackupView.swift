@@ -3,11 +3,12 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Manages automatic encrypted iCloud Backup and manual Delta Chat `.tar` backup files.
+/// Manages automatic encrypted iCloud Backup, iCloud Sync (folders and privacy preferences), and manual `.tar` backup files.
 struct BackupView: View {
     let accountId: Int
     let address: String
     let events: EventDispatcher
+    let folderStore: ChatFolderStore
     @Environment(AppModel.self) private var model
     @Environment(\.diguesTheme) private var theme
     @State private var key: String?
@@ -24,10 +25,11 @@ struct BackupView: View {
     @State private var uploadState: ICloudProfile.UploadState?
     @State private var confirmsICloudRemoval = false
 
-    init(accountId: Int, address: String, events: EventDispatcher) {
+    init(accountId: Int, address: String, events: EventDispatcher, folderStore: ChatFolderStore) {
         self.accountId = accountId
         self.address = address
         self.events = events
+        self.folderStore = folderStore
         let saved = address.isEmpty ? nil : ICloudProfile.load(address)
         _lastBackup = State(initialValue: address.isEmpty ? nil : RecoveryKey.lastBackup(for: address))
         _savedProfile = State(initialValue: saved)
@@ -64,17 +66,27 @@ struct BackupView: View {
     }
 
     var body: some View {
-        Form {
-            iCloudSection
-            backupFileSection
-            recoveryKeySection
+        List {
+            Group {
+                iCloudSection
+                iCloudSyncSection
+                backupFileSection
+                recoveryKeySection
+            }
+            .listRowBackground(theme.list.blockCardBackground)
         }
-        .navigationTitle("Backup")
+        .listSectionSpacing(DiguesMetrics.Settings.sectionSpacing)
+        .scrollContentBackground(.hidden)
+        .background(theme.list.blocksBackground)
+        .navigationTitle("Backup and Sync")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { reloadState() }
         .onChange(of: model.iCloudBackupRevision) { _, _ in reloadState() }
         .onChange(of: model.iCloudBackupAccountId) { _, activeId in
             if activeId != accountId { iCloudProgress = nil }
+        }
+        .task(id: accountId) {
+            _ = model.ensureChatLockSync(accountId: accountId)
         }
         .task(id: savedProfile?.updatedAt) { await refreshUploadState() }
         .coreEvents(events) { event in
@@ -188,6 +200,52 @@ struct BackupView: View {
                 }
             }
         }
+    }
+
+    private var iCloudSyncSection: some View {
+        let privacyStore = model.chatLockSync?.accountId == accountId ? model.chatLockSync : nil
+        return Section {
+            Toggle(isOn: Bindable(folderStore).syncWithICloud) {
+                Text("Chat Folders")
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            }
+            .tint(theme.list.switchOn)
+
+            if let privacyStore {
+                Toggle(
+                    isOn: Binding(
+                        get: { privacyStore.syncWithICloud },
+                        set: { privacyStore.syncWithICloud = $0 }
+                    )
+                ) {
+                    SettingsRowText(
+                        "Privacy Settings",
+                        detail: "Locked chats, notification privacy and group invites")
+                }
+                .tint(theme.list.switchOn)
+            }
+        } header: {
+            Text("iCloud Sync")
+        } footer: {
+            Text(iCloudSyncFooterText(privacyStore: privacyStore))
+        }
+    }
+
+    private func iCloudSyncFooterText(privacyStore: ChatLockSyncStore?) -> String {
+        if folderStore.cloudStatus == .unavailable || privacyStore?.cloudStatus == .unavailable {
+            return ICloudProfile.BackupError.iCloudUnavailable.localizedDescription
+        }
+        if case .failed(let message) = folderStore.cloudStatus {
+            return String(localized: "Couldn't sync with iCloud Drive: \(message)")
+        }
+        if case .failed(let message) = privacyStore?.cloudStatus {
+            return String(localized: "Couldn't sync with iCloud Drive: \(message)")
+        }
+        return String(
+            localized:
+                "Keeps your chat folders and privacy preferences in sync across your devices using iCloud Drive. Only hashed chat identifiers are stored."
+        )
     }
 
     private var backupFileSection: some View {

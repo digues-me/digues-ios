@@ -31,7 +31,7 @@ final class ChatFolderStore {
             guard syncWithICloud != oldValue else { return }
             defaults.set(syncWithICloud, forKey: Self.iCloudSyncKey(accountId))
             if syncWithICloud {
-                startCloudSync()
+                startCloudSync(showProgress: true)
             } else {
                 stopCloudQuery()
                 cloudStatus = .off
@@ -60,6 +60,8 @@ final class ChatFolderStore {
     private var editPending = false
     private var metadataQuery: NSMetadataQuery?
     private var queryObservers: [NSObjectProtocol] = []
+    private var lastObservedCloudSignature: CloudFileSignature?
+    private var consecutiveCloudFailures = 0
 
     init(
         accountId: Int,
@@ -322,12 +324,14 @@ final class ChatFolderStore {
 
     func syncNow() {
         guard syncWithICloud else { return }
-        startCloudSync()
+        startCloudSync(showProgress: false)
     }
 
-    private func startCloudSync() {
+    private func startCloudSync(showProgress: Bool) {
         guard cloudFileName != nil else { return }
-        cloudStatus = .syncing
+        if showProgress || cloudStatus == .off {
+            cloudStatus = .syncing
+        }
         cloudWork.run { [weak self] in await self?.cloudStep() }
     }
 
@@ -353,18 +357,22 @@ final class ChatFolderStore {
         guard !Task.isCancelled, syncWithICloud, updatedAt == snap.updatedAt else { return }
         switch outcome {
         case .unavailable:
+            consecutiveCloudFailures = 0
             cloudStatus = .unavailable
         case .pulled(let remote):
+            consecutiveCloudFailures = 0
             apply(Self.preservingLocalChatIds(in: remote, from: folders))
             saveLocal()
             cloudStatus = .synced(remote.updatedAt)
             startCloudQuery()
         case .pushed(let date):
+            consecutiveCloudFailures = 0
             cloudStatus = .synced(date)
             startCloudQuery()
         case .downloading:
             startCloudQuery()
         case .failed(let message):
+            consecutiveCloudFailures += 1
             cloudStatus = .failed(message)
             startCloudQuery()
         }
@@ -379,12 +387,27 @@ final class ChatFolderStore {
         queryObservers = [Notification.Name.NSMetadataQueryDidUpdate, .NSMetadataQueryDidFinishGathering].map { name in
             NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.syncNow()
+                    self?.handleMetadataQueryUpdate()
                 }
             }
         }
         query.start()
         metadataQuery = query
+    }
+
+    private func handleMetadataQueryUpdate() {
+        guard syncWithICloud, let query = metadataQuery else { return }
+        let signature = CloudFileSignature.read(from: query)
+        let previous = lastObservedCloudSignature
+        guard
+            CloudFileSignature.shouldReconcile(
+                previous: previous, current: signature, failedRetries: consecutiveCloudFailures)
+        else { return }
+        if previous != signature {
+            lastObservedCloudSignature = signature
+            consecutiveCloudFailures = 0
+        }
+        startCloudSync(showProgress: false)
     }
 
     private func stopCloudQuery() {
@@ -394,6 +417,8 @@ final class ChatFolderStore {
         queryObservers = []
         metadataQuery?.stop()
         metadataQuery = nil
+        lastObservedCloudSignature = nil
+        consecutiveCloudFailures = 0
     }
 
     private enum CloudOutcome: Sendable {

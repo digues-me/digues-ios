@@ -336,12 +336,23 @@ nonisolated enum SettingsSearchEngine {
                 )
             )
         }
+        let backupTitle = String(localized: "Backup and Sync")
         items.append(
             SettingsSearchItem(
                 id: "account/backup",
-                title: String(localized: "Backup"),
-                alternate: ["icloud", "export", "recovery", "key", "restore", "file"],
+                title: backupTitle,
+                alternate: ["export", "recovery", "key", "restore", "file"],
                 icon: .backup,
+                action: .backup
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "account/icloud-sync",
+                title: String(localized: "iCloud Sync"),
+                alternate: ["drive", "folders", "locked chats", "privacy"],
+                icon: .backup,
+                breadcrumbs: [backupTitle],
                 action: .backup
             )
         )
@@ -463,16 +474,6 @@ nonisolated enum SettingsSearchEngine {
                 id: "privacy/app-switcher",
                 title: String(localized: "Hide in App Switcher"),
                 alternate: ["blur", "screen", "privacy cover"],
-                icon: .privacy,
-                breadcrumbs: [privacyTitle],
-                action: .privacy
-            )
-        )
-        items.append(
-            SettingsSearchItem(
-                id: "privacy/locked-chats-icloud",
-                title: String(localized: "Sync locked chats with iCloud Drive"),
-                alternate: ["icloud", "locked chats", "lock", "sync"],
                 icon: .privacy,
                 breadcrumbs: [privacyTitle],
                 action: .privacy
@@ -644,13 +645,14 @@ nonisolated enum SettingsSearchEngine {
             )
         )
 
-        // Personalization
+        // Personalization (Interface lives inside Appearance)
         items.append(
             SettingsSearchItem(
                 id: "chat-list-buttons",
                 title: String(localized: "Chat List Buttons"),
                 alternate: ["buttons", "toolbar", "compose", "new message", "qr", "shortcut", "search bar", "settings"],
                 icon: .chatListButtons,
+                breadcrumbs: [appearanceTitle],
                 action: .chatListButtons
             )
         )
@@ -662,6 +664,7 @@ nonisolated enum SettingsSearchEngine {
                     "header", "title bar", "avatar", "centered", "classic", "capsule", "call", "video", "mute", "search",
                 ],
                 icon: .chatHeader,
+                breadcrumbs: [appearanceTitle],
                 action: .chatHeader
             )
         )
@@ -671,6 +674,7 @@ nonisolated enum SettingsSearchEngine {
                 title: String(localized: "Message Bar"),
                 alternate: ["composer", "stickers", "camera", "microphone", "voice message", "dictation", "buttons"],
                 icon: .messageBar,
+                breadcrumbs: [appearanceTitle],
                 action: .messageBar
             )
         )
@@ -681,6 +685,7 @@ nonisolated enum SettingsSearchEngine {
                 title: attachmentBarTitle,
                 alternate: ["webxdc", "mini apps", "apps", "composer"],
                 icon: .attachmentBar,
+                breadcrumbs: [appearanceTitle],
                 action: .attachmentBar
             )
         )
@@ -690,7 +695,7 @@ nonisolated enum SettingsSearchEngine {
                 title: String(localized: "App Catalog"),
                 alternate: ["webxdc", "store", "apps"],
                 icon: .attachmentBar,
-                breadcrumbs: [attachmentBarTitle],
+                breadcrumbs: [appearanceTitle, attachmentBarTitle],
                 action: .appCatalog
             )
         )

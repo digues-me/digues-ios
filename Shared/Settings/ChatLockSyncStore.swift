@@ -111,7 +111,7 @@ final class ChatLockSyncStore {
             guard syncWithICloud != oldValue else { return }
             defaults.set(syncWithICloud, forKey: Self.iCloudSyncKey(accountId))
             if syncWithICloud {
-                startCloudSync()
+                startCloudSync(showProgress: true)
             } else {
                 stopCloudQuery()
                 cloudStatus = .idle
@@ -129,6 +129,8 @@ final class ChatLockSyncStore {
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var metadataQuery: NSMetadataQuery?
     @ObservationIgnored private var queryObservers: [NSObjectProtocol] = []
+    @ObservationIgnored private var lastObservedCloudSignature: CloudFileSignature?
+    @ObservationIgnored private var consecutiveCloudFailures = 0
     @ObservationIgnored private var cloudDiscoveryTask: Task<Void, Never>?
     @ObservationIgnored private let localWrites = Coalescer()
     @ObservationIgnored private let cloudWork = Coalescer()
@@ -395,7 +397,7 @@ final class ChatLockSyncStore {
 
     func syncNow() {
         if syncWithICloud {
-            startCloudSync()
+            startCloudSync(showProgress: false)
             return
         }
         // If the user never explicitly opted out and has no local locked chats yet, adopt an existing iCloud copy.
@@ -416,9 +418,11 @@ final class ChatLockSyncStore {
         }
     }
 
-    private func startCloudSync() {
+    private func startCloudSync(showProgress: Bool) {
         guard cloudFileName != nil else { return }
-        cloudStatus = .syncing
+        if showProgress {
+            cloudStatus = .syncing
+        }
         scheduleStep()
     }
 
@@ -462,11 +466,14 @@ final class ChatLockSyncStore {
 
         switch outcome {
         case .unavailable:
+            consecutiveCloudFailures = 0
             cloudStatus = .unavailable
         case .idle:
+            consecutiveCloudFailures = 0
             cloudStatus = .idle
             startCloudQuery()
         case .synced(let merged, let remoteHadNewer):
+            consecutiveCloudFailures = 0
             let newlyLocked = applySnapshot(merged, chatHashes: hashes, applyDefaultLevel: remoteHadNewer)
             cloudStatus = merged.updatedAt == .distantPast ? .idle : .synced(merged.updatedAt)
             if !newlyLocked.isEmpty { onRemoteChatsLocked?(newlyLocked) }
@@ -474,6 +481,7 @@ final class ChatLockSyncStore {
         case .downloading:
             startCloudQuery()
         case .failed(let message):
+            consecutiveCloudFailures += 1
             cloudStatus = .failed(message)
             startCloudQuery()
         }
@@ -490,12 +498,28 @@ final class ChatLockSyncStore {
         queryObservers = [Notification.Name.NSMetadataQueryDidUpdate, .NSMetadataQueryDidFinishGathering].map { name in
             NotificationCenter.default.addObserver(forName: name, object: query, queue: .main) { [weak self] _ in
                 Task { @MainActor [weak self] in
-                    self?.syncNow()
+                    self?.handleMetadataQueryUpdate()
                 }
             }
         }
         query.start()
         metadataQuery = query
+    }
+
+    /// Reconciles only when the ubiquitous file appears, changes, disappears, or needs a bounded retry after failure.
+    private func handleMetadataQueryUpdate() {
+        guard syncWithICloud, let query = metadataQuery else { return }
+        let signature = CloudFileSignature.read(from: query)
+        let previous = lastObservedCloudSignature
+        guard
+            CloudFileSignature.shouldReconcile(
+                previous: previous, current: signature, failedRetries: consecutiveCloudFailures)
+        else { return }
+        if previous != signature {
+            lastObservedCloudSignature = signature
+            consecutiveCloudFailures = 0
+        }
+        startCloudSync(showProgress: false)
     }
 
     private func stopCloudQuery() {
@@ -505,6 +529,8 @@ final class ChatLockSyncStore {
         queryObservers = []
         metadataQuery?.stop()
         metadataQuery = nil
+        lastObservedCloudSignature = nil
+        consecutiveCloudFailures = 0
     }
 
     // MARK: Local Cache Persistence
