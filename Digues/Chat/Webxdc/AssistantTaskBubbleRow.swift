@@ -296,6 +296,9 @@ private final class TaskStopControl: UIControl {
 /// Active: just the task title with a letter-by-letter shimmer sweep + Stop (no intermediate phrases).
 /// Terminal: leading status icon + title (+ optional error/result detail).
 final class AssistantTaskCardUIView: UIView {
+    private static let terminalSpacing: CGFloat = 8
+    private static let activeSpacing: CGFloat = 10
+
     private let rowStack = UIStackView()
     private let statusIconView = UIImageView()
     private let textStack = UIStackView()
@@ -303,6 +306,8 @@ final class AssistantTaskCardUIView: UIView {
     private let detailLabel = UILabel()
     private let stopButton = TaskStopControl()
 
+    private var statusIconWidthConstraint: NSLayoutConstraint!
+    private var statusIconHeightConstraint: NSLayoutConstraint!
     private var onStop: (() -> Void)?
 
     override init(frame: CGRect) {
@@ -318,13 +323,14 @@ final class AssistantTaskCardUIView: UIView {
     private func setupViews() {
         rowStack.axis = .horizontal
         rowStack.alignment = .center
-        rowStack.spacing = 10
+        rowStack.spacing = Self.activeSpacing
         rowStack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(rowStack)
 
-        statusIconView.contentMode = .scaleAspectFit
-        statusIconView.setContentHuggingPriority(.required, for: .horizontal)
-        statusIconView.setContentCompressionResistancePriority(.required, for: .horizontal)
+        statusIconView.contentMode = .center
+        statusIconView.translatesAutoresizingMaskIntoConstraints = false
+        statusIconWidthConstraint = statusIconView.widthAnchor.constraint(equalToConstant: 16)
+        statusIconHeightConstraint = statusIconView.heightAnchor.constraint(equalToConstant: 20)
         rowStack.addArrangedSubview(statusIconView)
 
         textStack.axis = .vertical
@@ -345,8 +351,9 @@ final class AssistantTaskCardUIView: UIView {
         NSLayoutConstraint.activate([
             rowStack.leadingAnchor.constraint(equalTo: leadingAnchor),
             rowStack.trailingAnchor.constraint(equalTo: trailingAnchor),
-            rowStack.topAnchor.constraint(equalTo: topAnchor),
-            rowStack.bottomAnchor.constraint(equalTo: bottomAnchor),
+            rowStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            rowStack.topAnchor.constraint(greaterThanOrEqualTo: topAnchor),
+            rowStack.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor),
         ])
     }
 
@@ -370,7 +377,10 @@ final class AssistantTaskCardUIView: UIView {
 
         if isActive {
             rowStack.alignment = .center
+            rowStack.spacing = Self.activeSpacing
             statusIconView.isHidden = true
+            statusIconWidthConstraint.isActive = false
+            statusIconHeightConstraint.isActive = false
             detailLabel.isHidden = true
             detailLabel.text = nil
 
@@ -394,14 +404,20 @@ final class AssistantTaskCardUIView: UIView {
             return
         }
 
-        // Terminal state (done / failed / stopped): align icon to first line of text.
+        // Terminal state (done / failed / stopped): center the icon inside a first-line-tall slot.
         rowStack.alignment = .top
+        rowStack.spacing = Self.terminalSpacing
         stopButton.isHidden = true
         stopButton.isUserInteractionEnabled = false
 
         let (symbol, iconColor) = terminalIcon(for: snapshot.state, palette: palette)
         statusIconView.isHidden = false
-        let symCfg = UIImage.SymbolConfiguration(pointSize: 13.5, weight: .semibold)
+        statusIconWidthConstraint.constant = Self.iconSlotWidth(traits: traits)
+        statusIconHeightConstraint.constant = ceil(font.lineHeight)
+        statusIconWidthConstraint.isActive = true
+        statusIconHeightConstraint.isActive = true
+        let symCfg = UIImage.SymbolConfiguration(
+            pointSize: Self.iconPointSize(for: snapshot.state, traits: traits), weight: .semibold)
         statusIconView.image = UIImage(systemName: symbol, withConfiguration: symCfg)
         statusIconView.tintColor = iconColor
 
@@ -456,9 +472,8 @@ final class AssistantTaskCardUIView: UIView {
         let dFont = detailFont(traits: traits)
         let displayTitle = snapshot.title
         let showStopSlot = snapshot.state.isActive && (showsStop || (snapshot.canStop && isStopPending))
-        let stopW: CGFloat = showStopSlot ? (TaskStopControl.diameter + 10) : 0
-        // Icon intrinsic width (~16-18 pt) + rowStack.spacing (10 pt).
-        let iconW: CGFloat = snapshot.state.isTerminal ? 28 : 0
+        let stopW: CGFloat = showStopSlot ? (TaskStopControl.diameter + Self.activeSpacing) : 0
+        let iconW: CGFloat = snapshot.state.isTerminal ? (Self.iconSlotWidth(traits: traits) + Self.terminalSpacing) : 0
 
         let maxTextW = max(80, maxWidth - iconW - stopW)
         let titleRect = (displayTitle as NSString).boundingRect(
@@ -478,21 +493,30 @@ final class AssistantTaskCardUIView: UIView {
             )
         }
 
-        // Hug the actual wrapped text width so multi-line titles leave no dead gap before Stop.
-        let fittedTextW = ceil(max(titleRect.width, detailRect?.width ?? 0)) + 2
+        // Hug the actual wrapped text width so multi-line titles leave no dead gap before Stop or the trailing edge.
+        let fittedTextW = ceil(max(titleRect.width, detailRect?.width ?? 0)) + 1
         let targetW = min(maxWidth, max(64, fittedTextW + iconW + stopW))
 
         var totalH = ceil(titleRect.height)
         if let detailRect {
             totalH += 3 + ceil(detailRect.height)
         }
-        let minH: CGFloat = (snapshot.state.isActive && showsStop) ? TaskStopControl.diameter : 22
+        let minH: CGFloat = showStopSlot ? TaskStopControl.diameter : ceil(tFont.lineHeight)
         return CGSize(width: targetW, height: max(minH, totalH))
     }
 
     @objc private func handleStopTap() {
         DiguesHaptics.tap()
         onStop?()
+    }
+
+    private static func iconSlotWidth(traits: UITraitCollection) -> CGFloat {
+        ceil(UIFontMetrics(forTextStyle: .body).scaledValue(for: 16, compatibleWith: traits))
+    }
+
+    private static func iconPointSize(for state: AssistantTaskState, traits: UITraitCollection) -> CGFloat {
+        let base: CGFloat = state == .stopped ? 12 : 13.5
+        return UIFontMetrics(forTextStyle: .body).scaledValue(for: base, compatibleWith: traits)
     }
 
     private static func titleFont(traits: UITraitCollection) -> UIFont {

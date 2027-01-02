@@ -2,6 +2,7 @@ import Chatmail
 import Foundation
 import Synchronization
 import Testing
+import UIKit
 
 @testable import Digues
 
@@ -259,5 +260,96 @@ struct AssistantTaskTests {
 
         await AskStore.shared.load(accountId: accountId, messageId: 7003, client: core)
         #expect(AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: 7003))
+    }
+
+    @MainActor
+    @Test func terminalCheckmarkAlignsToFirstLineWithoutDeadTrailingOrBottomSlack() throws {
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        let palette = NativeCardPalette.incoming(theme: .night)
+        let titleFont = UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: .systemFont(ofSize: 16, weight: .regular), compatibleWith: traits)
+        let lineHeight = ceil(titleFont.lineHeight)
+
+        let singleTitle = "Avatar animat Cabreta Comptable"
+        let measuredSingleWidth = ceil(
+            (singleTitle as NSString).boundingRect(
+                with: CGSize(width: 300, height: CGFloat.greatestFiniteMagnitude),
+                options: [.usesLineFragmentOrigin, .usesFontLeading],
+                attributes: [.font: titleFont],
+                context: nil
+            ).width
+        )
+
+        // Single-line terminal done pill: icon is vertically centered on the single line and no dead bottom/trailing slack.
+        let singleSnap = AssistantTaskSnapshot(
+            seq: 2, state: .done, title: singleTitle,
+            statusLine: nil, phrases: nil, progress: nil, canStop: false, steps: nil, resultSummary: nil
+        )
+        let singleSize = AssistantTaskCardUIView.preferredSize(
+            snapshot: singleSnap, isStopPending: false, showsStop: false, maxWidth: 300, traits: traits)
+        #expect(singleSize.height == lineHeight)
+
+        // Start from an active state first to verify active-to-terminal reuse switches constraints cleanly.
+        let activeSnap = AssistantTaskSnapshot(
+            seq: 1, state: .running, title: singleTitle,
+            statusLine: nil, phrases: nil, progress: nil, canStop: true, steps: nil, resultSummary: nil
+        )
+        let card = AssistantTaskCardUIView(frame: CGRect(origin: .zero, size: singleSize))
+        card.configure(snapshot: activeSnap, isStopPending: false, showsStop: true, palette: palette, traits: traits) {}
+        card.setNeedsLayout()
+        card.layoutIfNeeded()
+        card.configure(snapshot: singleSnap, isStopPending: false, showsStop: false, palette: palette, traits: traits) {}
+        card.setNeedsLayout()
+        card.layoutIfNeeded()
+
+        let stack = try #require(card.subviews.first as? UIStackView)
+        let iconView = try #require(stack.arrangedSubviews.first as? UIImageView)
+        let textStack = try #require(stack.arrangedSubviews.dropFirst().first as? UIStackView)
+        stack.layoutIfNeeded()
+        let iconFrame = iconView.convert(iconView.bounds, to: card)
+        let textFrame = textStack.convert(textStack.bounds, to: card)
+
+        #expect(!iconView.isHidden)
+        #expect(abs(iconFrame.midY - textFrame.midY) <= 0.5)
+        #expect(abs(iconFrame.midY - card.bounds.midY) <= 0.5)
+        #expect(abs(textFrame.width - measuredSingleWidth) <= 2.0)
+
+        // Multi-line terminal done pill: icon stays centered on the first line, not the whole block.
+        let multiSnap = AssistantTaskSnapshot(
+            seq: 2, state: .done,
+            title: "Avatar animat Cabreta Comptable amb una descripció llarga que salta a dues línies",
+            statusLine: nil, phrases: nil, progress: nil, canStop: false, steps: nil, resultSummary: nil
+        )
+        let multiSize = AssistantTaskCardUIView.preferredSize(
+            snapshot: multiSnap, isStopPending: false, showsStop: false, maxWidth: 260, traits: traits)
+        #expect(multiSize.height >= lineHeight * 2 - 2)
+
+        card.frame = CGRect(origin: .zero, size: multiSize)
+        card.configure(snapshot: multiSnap, isStopPending: false, showsStop: false, palette: palette, traits: traits) {}
+        card.setNeedsLayout()
+        card.layoutIfNeeded()
+        stack.layoutIfNeeded()
+
+        let multiIconFrame = iconView.convert(iconView.bounds, to: card)
+        let multiTextFrame = textStack.convert(textStack.bounds, to: card)
+        #expect(abs(multiIconFrame.midY - (multiTextFrame.minY + lineHeight / 2)) <= 0.5)
+
+        // Accessibility Dynamic Type: icon slot scales with the larger lineHeight and stays centered on line 1.
+        let axTraits = UITraitCollection(preferredContentSizeCategory: .accessibilityLarge)
+        let axFont = UIFontMetrics(forTextStyle: .body).scaledFont(
+            for: .systemFont(ofSize: 16, weight: .regular), compatibleWith: axTraits)
+        let axLineHeight = ceil(axFont.lineHeight)
+        let axSize = AssistantTaskCardUIView.preferredSize(
+            snapshot: singleSnap, isStopPending: false, showsStop: false, maxWidth: 320, traits: axTraits)
+        card.frame = CGRect(origin: .zero, size: axSize)
+        card.configure(snapshot: singleSnap, isStopPending: false, showsStop: false, palette: palette, traits: axTraits) {}
+        card.setNeedsLayout()
+        card.layoutIfNeeded()
+        stack.layoutIfNeeded()
+
+        let axIconFrame = iconView.convert(iconView.bounds, to: card)
+        let axTextFrame = textStack.convert(textStack.bounds, to: card)
+        #expect(axIconFrame.height > lineHeight)
+        #expect(abs(axIconFrame.midY - (axTextFrame.minY + axLineHeight / 2)) <= 0.5)
     }
 }
