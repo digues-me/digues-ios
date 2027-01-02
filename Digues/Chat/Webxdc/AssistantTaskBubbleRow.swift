@@ -85,13 +85,41 @@ nonisolated struct TaskPhraseScheduler: Equatable, Sendable {
 }
 
 /// Pure UIKit label that sweeps a smooth, seamless letter-by-letter highlight across its text while active.
-private final class ShimmerTitleLabel: UIView {
+final class ShimmerTitleLabel: UIView {
     private let baseLabel = UILabel()
     private let highlightLabel = UILabel()
     private let shimmerMask = CAGradientLayer()
     private var isShimmering = false
     private var activeBaseColor: UIColor = .secondaryLabel
     private var reduceMotionBaseColor: UIColor = .secondaryLabel
+
+    var numberOfLines: Int {
+        get { baseLabel.numberOfLines }
+        set {
+            baseLabel.numberOfLines = newValue
+            highlightLabel.numberOfLines = newValue
+        }
+    }
+
+    var lineBreakMode: NSLineBreakMode {
+        get { baseLabel.lineBreakMode }
+        set {
+            baseLabel.lineBreakMode = newValue
+            highlightLabel.lineBreakMode = newValue
+        }
+    }
+
+    /// Suspends CoreAnimation sweeps (e.g. off-screen folder pages or end-display cells) without losing configuration.
+    var isSuspended = false {
+        didSet {
+            guard oldValue != isSuspended else { return }
+            updateShimmerPlayback()
+        }
+    }
+
+    var isShimmeringForTesting: Bool { isShimmering }
+    var isAnimatingShimmerForTesting: Bool { shimmerMask.animation(forKey: "shimmer") != nil }
+    var isShimmerRTLSweepForTesting: Bool { shimmerMask.startPoint.x > shimmerMask.endPoint.x }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -143,16 +171,20 @@ private final class ShimmerTitleLabel: UIView {
         NotificationCenter.default.removeObserver(self)
     }
 
+    override func setContentHuggingPriority(_ priority: UILayoutPriority, for axis: NSLayoutConstraint.Axis) {
+        super.setContentHuggingPriority(priority, for: axis)
+        baseLabel.setContentHuggingPriority(priority, for: axis)
+        highlightLabel.setContentHuggingPriority(priority, for: axis)
+    }
+
+    override func setContentCompressionResistancePriority(_ priority: UILayoutPriority, for axis: NSLayoutConstraint.Axis) {
+        super.setContentCompressionResistancePriority(priority, for: axis)
+        baseLabel.setContentCompressionResistancePriority(priority, for: axis)
+        highlightLabel.setContentCompressionResistancePriority(priority, for: axis)
+    }
+
     @objc private func handleReduceMotionChanged() {
-        if UIAccessibility.isReduceMotionEnabled {
-            shimmerMask.removeAnimation(forKey: "shimmer")
-            highlightLabel.isHidden = true
-            if isShimmering { baseLabel.textColor = reduceMotionBaseColor }
-        } else if isShimmering {
-            baseLabel.textColor = activeBaseColor
-            highlightLabel.isHidden = false
-            startAnimationIfNeeded()
-        }
+        updateShimmerPlayback()
     }
 
     override func layoutSubviews() {
@@ -160,17 +192,14 @@ private final class ShimmerTitleLabel: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         shimmerMask.frame = bounds
+        updateShimmerDirection()
         CATransaction.commit()
-        if isShimmering { startAnimationIfNeeded() }
+        if isShimmering, !isSuspended, !UIAccessibility.isReduceMotionEnabled { startAnimationIfNeeded() }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window != nil && isShimmering {
-            startAnimationIfNeeded()
-        } else {
-            shimmerMask.removeAnimation(forKey: "shimmer")
-        }
+        updateShimmerPlayback()
     }
 
     func configure(
@@ -183,30 +212,48 @@ private final class ShimmerTitleLabel: UIView {
     ) {
         activeBaseColor = baseColor
         reduceMotionBaseColor = reduceMotionColor ?? baseColor
-        let effectiveShimmer = shimmering && !UIAccessibility.isReduceMotionEnabled
 
         baseLabel.font = font
         baseLabel.text = text
-        baseLabel.textColor = (shimmering && !effectiveShimmer) ? reduceMotionBaseColor : baseColor
 
         highlightLabel.font = font
         highlightLabel.text = text
         highlightLabel.textColor = highlightColor
 
-        let wasShimmering = isShimmering
         isShimmering = shimmering
+        updateShimmerPlayback()
+    }
+
+    func stopShimmer() {
+        isShimmering = false
+        baseLabel.text = nil
+        highlightLabel.text = nil
+        updateShimmerPlayback()
+    }
+
+    private func updateShimmerPlayback() {
+        let effectiveShimmer = isShimmering && !isSuspended && !UIAccessibility.isReduceMotionEnabled
+        baseLabel.textColor = (isShimmering && !effectiveShimmer) ? reduceMotionBaseColor : activeBaseColor
         highlightLabel.isHidden = !effectiveShimmer
-        if effectiveShimmer {
-            if !wasShimmering || shimmerMask.animation(forKey: "shimmer") == nil {
-                startAnimationIfNeeded()
-            }
+        if effectiveShimmer, window != nil {
+            startAnimationIfNeeded()
         } else {
             shimmerMask.removeAnimation(forKey: "shimmer")
         }
     }
 
+    private func updateShimmerDirection() {
+        let isRTL = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        shimmerMask.startPoint = CGPoint(x: isRTL ? 1.0 : 0.0, y: 0.5)
+        shimmerMask.endPoint = CGPoint(x: isRTL ? 0.0 : 1.0, y: 0.5)
+    }
+
     private func startAnimationIfNeeded() {
-        guard isShimmering, window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
+        guard isShimmering, !isSuspended, window != nil, !UIAccessibility.isReduceMotionEnabled else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        updateShimmerDirection()
+        CATransaction.commit()
         guard shimmerMask.animation(forKey: "shimmer") == nil else { return }
 
         // Both start and end positions place the entire band outside [0, 1], so the loop restarts invisibly.

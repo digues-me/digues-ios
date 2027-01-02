@@ -1034,3 +1034,130 @@ private final class SilentNativeSummaryCore: CoreClient, @unchecked Sendable {
         return try JSONDecoder().decode(R.self, from: Data(json.utf8))
     }
 }
+
+extension ChatListTests {
+    @Test func cachedOpenFormAndSecretPreviewsExpireOnceClockPassesExpiresAt() async throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: "chatlist-expiry-\(UUID())")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let formPath = dir.appending(path: "form.xdc").path
+        let secretPath = dir.appending(path: "secret.xdc").path
+        try StickerPackInstallTests.zip([
+            .init(name: "native.json", data: Data(#"{"schema":1,"type":"form","version":1}"#.utf8))
+        ]).write(to: URL(fileURLWithPath: formPath))
+        try StickerPackInstallTests.zip([
+            .init(name: "native.json", data: Data(#"{"schema":1,"type":"secret","version":1}"#.utf8))
+        ]).write(to: URL(fileURLWithPath: secretPath))
+
+        let expiresAt = 1_700_003_600
+        var currentTime = Date(timeIntervalSince1970: TimeInterval(expiresAt - 60))
+        let core = ExpiringWebxdcCore(formPath: formPath, secretPath: secretPath, expiresAt: expiresAt)
+        let store = ChatListStore(client: core, accountId: 91, now: { currentTime })
+
+        await store.load()
+        #expect(core.getMessagesCalls == 1)
+        #expect(store.nativePreview(for: 1)?.activity == .waiting)
+        #expect(store.nativePreview(for: 1)?.rowText == "Bug report")
+        #expect(store.nativePreview(for: 2)?.activity == .waiting)
+        #expect(store.nativePreview(for: 2)?.rowText == "CI token")
+        #expect(store.rows.first(where: { $0.chat?.id == 1 })?.chat?.summaryText2 == "Bug report")
+        #expect(store.rows.first(where: { $0.chat?.id == 2 })?.chat?.summaryText2 == "CI token")
+
+        // Advance past expiresAt: immediate read via nativePreview(for:) drops .waiting before any reload.
+        currentTime = Date(timeIntervalSince1970: TimeInterval(expiresAt))
+        #expect(store.nativePreview(for: 1)?.activity == nil)
+        #expect(store.nativePreview(for: 1)?.rowText == "Bug report · Expired")
+        #expect(store.nativePreview(for: 2)?.activity == nil)
+        #expect(store.nativePreview(for: 2)?.rowText == "CI token · Expired")
+
+        // Reload hits summaryCache (no extra get_messages RPC) and updates both cached rows and nativePreviews.
+        await store.load()
+        #expect(core.getMessagesCalls == 1)
+        #expect(store.nativePreviews[1]?.activity == nil)
+        #expect(store.nativePreviews[1]?.rowText == "Bug report · Expired")
+        #expect(store.nativePreviews[2]?.activity == nil)
+        #expect(store.nativePreviews[2]?.rowText == "CI token · Expired")
+        #expect(store.rows.first(where: { $0.chat?.id == 1 })?.chat?.summaryText2 == "Bug report · Expired")
+        #expect(store.rows.first(where: { $0.chat?.id == 2 })?.chat?.summaryText2 == "CI token · Expired")
+    }
+}
+
+private final class ExpiringWebxdcCore: CoreClient, @unchecked Sendable {
+    let formPath: String
+    let secretPath: String
+    let expiresAt: Int
+    var getMessagesCalls = 0
+
+    init(formPath: String, secretPath: String, expiresAt: Int) {
+        self.formPath = formPath
+        self.secretPath = secretPath
+        self.expiresAt = expiresAt
+    }
+
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_chatlist_entries":
+            json = "[1,2]"
+        case "get_chatlist_items_by_entries":
+            json = """
+                {
+                  "1":{"kind":"ChatListItem","id":1,"name":"Bot 1","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"📱 Form","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":2000,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":101,"lastMessageType":"Webxdc"},
+                  "2":{"kind":"ChatListItem","id":2,"name":"Bot 2","color":"#876492","chatType":"Single",
+                       "summaryText1":"","summaryText2":"📱 Secret","summaryStatus":10,"freshMessageCounter":1,
+                       "lastUpdated":1000,"isGroup":false,"isDeviceTalk":false,"isSelfTalk":false,"isArchived":false,
+                       "isPinned":false,"isMuted":false,"isContactRequest":false,"lastMessageId":201,"lastMessageType":"Webxdc"}
+                }
+                """
+        case "get_contact":
+            let contactId = params[1] as? Int ?? 0
+            json = """
+                {"id":\(contactId),"displayName":"Bot","address":"bot@example.org","color":"#876492","status":"",
+                 "isBlocked":false,"isBot":true,"lastSeen":0}
+                """
+        case "get_messages":
+            getMessagesCalls += 1
+            let escapedForm = formPath.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+            let escapedSecret = secretPath.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(
+                of: "\"", with: "\\\"")
+            json = """
+                {
+                  "101":{"kind":"message","id":101,"chatId":1,"fromId":5,"text":"","state":10,
+                         "timestamp":2,"sortTimestamp":2,"receivedTimestamp":2,"downloadState":"Done",
+                         "file":"\(escapedForm)","fileName":"form.xdc",
+                         "sender":{"id":5,"displayName":"Bot 1","address":"b1@example.org","color":"#876492"},
+                         "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"},
+                  "201":{"kind":"message","id":201,"chatId":2,"fromId":6,"text":"","state":10,
+                         "timestamp":1,"sortTimestamp":1,"receivedTimestamp":1,"downloadState":"Done",
+                         "file":"\(escapedSecret)","fileName":"secret.xdc",
+                         "sender":{"id":6,"displayName":"Bot 2","address":"b2@example.org","color":"#876492"},
+                         "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                }
+                """
+        case "get_webxdc_status_updates":
+            let msgId = params[1] as? Int ?? 0
+            let updatesJSON: String
+            if msgId == 101 {
+                updatesJSON = """
+                    [{"serial":1,"max_serial":1,"payload":{"v":1,"seq":1,"state":"open","title":"Bug report","fields":[{"id":"summary","kind":"text","label":"Summary"}],"expiresAt":\(expiresAt)}}]
+                    """
+            } else {
+                let pk = String(repeating: "A", count: 43)
+                updatesJSON = """
+                    [{"serial":1,"max_serial":1,"payload":{"v":1,"seq":1,"state":"open","title":"CI token","prompt":"Paste token","retention":"ephemeral","handoff_pk":"\(pk)","fields":[{"id":"token","label":"Token","kind":"secret"}],"expiresAt":\(expiresAt)}}]
+                    """
+            }
+            let encoded = try JSONEncoder().encode(updatesJSON)
+            json = String(decoding: encoded, as: UTF8.self)
+        default:
+            throw CoreError.rpc(code: -32601, message: method)
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
+    }
+}

@@ -3,6 +3,12 @@ import Foundation
 
 /// Human-readable preview for a visible native WebXDC card, poll, or sticker pack.
 struct WebxdcNativePreview: Equatable, Sendable {
+    /// Live bot activity surfaced in the chat list row for active tasks and open prompts.
+    enum Activity: Equatable, Sendable {
+        case running
+        case waiting
+    }
+
     /// Monochrome SF Symbol shown before `rowText` in the chat list row.
     let symbol: String
     /// Concise preview text for the chat list row (paired with `symbol`).
@@ -11,6 +17,45 @@ struct WebxdcNativePreview: Equatable, Sendable {
     let plainText: String
     /// Localized semantic type read by VoiceOver when `symbol` is shown.
     let accessibilityType: String
+    /// Live bot activity state (`running` for active tasks, `waiting` for tasks or cards awaiting user input).
+    let activity: Activity?
+    /// Unix timestamp (seconds) after which an open preview expires and loses its `.waiting` activity.
+    let expiresAt: Int?
+
+    nonisolated init(
+        symbol: String,
+        rowText: String,
+        plainText: String,
+        accessibilityType: String,
+        activity: Activity? = nil,
+        expiresAt: Int? = nil
+    ) {
+        self.symbol = symbol
+        self.rowText = rowText
+        self.plainText = plainText
+        self.accessibilityType = accessibilityType
+        self.activity = activity
+        self.expiresAt = expiresAt
+    }
+
+    nonisolated func isExpired(at now: Date = Date()) -> Bool {
+        guard let expiresAt else { return false }
+        return Int(now.timeIntervalSince1970) >= expiresAt
+    }
+
+    nonisolated func resolved(now: Date = Date(), bundle: Bundle = .main) -> WebxdcNativePreview {
+        guard isExpired(at: now) else { return self }
+        let expired = String(localized: "Expired", bundle: bundle)
+        let text = String(localized: "\(rowText) · \(expired)", bundle: bundle)
+        return WebxdcNativePreview(
+            symbol: symbol,
+            rowText: text,
+            plainText: text,
+            accessibilityType: accessibilityType,
+            activity: nil,
+            expiresAt: nil
+        )
+    }
 }
 
 /// Resolves localized, trust-gated summaries for visible native WebXDC cards, polls, and sticker packs.
@@ -47,6 +92,7 @@ enum WebxdcNativeSummary {
         isOneToOneChat: Bool,
         isAcceptedChat: Bool,
         client: any CoreClient,
+        now: Date = Date(),
         bundle: Bundle = .main
     ) async -> WebxdcNativePreview? {
         guard message.viewType == "Webxdc",
@@ -75,6 +121,7 @@ enum WebxdcNativeSummary {
             isOneToOneChat: isOneToOneChat,
             isAcceptedChat: isAcceptedChat,
             client: client,
+            now: now,
             bundle: bundle
         )
         guard let resolved else { return nil }
@@ -148,6 +195,7 @@ enum WebxdcNativeSummary {
         isOneToOneChat: Bool,
         isAcceptedChat: Bool,
         client: any CoreClient,
+        now: Date,
         bundle: Bundle
     ) async -> WebxdcNativePreview? {
         // 1. Check `native.json` first (cached on disk / in `WebxdcNativeStore`).
@@ -190,7 +238,7 @@ enum WebxdcNativeSummary {
                 if let json = await fetchStatusUpdates(accountId: accountId, messageId: message.id, client: client),
                     let snap = await decodeFormSnapshot(json)
                 {
-                    return preview(for: snap, bundle: bundle)
+                    return preview(for: snap, now: now, bundle: bundle)
                 }
                 let info = await fetchInfo(accountId: accountId, messageId: message.id, client: client)
                 return fallbackPreview(for: .formV1, info: info, bundle: bundle)
@@ -199,7 +247,7 @@ enum WebxdcNativeSummary {
                 if let json = await fetchStatusUpdates(accountId: accountId, messageId: message.id, client: client),
                     let snap = await decodeSecretSnapshot(json)
                 {
-                    return preview(for: snap, bundle: bundle)
+                    return preview(for: snap, now: now, bundle: bundle)
                 }
                 let info = await fetchInfo(accountId: accountId, messageId: message.id, client: client)
                 return fallbackPreview(for: .secretV1, info: info, bundle: bundle)
@@ -253,13 +301,16 @@ enum WebxdcNativeSummary {
             if snapshot.isBatch, let count = snapshot.questions?.count, count > 1 {
                 let text = String(localized: "\(title) (\(count) questions)", bundle: bundle)
                 return WebxdcNativePreview(
-                    symbol: symbol, rowText: text, plainText: text, accessibilityType: fallbackLabel)
+                    symbol: symbol, rowText: text, plainText: text, accessibilityType: fallbackLabel,
+                    activity: .waiting)
             }
             let plain =
                 snapshot.kind == .approval
                 ? String(localized: "Approval: \(title)", bundle: bundle)
                 : title
-            return WebxdcNativePreview(symbol: symbol, rowText: title, plainText: plain, accessibilityType: fallbackLabel)
+            return WebxdcNativePreview(
+                symbol: symbol, rowText: title, plainText: plain, accessibilityType: fallbackLabel,
+                activity: .waiting)
         }
 
         let status: String =
@@ -277,10 +328,14 @@ enum WebxdcNativeSummary {
         let typeLabel = String(localized: "Task", bundle: bundle)
         let title = firstLine(snapshot.title) ?? typeLabel
         switch snapshot.state {
-        case .running, .waiting:
-            // Keep the chat list row calm while the task ticks; only show state once terminal.
+        case .running:
             return WebxdcNativePreview(
-                symbol: "sparkles", rowText: title, plainText: title, accessibilityType: typeLabel)
+                symbol: "sparkles", rowText: title, plainText: title, accessibilityType: typeLabel,
+                activity: .running)
+        case .waiting:
+            return WebxdcNativePreview(
+                symbol: "sparkles", rowText: title, plainText: title, accessibilityType: typeLabel,
+                activity: .waiting)
         case .done:
             let text = withState(
                 title, status: String(localized: "webxdc.state.done", defaultValue: "Done", bundle: bundle), bundle: bundle)
@@ -297,16 +352,22 @@ enum WebxdcNativeSummary {
         }
     }
 
-    nonisolated static func preview(for snapshot: FormSnapshot, bundle: Bundle = .main) -> WebxdcNativePreview {
+    nonisolated static func preview(
+        for snapshot: FormSnapshot, now: Date = Date(), bundle: Bundle = .main
+    ) -> WebxdcNativePreview {
         let typeLabel = String(localized: "Form", bundle: bundle)
         let title = firstLine(snapshot.title) ?? firstLine(snapshot.prompt) ?? typeLabel
         let symbol = "list.bullet.clipboard"
-        if snapshot.state == .open {
+        let isExpiredNow =
+            snapshot.state == .open && (snapshot.expiresAt.map { Int(now.timeIntervalSince1970) >= $0 } ?? false)
+        if snapshot.state == .open, !isExpiredNow {
             let plain = title == typeLabel ? typeLabel : String(localized: "Form: \(title)", bundle: bundle)
-            return WebxdcNativePreview(symbol: symbol, rowText: title, plainText: plain, accessibilityType: typeLabel)
+            return WebxdcNativePreview(
+                symbol: symbol, rowText: title, plainText: plain, accessibilityType: typeLabel,
+                activity: .waiting, expiresAt: snapshot.expiresAt)
         }
         let status: String =
-            switch snapshot.state {
+            switch isExpiredNow ? .expired : snapshot.state {
             case .open: ""
             case .submitted: String(localized: "Submitted", bundle: bundle)
             case .cancelled: String(localized: "Cancelled", bundle: bundle)
@@ -316,16 +377,21 @@ enum WebxdcNativeSummary {
         return WebxdcNativePreview(symbol: symbol, rowText: text, plainText: text, accessibilityType: typeLabel)
     }
 
-    nonisolated static func preview(for snapshot: SecretSnapshot, bundle: Bundle = .main) -> WebxdcNativePreview {
+    nonisolated static func preview(
+        for snapshot: SecretSnapshot, now: Date = Date(), bundle: Bundle = .main
+    ) -> WebxdcNativePreview {
         let typeLabel = String(localized: "Secret request", bundle: bundle)
         let label = firstLine(snapshot.title) ?? firstLine(snapshot.prompt) ?? typeLabel
         let symbol = "lock.shield"
-        if snapshot.state == .open {
+        let isExpiredNow = snapshot.state == .open && Int(now.timeIntervalSince1970) >= snapshot.expiresAt
+        if snapshot.state == .open, !isExpiredNow {
             let plain = label == typeLabel ? typeLabel : String(localized: "Secret request: \(label)", bundle: bundle)
-            return WebxdcNativePreview(symbol: symbol, rowText: label, plainText: plain, accessibilityType: typeLabel)
+            return WebxdcNativePreview(
+                symbol: symbol, rowText: label, plainText: plain, accessibilityType: typeLabel,
+                activity: .waiting, expiresAt: snapshot.expiresAt)
         }
         let status: String =
-            switch snapshot.state {
+            switch isExpiredNow ? .expired : snapshot.state {
             case .open: ""
             case .received: String(localized: "webxdc.state.saved", defaultValue: "Saved", bundle: bundle)
             case .cancelled: String(localized: "webxdc.state.declined", defaultValue: "Declined", bundle: bundle)

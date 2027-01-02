@@ -911,7 +911,7 @@ final class ModernHomeViewController: UIViewController {
         let env = swiftUIEnvironment
         let tagsProvider: (ChatListItem) -> [ChatFolder] = { [folderStore] item in folderStore.tags(for: item) }
         let mediaProvider: (ChatListItem) -> ChatListMediaPreview? = { [store] item in store.mediaPreviews[item.id] }
-        let nativeProvider: (ChatListItem) -> WebxdcNativePreview? = { [store] item in store.nativePreviews[item.id] }
+        let nativeProvider: (ChatListItem) -> WebxdcNativePreview? = { [store] item in store.nativePreview(for: item.id) }
 
         if hasFolders {
             if let single = singleController {

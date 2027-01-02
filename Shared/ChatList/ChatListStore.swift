@@ -127,6 +127,7 @@ final class ChatListStore {
     @ObservationIgnored private let defaults: UserDefaults
     /// Shared App Group defaults in production; falls back to injected `defaults` when tests pass a fresh suite.
     @ObservationIgnored private let groupRequestDefaults: UserDefaults
+    @ObservationIgnored private let now: () -> Date
     /// The Archived Chats row shows only while pulled down; remembered per profile.
     var archiveHidden: Bool {
         didSet { defaults.set(archiveHidden, forKey: Self.archiveHiddenKey(accountId)) }
@@ -137,12 +138,19 @@ final class ChatListStore {
         didSet { defaults.set(pinnedOrder, forKey: Self.pinnedOrderKey(accountId)) }
     }
 
-    init(client: any CoreClient, accountId: Int, archived: Bool = false, defaults: UserDefaults = .standard) {
+    init(
+        client: any CoreClient,
+        accountId: Int,
+        archived: Bool = false,
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = Date.init
+    ) {
         self.client = client
         self.accountId = accountId
         self.archived = archived
         self.defaults = defaults
         self.groupRequestDefaults = defaults === UserDefaults.standard ? GroupRequestPreferences.store : defaults
+        self.now = now
         archiveHidden = defaults.bool(forKey: Self.archiveHiddenKey(accountId))
         pinnedOrder = defaults.array(forKey: Self.pinnedOrderKey(accountId)) as? [Int] ?? []
         if !archived {
@@ -315,7 +323,7 @@ final class ChatListStore {
 
     func mediaPreview(for chatId: Int) -> ChatListMediaPreview? { mediaPreviews[chatId] }
 
-    func nativePreview(for chatId: Int) -> WebxdcNativePreview? { nativePreviews[chatId] }
+    func nativePreview(for chatId: Int) -> WebxdcNativePreview? { nativePreviews[chatId]?.resolved(now: now()) }
 
     func load() async {
         let edit = edits
@@ -748,7 +756,7 @@ final class ChatListStore {
         } else if message.viewType == "Webxdc",
             let native = await WebxdcNativeSummary.resolve(
                 message: message, coreSummary: rawSummary, accountId: accountId,
-                isOneToOneChat: true, isAcceptedChat: isAcceptedChat, client: client)
+                isOneToOneChat: true, isAcceptedChat: isAcceptedChat, client: client, now: now())
         {
             summary2 = native.rowText
             mediaPreview = nil
@@ -803,6 +811,7 @@ final class ChatListStore {
                 silentFallbacks: [:], silentFreshCounts: [:])
         }
 
+        let currentDate = now()
         var missing: [Int] = []
         let coreSummaries = Dictionary(candidates.map { ($0.messageId, $0.coreSummary) }, uniquingKeysWith: { _, last in last })
         for candidate in candidates {
@@ -810,6 +819,35 @@ final class ChatListStore {
                 if let path = cached.refusedCheckPath, LottieSticker.isRefused(path) {
                     summaryCache.removeValue(forKey: candidate.messageId)
                     missing.append(candidate.messageId)
+                } else if cached.nativePreview?.isExpired(at: currentDate) == true
+                    || cached.silentFallback?.nativePreview?.isExpired(at: currentDate) == true
+                {
+                    let resolvedNative = cached.nativePreview?.resolved(now: currentDate)
+                    let resolvedFallback = cached.silentFallback.map { fallback -> SilentFallback in
+                        guard let native = fallback.nativePreview, native.isExpired(at: currentDate) else {
+                            return fallback
+                        }
+                        let expired = native.resolved(now: currentDate)
+                        return SilentFallback(
+                            summaryText1: fallback.summaryText1,
+                            summaryText2: expired.rowText,
+                            summaryStatus: fallback.summaryStatus,
+                            lastUpdated: fallback.lastUpdated,
+                            mediaPreview: fallback.mediaPreview,
+                            nativePreview: expired,
+                            trackedWebxdcMessageId: fallback.trackedWebxdcMessageId,
+                            isAnchorOnly: fallback.isAnchorOnly,
+                            unacknowledgedFreshCount: fallback.unacknowledgedFreshCount)
+                    }
+                    summaryCache[candidate.messageId] = CachedSummary(
+                        coreSummary: cached.coreSummary,
+                        text: resolvedNative?.rowText ?? cached.text,
+                        mediaPreview: cached.mediaPreview,
+                        nativePreview: resolvedNative,
+                        trackedWebxdcMessageId: cached.trackedWebxdcMessageId,
+                        refusedCheckPath: cached.refusedCheckPath,
+                        isAnchorOnly: cached.isAnchorOnly,
+                        silentFallback: resolvedFallback)
                 }
             } else {
                 summaryCache.removeValue(forKey: candidate.messageId)
@@ -933,7 +971,7 @@ final class ChatListStore {
                         if let native = await WebxdcNativeSummary.resolve(
                             message: message, coreSummary: coreSummary, accountId: accountId,
                             isOneToOneChat: singleIds.contains(msgId), isAcceptedChat: acceptedIds.contains(msgId),
-                            client: client)
+                            client: client, now: now())
                         {
                             let changedMidResolve =
                                 (webxdcStatusRevision[msgId] ?? 0) != startRev

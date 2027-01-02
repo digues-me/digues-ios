@@ -22,6 +22,22 @@ private final class GradientAvatarView: UIView {
     }
 }
 
+private final class CapsulePillView: UIView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        clipsToBounds = true
+        layer.cornerCurve = .continuous
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.cornerRadius = bounds.height / 2
+    }
+}
+
 /// Pure UIKit chat list cell for New Design Home: divider-free rows with 60pt avatars, Inter typography,
 /// inline media thumbnails, delivery checkmarks, status indicators, folder dots, and combined VoiceOver label.
 final class ModernChatRowCell: UICollectionViewListCell {
@@ -60,6 +76,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let avatarInitials = UILabel()
     private let botAvatarView = BotAvatarListIdleUIView()
     private let titleLabel = UILabel()
+    private let waitingBadgeContainer = CapsulePillView()
+    private let waitingBadgeLabel = UILabel()
     private let folderDotsStack = UIStackView()
     private let verifiedIcon = UIImageView()
     private let requestBadge = UILabel()
@@ -72,10 +90,17 @@ final class ModernChatRowCell: UICollectionViewListCell {
     private let mediaPlayIcon = UIImageView()
     private let nativeSymbolIcon = UIImageView()
     private let previewLabel = UILabel()
+    private let shimmerPreviewLabel = ShimmerTitleLabel()
     private let unreadBadge = UILabel()
     private let unreadContainer = UIView()
     private let previewRow = UIStackView()
     private let textStack = UIStackView()
+
+    var isWaitingBadgeVisibleForTesting: Bool { !waitingBadgeContainer.isHidden }
+    var waitingBadgeTextForTesting: String? { waitingBadgeLabel.text }
+    var isShimmerPreviewVisibleForTesting: Bool { !shimmerPreviewLabel.isHidden }
+    var isShimmerAnimatingForTesting: Bool { shimmerPreviewLabel.isAnimatingShimmerForTesting }
+    var isShimmerSuspendedForTesting: Bool { shimmerPreviewLabel.isSuspended }
 
     private var loadedAvatarPath: String?
     private var loadedBotAvatar: BotAvatarStore.CachedChatListAvatar?
@@ -135,7 +160,13 @@ final class ModernChatRowCell: UICollectionViewListCell {
         super.prepareForReuse()
         mediaTask?.cancel()
         mediaTask = nil
+        lastModel = nil
+        shimmerPreviewLabel.stopShimmer()
         isBotAvatarPlaybackSuspended = false
+        shimmerPreviewLabel.isSuspended = false
+        setHidden(shimmerPreviewLabel, true)
+        setHidden(previewLabel, false)
+        setHidden(waitingBadgeContainer, true)
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
             botAvatarView.configure(
@@ -154,6 +185,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
     func setBotAvatarPlaybackSuspended(_ suspended: Bool) {
         isBotAvatarPlaybackSuspended = suspended
+        shimmerPreviewLabel.isSuspended = suspended
         guard let botAvatar = loadedBotAvatar,
             botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil || botAvatar.idleLottieURL != nil
         else { return }
@@ -162,6 +194,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
     func endDisplayingBotAvatarPlayback() {
         isBotAvatarPlaybackSuspended = true
+        shimmerPreviewLabel.isSuspended = true
         guard let botAvatar = loadedBotAvatar,
             botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil || botAvatar.idleLottieURL != nil
         else { return }
@@ -195,6 +228,22 @@ final class ModernChatRowCell: UICollectionViewListCell {
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        waitingBadgeContainer.translatesAutoresizingMaskIntoConstraints = false
+        waitingBadgeContainer.isHidden = true
+        waitingBadgeContainer.setContentHuggingPriority(.required, for: .horizontal)
+        waitingBadgeContainer.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
+
+        waitingBadgeLabel.translatesAutoresizingMaskIntoConstraints = false
+        waitingBadgeLabel.text = String(
+            localized: "webxdc.badge.waiting",
+            defaultValue: "Waiting",
+            comment: "Compact status pill next to a bot name in the chat list when the bot is waiting for user input")
+        waitingBadgeLabel.textAlignment = .center
+        waitingBadgeLabel.numberOfLines = 1
+        waitingBadgeLabel.setContentHuggingPriority(.required, for: .horizontal)
+        waitingBadgeLabel.setContentCompressionResistancePriority(UILayoutPriority(999), for: .horizontal)
+        waitingBadgeContainer.addSubview(waitingBadgeLabel)
 
         folderDotsStack.translatesAutoresizingMaskIntoConstraints = false
         folderDotsStack.axis = .horizontal
@@ -276,6 +325,13 @@ final class ModernChatRowCell: UICollectionViewListCell {
         previewLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         previewLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        shimmerPreviewLabel.translatesAutoresizingMaskIntoConstraints = false
+        shimmerPreviewLabel.numberOfLines = 1
+        shimmerPreviewLabel.lineBreakMode = .byTruncatingTail
+        shimmerPreviewLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        shimmerPreviewLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        shimmerPreviewLabel.isHidden = true
+
         unreadContainer.translatesAutoresizingMaskIntoConstraints = false
         unreadContainer.layer.cornerRadius = 10
         unreadContainer.clipsToBounds = true
@@ -289,7 +345,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         unreadContainer.addSubview(unreadBadge)
 
         let topRow = UIStackView(arrangedSubviews: [
-            titleLabel, folderDotsStack, verifiedIcon, requestBadge, muteIcon, UIView(), statusIcon, timeLabel,
+            titleLabel, waitingBadgeContainer, folderDotsStack, verifiedIcon, requestBadge, muteIcon, UIView(),
+            statusIcon, timeLabel,
         ])
         topRow.translatesAutoresizingMaskIntoConstraints = false
         topRow.axis = .horizontal
@@ -300,6 +357,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         previewRow.addArrangedSubview(mediaThumbView)
         previewRow.addArrangedSubview(nativeSymbolIcon)
         previewRow.addArrangedSubview(previewLabel)
+        previewRow.addArrangedSubview(shimmerPreviewLabel)
         previewRow.translatesAutoresizingMaskIntoConstraints = false
         previewRow.axis = .horizontal
         previewRow.alignment = .center
@@ -331,6 +389,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         // The stack collapses hidden arranged views to zero width.
         let collapsibleWidths = [
             requestBadge.widthAnchor.constraint(greaterThanOrEqualToConstant: 52),
+            waitingBadgeLabel.leadingAnchor.constraint(equalTo: waitingBadgeContainer.leadingAnchor, constant: 7),
+            waitingBadgeLabel.trailingAnchor.constraint(equalTo: waitingBadgeContainer.trailingAnchor, constant: -7),
             unreadContainer.widthAnchor.constraint(greaterThanOrEqualToConstant: 20),
             pinIcon.widthAnchor.constraint(equalToConstant: 20),
             unreadBadge.leadingAnchor.constraint(greaterThanOrEqualTo: unreadContainer.leadingAnchor, constant: 6),
@@ -370,6 +430,10 @@ final class ModernChatRowCell: UICollectionViewListCell {
             mediaPlayIcon.centerYAnchor.constraint(equalTo: mediaThumbView.centerYAnchor),
 
             requestBadge.heightAnchor.constraint(greaterThanOrEqualToConstant: 18),
+            waitingBadgeContainer.heightAnchor.constraint(greaterThanOrEqualToConstant: 18),
+            waitingBadgeLabel.topAnchor.constraint(greaterThanOrEqualTo: waitingBadgeContainer.topAnchor, constant: 1),
+            waitingBadgeLabel.bottomAnchor.constraint(lessThanOrEqualTo: waitingBadgeContainer.bottomAnchor, constant: -1),
+            waitingBadgeLabel.centerYAnchor.constraint(equalTo: waitingBadgeContainer.centerYAnchor),
 
             textStack.leadingAnchor.constraint(equalTo: avatarContainer.trailingAnchor, constant: Self.avatarToTextGap),
             textStack.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -Self.horizontalInset),
@@ -407,13 +471,16 @@ final class ModernChatRowCell: UICollectionViewListCell {
         if let isBotAvatarPlaybackSuspended {
             self.isBotAvatarPlaybackSuspended = isBotAvatarPlaybackSuspended
         }
+        shimmerPreviewLabel.isSuspended = self.isBotAvatarPlaybackSuspended
         lastModel = model
         currentTheme = theme
         applyFonts(italicPreview: model.isActionPreview)
 
+        let activity = Self.activeActivity(for: model)
         titleLabel.text = model.title
         timeLabel.text = model.timestamp
         setHidden(timeLabel, model.timestamp.isEmpty)
+        setHidden(waitingBadgeContainer, activity != .waiting)
         setHidden(verifiedIcon, !model.isDeviceTalk)
         setHidden(requestBadge, !model.isContactRequest || model.isInboxItem)
         setHidden(pinIcon, !model.isPinned || model.unreadCount > 0)
@@ -472,8 +539,32 @@ final class ModernChatRowCell: UICollectionViewListCell {
         accessibilityLabel = Self.makeAccessibilityLabel(for: model)
     }
 
+    private static func activeActivity(for model: Model) -> WebxdcNativePreview.Activity? {
+        guard !model.isLocked, !model.isDraft, !model.isActionPreview, model.mediaPreview == nil else { return nil }
+        return model.nativePreview?.resolved().activity
+    }
+
     private func applyPreviewText(_ model: Model, theme: DiguesTheme) {
         let secondary = UIColor(theme.chatList.previewText)
+        if Self.activeActivity(for: model) == .running {
+            let baseColor = UIColor(theme.chatList.titleText).withAlphaComponent(theme.isDark ? 0.54 : 0.64)
+            let highlightColor = UIColor(theme.chatList.titleText)
+            shimmerPreviewLabel.configure(
+                text: model.preview,
+                font: previewLabel.font,
+                baseColor: baseColor,
+                reduceMotionColor: secondary,
+                highlightColor: highlightColor,
+                shimmering: true)
+            setHidden(previewLabel, true)
+            setHidden(shimmerPreviewLabel, false)
+            return
+        }
+
+        shimmerPreviewLabel.stopShimmer()
+        setHidden(shimmerPreviewLabel, true)
+        setHidden(previewLabel, false)
+
         if model.isDraft {
             let prefix = NSMutableAttributedString(
                 string: String(localized: "Draft") + ": ",
@@ -731,6 +822,8 @@ final class ModernChatRowCell: UICollectionViewListCell {
         timeLabel.font = DiguesSystemFont.uiFont(size: timeSize, weight: .regular)
         unreadBadge.font = DiguesSystemFont.uiFont(size: 12, weight: .semibold)
         requestBadge.font = DiguesSystemFont.uiFont(size: 11, weight: .semibold)
+        let waitingSize = min(14, DiguesTypography.scaled(11, compatibleWith: traitCollection))
+        waitingBadgeLabel.font = DiguesSystemFont.uiFont(size: waitingSize, weight: .semibold)
         avatarInitials.font = DiguesSystemFont.uiFont(size: 21, weight: .semibold)
     }
 
@@ -739,10 +832,26 @@ final class ModernChatRowCell: UICollectionViewListCell {
         let accentFill = UIColor(theme.accentFill)
         let muted = UIColor(theme.chatList.mutedIcon)
 
+        let waitingBackground =
+            theme.isDark
+            ? UIColor(red: 192 / 255, green: 132 / 255, blue: 252 / 255, alpha: 0.18)
+            : UIColor(red: 126 / 255, green: 34 / 255, blue: 206 / 255, alpha: 0.12)
+        let waitingForeground =
+            theme.isDark
+            ? UIColor(red: 216 / 255, green: 180 / 255, blue: 254 / 255, alpha: 1)
+            : UIColor(red: 126 / 255, green: 34 / 255, blue: 206 / 255, alpha: 1)
+        let waitingSymbolAccent =
+            theme.isDark
+            ? UIColor(red: 192 / 255, green: 132 / 255, blue: 252 / 255, alpha: 1)
+            : UIColor(red: 126 / 255, green: 34 / 255, blue: 206 / 255, alpha: 1)
+
         titleLabel.textColor = UIColor(theme.chatList.titleText)
         timeLabel.textColor = UIColor(theme.chatList.timestampText)
         lockIcon.tintColor = UIColor(theme.chatList.previewText)
-        nativeSymbolIcon.tintColor = UIColor(theme.chatList.previewText)
+        nativeSymbolIcon.tintColor =
+            Self.activeActivity(for: model) == .waiting ? waitingSymbolAccent : UIColor(theme.chatList.previewText)
+        waitingBadgeContainer.backgroundColor = waitingBackground
+        waitingBadgeLabel.textColor = waitingForeground
         muteIcon.tintColor = muted
         pinIcon.tintColor = UIColor(theme.chatList.pinnedIcon)
         verifiedIcon.tintColor = accent
@@ -762,6 +871,19 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
     static func makeAccessibilityLabel(for model: Model) -> String {
         var parts: [String] = [model.title]
+        switch Self.activeActivity(for: model) {
+        case .waiting:
+            parts.append(
+                String(
+                    localized: "webxdc.badge.waiting",
+                    defaultValue: "Waiting",
+                    comment: "Compact status pill next to a bot name in the chat list when the bot is waiting for user input"
+                ))
+        case .running:
+            parts.append(String(localized: "Working…"))
+        case nil:
+            break
+        }
         if model.isContactRequest, !model.isInboxItem {
             parts.append(String(localized: "Request"))
         }
