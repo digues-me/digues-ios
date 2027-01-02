@@ -18,10 +18,10 @@ struct AppCatalogSettingsView: View {
         List {
             Group {
                 Section {
-                    row(.digues, title: "Digues", detail: Text("Default catalog at apps.digues.me"))
-                    row(.store, title: "xdc store", detail: Text("Community catalog at experintellia.github.io"))
+                    row(.digues, title: Text("Digues"), detail: Text("Default catalog at apps.digues.me"))
+                    row(.store, title: Text(verbatim: "miniapps.chat"), detail: Text("Community catalog at miniapps.chat"))
                     row(
-                        .custom, title: "Custom",
+                        .custom, title: Text("Custom"),
                         detail: catalogue.customAddress?.host().map { Text(verbatim: $0) } ?? Text("Use your own web address"))
                 } footer: {
                     Text("Used in the App tab when attaching a chat app")
@@ -62,7 +62,7 @@ struct AppCatalogSettingsView: View {
         .onDisappear { checking?.cancel() }
     }
 
-    private func row(_ source: AppCatalogue.Source, title: LocalizedStringKey, detail: Text) -> some View {
+    private func row(_ source: AppCatalogue.Source, title: Text, detail: Text) -> some View {
         let selected = source == catalogue.source
         return Button {
             checking?.cancel()
@@ -77,7 +77,7 @@ struct AppCatalogSettingsView: View {
             }
         } label: {
             HStack {
-                SettingsRowText(title: Text(title), detail: detail)
+                SettingsRowText(title: title, detail: detail)
                 Spacer()
                 // Always laid out, so choosing another row moves nothing.
                 Image(systemName: "checkmark")

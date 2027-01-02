@@ -2,7 +2,7 @@ import ImageIO
 import Observation
 import UIKit
 
-/// The webxdc app catalogue in xdcget's export format: one JSON list, with the icons and apps beside it.
+/// The webxdc app catalogue in xdcget's export format or miniapps.chat's apps.json format, with icons and apps beside it.
 @MainActor @Observable final class AppCatalogue {
     static let shared = AppCatalogue(cacheDirectory: .cachesDirectory)
 
@@ -11,7 +11,7 @@ import UIKit
 
     /// Digues's mirror of the xdcget catalogue (app-catalogue/), in the same format as the export it copies.
     nonisolated static let diguesBase = URL(string: "https://apps.digues.me/")
-    nonisolated static let storeBase = URL(string: "https://experintellia.github.io/potential-octo-parakeet/")
+    nonisolated static let storeBase = URL(string: "https://miniapps.chat/")
     private nonisolated static let sourceKey = "appCatalogueSource"
     private nonisolated static let addressKey = "appCatalogueAddress"
 
@@ -158,10 +158,17 @@ import UIKit
         ImageThumbnail.cgImage(data: data, maxPixelSize: 216).map(UIImage.init(cgImage:))
     }
 
-    /// A relative name inside the catalogue, never a path out of it.
+    /// A relative path inside the catalogue, never a path out of it.
     nonisolated static func url(for relname: String, in base: URL? = base) -> URL? {
-        guard !relname.isEmpty, !relname.contains("/"), !relname.contains(".."), let base else { return nil }
-        return base.appending(path: relname)
+        guard let base, !relname.isEmpty else { return nil }
+        let parts = relname.split(separator: "/", omittingEmptySubsequences: false)
+        guard
+            parts.allSatisfy({
+                !$0.isEmpty && $0 != "." && $0 != ".." && !$0.contains("\\") && !$0.contains(":")
+                    && !$0.contains("?") && !$0.contains("#")
+            })
+        else { return nil }
+        return parts.reduce(base) { $0.appending(component: String($1)) }
     }
 
     /// The catalogue address the user typed, as a base URL: https only, without the list's file name, query or fragment.
@@ -170,7 +177,10 @@ import UIKit
         parts.query = nil
         parts.fragment = nil
         var path = parts.path
-        if path.hasSuffix("/" + listName) { path.removeLast(listName.count) }
+        for name in [listName, storeListName] where path.hasSuffix("/" + name) {
+            path.removeLast(name.count)
+            break
+        }
         if !path.hasSuffix("/") { path += "/" }
         parts.path = path
         guard let url = parts.url, LinkPreviewStore.isFetchable(url) else { return nil }
@@ -181,27 +191,82 @@ import UIKit
 
     /// Fetches the list at `base` to make sure it is a catalogue before it is saved; nil when it is one.
     @concurrent static func check(_ base: URL, using fetch: Fetch) async -> CheckError? {
-        guard let url = url(for: listName, in: base), let data = try? await fetch(url, maxListBytes) else { return .unreachable }
-        return decode(data, base: base)?.isEmpty == false ? nil : .notACatalogue
+        var reached = false
+        for name in listNames(for: base) {
+            guard !Task.isCancelled else { return .unreachable }
+            guard let url = url(for: name, in: base), let data = try? await fetch(url, maxListBytes) else { continue }
+            reached = true
+            if decode(data, base: base)?.isEmpty == false { return nil }
+        }
+        return reached ? .notACatalogue : .unreachable
     }
 
     private nonisolated static let listName = "xdcget-lock.json"
+    private nonisolated static let storeListName = "apps.json"
 
-    /// Newest first; entries this version can't read are skipped, not fatal.
+    private nonisolated static func listNames(for base: URL) -> [String] {
+        if base == diguesBase { return [listName] }
+        if base == storeBase { return [storeListName] }
+        return [storeListName, listName]
+    }
+
+    /// Newest first; supports xdcget-lock.json arrays and apps.json catalogs; unreadable entries are skipped, not fatal.
     nonisolated static func decode(_ data: Data, base: URL?) -> [App]? {
         struct Entry: Decodable {
             let app: App?
             init(from decoder: any Decoder) throws { app = try? App(from: decoder) }
         }
+        struct StoreCatalogue: Decodable {
+            struct Entry: Decodable {
+                let app: App?
+                init(from decoder: any Decoder) throws {
+                    struct Raw: Decodable {
+                        let id: String
+                        let name: String
+                        let subtitle: String?
+                        let description: String?
+                        let category: String?
+                        let releasedAt: String?
+                        let released: String?
+                        let size: Int64?
+                        let icon: String?
+                        let xdc: String
+                    }
+                    guard let raw = try? Raw(from: decoder) else {
+                        app = nil
+                        return
+                    }
+                    let fullDescription: String? =
+                        switch (raw.subtitle, raw.description) {
+                        case let (sub?, desc?) where !sub.isEmpty && !desc.isEmpty:
+                            (desc == sub || desc.hasPrefix(sub + "\n")) ? desc : "\(sub)\n\(desc)"
+                        case let (sub?, _) where !sub.isEmpty: sub
+                        case let (_, desc?) where !desc.isEmpty: desc
+                        default: nil
+                        }
+                    app = App(
+                        appId: raw.id, name: raw.name, description: fullDescription, category: raw.category,
+                        date: raw.releasedAt ?? raw.released, size: raw.size, iconRelname: raw.icon,
+                        cacheRelname: raw.xdc, base: nil)
+                }
+            }
+            let apps: [Entry]
+        }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
-        guard let entries = try? decoder.decode([Entry].self, from: data) else { return nil }
-        return entries.compactMap { entry in
-            entry.app.map {
-                var app = $0
-                app.base = base
-                return app
-            }
+        let decoded: [App]
+        if let entries = try? decoder.decode([Entry].self, from: data) {
+            decoded = entries.compactMap(\.app)
+        } else if let store = try? decoder.decode(StoreCatalogue.self, from: data) {
+            decoded = store.apps.compactMap(\.app)
+        } else {
+            return nil
+        }
+        return decoded.compactMap {
+            var app = $0
+            app.base = base
+            guard url(for: app.cacheRelname, in: base ?? diguesBase) != nil else { return nil }
+            return app
         }
         .sorted { ($0.date ?? "") > ($1.date ?? "") }
     }
@@ -212,11 +277,15 @@ import UIKit
     }
 
     @concurrent private static func fetch(from base: URL, to file: URL, using fetch: Fetch) async -> [App]? {
-        guard let url = url(for: listName, in: base), let data = try? await fetch(url, maxListBytes),
-            let apps = decode(data, base: base), !apps.isEmpty
-        else { return nil }
-        // shortcut: a failed cache write only costs the offline copy, until the next launch writes it.
-        try? data.write(to: file, options: .atomic)
-        return apps
+        for name in listNames(for: base) {
+            guard !Task.isCancelled else { return nil }
+            guard let url = url(for: name, in: base), let data = try? await fetch(url, maxListBytes),
+                let apps = decode(data, base: base), !apps.isEmpty
+            else { continue }
+            // shortcut: a failed cache write only costs the offline copy, until the next launch writes it.
+            try? data.write(to: file, options: .atomic)
+            return apps
+        }
+        return nil
     }
 }

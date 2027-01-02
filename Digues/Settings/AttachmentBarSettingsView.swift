@@ -84,7 +84,7 @@ struct AttachmentBarSettingsView: View {
     private var appCatalogValue: String {
         switch AppCatalogue.shared.source {
         case .digues: "Digues"
-        case .store: "xdc store"
+        case .store: "miniapps.chat"
         case .custom: String(localized: "Custom")
         }
     }
@@ -434,7 +434,7 @@ private struct AttachmentBarAddView: View {
     private func sourceName(_ source: AppCatalogue.Source) -> String {
         switch source {
         case .digues: "Digues"
-        case .store: "xdc store"
+        case .store: "miniapps.chat"
         case .custom: AppCatalogue.shared.customAddress?.host() ?? String(localized: "Custom")
         }
     }

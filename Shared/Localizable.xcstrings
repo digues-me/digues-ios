@@ -54732,150 +54732,150 @@
         }
       }
     },
-    "Community catalog at experintellia.github.io": {
+    "Community catalog at miniapps.chat": {
       "localizations": {
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "دليل المجتمع على experintellia.github.io"
+            "value": "دليل المجتمع على miniapps.chat"
           }
         },
         "ca": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catàleg comunitari a experintellia.github.io"
+            "value": "Catàleg comunitari a miniapps.chat"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community-Katalog auf experintellia.github.io"
+            "value": "Community-Katalog auf miniapps.chat"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catálogo comunitario en experintellia.github.io"
+            "value": "Catálogo comunitario en miniapps.chat"
           }
         },
         "eu": {
           "stringUnit": {
             "state": "translated",
-            "value": "Komunitatearen katalogoa experintellia.github.io helbidean"
+            "value": "Komunitatearen katalogoa miniapps.chat helbidean"
           }
         },
         "fa": {
           "stringUnit": {
             "state": "translated",
-            "value": "کاتالوگ انجمن در experintellia.github.io"
+            "value": "کاتالوگ انجمن در miniapps.chat"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catalogue communautaire sur experintellia.github.io"
+            "value": "Catalogue communautaire sur miniapps.chat"
           }
         },
         "gl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catálogo comunitario en experintellia.github.io"
+            "value": "Catálogo comunitario en miniapps.chat"
           }
         },
         "hi": {
           "stringUnit": {
             "state": "translated",
-            "value": "experintellia.github.io पर समुदाय कैटलॉग"
+            "value": "miniapps.chat पर समुदाय कैटलॉग"
           }
         },
         "id": {
           "stringUnit": {
             "state": "translated",
-            "value": "Katalog komunitas di experintellia.github.io"
+            "value": "Katalog komunitas di miniapps.chat"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catalogo della community su experintellia.github.io"
+            "value": "Catalogo della community su miniapps.chat"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "experintellia.github.io のコミュニティカタログ"
+            "value": "miniapps.chat のコミュニティカタログ"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "experintellia.github.io의 커뮤니티 카탈로그"
+            "value": "miniapps.chat의 커뮤니티 카탈로그"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Communitycatalogus op experintellia.github.io"
+            "value": "Communitycatalogus op miniapps.chat"
           }
         },
         "oc": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catalòg comunitari sus experintellia.github.io"
+            "value": "Catalòg comunitari sus miniapps.chat"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Katalog społeczności pod adresem experintellia.github.io"
+            "value": "Katalog społeczności pod adresem miniapps.chat"
           }
         },
         "pt": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catálogo comunitário em experintellia.github.io"
+            "value": "Catálogo comunitário em miniapps.chat"
           }
         },
         "ro": {
           "stringUnit": {
             "state": "translated",
-            "value": "Catalog comunitar la experintellia.github.io"
+            "value": "Catalog comunitar la miniapps.chat"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каталог сообщества на experintellia.github.io"
+            "value": "Каталог сообщества на miniapps.chat"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "experintellia.github.io adresindeki topluluk kataloğu"
+            "value": "miniapps.chat adresindeki topluluk kataloğu"
           }
         },
         "uk": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каталог спільноти на experintellia.github.io"
+            "value": "Каталог спільноти на miniapps.chat"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Danh mục cộng đồng tại experintellia.github.io"
+            "value": "Danh mục cộng đồng tại miniapps.chat"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "experintellia.github.io 上的社区目录"
+            "value": "miniapps.chat 上的社区目录"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "位於 experintellia.github.io 的社群目錄"
+            "value": "位於 miniapps.chat 的社群目錄"
           }
         }
       }
@@ -265015,154 +265015,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "視訊"
-          }
-        }
-      }
-    },
-    "xdc store": {
-      "localizations": {
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "متجر xdc"
-          }
-        },
-        "ca": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "eu": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "fa": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "فروشگاه xdc"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "gl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "hi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc स्टोर"
-          }
-        },
-        "id": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "toko xdc"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "oc": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "sklep xdc"
-          }
-        },
-        "pt": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "ro": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc mağazası"
-          }
-        },
-        "uk": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "cửa hàng xdc"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc store"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "xdc 商店"
           }
         }
       }
