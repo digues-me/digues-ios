@@ -12,6 +12,7 @@ import Observation
         let flatURL: URL?
         let idleVideoURL: URL?
         let idleWebPURL: URL?
+        let idleLottieURL: URL?
 
         init(
             rev: Int,
@@ -19,7 +20,8 @@ import Observation
             posterURL: URL,
             flatURL: URL? = nil,
             idleVideoURL: URL?,
-            idleWebPURL: URL? = nil
+            idleWebPURL: URL? = nil,
+            idleLottieURL: URL? = nil
         ) {
             self.rev = rev
             self.presentation = presentation
@@ -27,6 +29,7 @@ import Observation
             self.flatURL = flatURL
             self.idleVideoURL = idleVideoURL
             self.idleWebPURL = idleWebPURL
+            self.idleLottieURL = idleLottieURL
         }
     }
 
@@ -77,8 +80,10 @@ import Observation
                 rev: live.rev,
                 presentation: live.presentation,
                 posterURL: posterURL,
+                flatURL: live.flatURL,
                 idleVideoURL: live.idleVideoURL,
-                idleWebPURL: live.idleWebPURL
+                idleWebPURL: live.idleWebPURL,
+                idleLottieURL: live.idleLottieURL
             )
         }
         guard let cached = persistedByChat[key],
@@ -127,6 +132,13 @@ import Observation
                     idleWebPURL = candidate
                 }
             }
+            var idleLottieURL: URL? = nil
+            if let idleLottieFile = meta.idleLottieFile {
+                let candidate = folder.appendingPathComponent(idleLottieFile)
+                if fm.fileExists(atPath: candidate.path) {
+                    idleLottieURL = candidate
+                }
+            }
 
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             let existingMsgId = messageIdByChat[key] ?? 0
@@ -144,7 +156,8 @@ import Observation
                 posterURL: posterURL,
                 flatURL: existingFlat,
                 idleVideoURL: idleURL,
-                idleWebPURL: idleWebPURL
+                idleWebPURL: idleWebPURL,
+                idleLottieURL: idleLottieURL
             )
             mirrorNotificationAvatar(
                 accountId: accountId, chatId: chatId, flatURL: existingFlat, posterURL: posterURL,
@@ -425,6 +438,9 @@ import Observation
                 fm.fileExists(atPath: finalDir.appendingPathComponent("poster.png").path)
                 && (loaded.idleWebPURL == nil
                     || fm.fileExists(atPath: finalDir.appendingPathComponent("idle.webp").path))
+                && (loaded.idleLottieURL.map {
+                    fm.fileExists(atPath: finalDir.appendingPathComponent($0.lastPathComponent).path)
+                } ?? true)
             if oldDir != finalDir {
                 if alreadyInstalled {
                     if let stagedFlat = loaded.flatURL, fm.fileExists(atPath: stagedFlat.path) {
@@ -452,6 +468,9 @@ import Observation
                     let remappedWebP = loaded.idleWebPURL.map {
                         finalDir.appendingPathComponent($0.lastPathComponent)
                     }
+                    let remappedLottie = loaded.idleLottieURL.map {
+                        finalDir.appendingPathComponent($0.lastPathComponent)
+                    }
                     let candidateFlat = finalDir.appendingPathComponent("flat.png")
                     finalAvatar = BotAvatar(
                         rev: loaded.rev,
@@ -460,6 +479,7 @@ import Observation
                         posterURL: finalDir.appendingPathComponent("poster.png"),
                         flatURL: fm.fileExists(atPath: candidateFlat.path) ? candidateFlat : nil,
                         idleWebPURL: remappedWebP.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil },
+                        idleLottieURL: remappedLottie.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil },
                         states: remappedStates,
                         estimatedDecodedBytes: loaded.estimatedDecodedBytes
                     )
@@ -478,7 +498,8 @@ import Observation
                     posterURL: keptPoster,
                     flatURL: finalAvatar.flatURL,
                     idleVideoURL: finalAvatar.idleVideoURL,
-                    idleWebPURL: finalAvatar.idleWebPURL
+                    idleWebPURL: finalAvatar.idleWebPURL,
+                    idleLottieURL: finalAvatar.idleLottieURL
                 )
                 mirrorNotificationAvatar(
                     accountId: accountId, chatId: chatId, flatURL: finalAvatar.flatURL, posterURL: keptPoster)
@@ -505,7 +526,9 @@ import Observation
         let pending = knownBotChatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             let needsUpgrade =
-                persistedByChat[key].map { ($0.idleVideoURL == nil && $0.idleWebPURL == nil) || $0.flatURL == nil }
+                persistedByChat[key].map {
+                    ($0.idleVideoURL == nil && $0.idleWebPURL == nil && $0.idleLottieURL == nil) || $0.flatURL == nil
+                }
                 ?? true
             return !scannedChats.contains(key) && avatars[key] == nil && needsUpgrade
         }
@@ -588,7 +611,9 @@ import Observation
         let pending = chatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
             let needsUpgrade =
-                persistedByChat[key].map { ($0.idleVideoURL == nil && $0.idleWebPURL == nil) || $0.flatURL == nil }
+                persistedByChat[key].map {
+                    ($0.idleVideoURL == nil && $0.idleWebPURL == nil && $0.idleLottieURL == nil) || $0.flatURL == nil
+                }
                 ?? true
             return !scannedChats.contains(key) && avatars[key] == nil && needsUpgrade
         }

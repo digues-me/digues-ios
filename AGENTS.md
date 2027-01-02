@@ -1,23 +1,56 @@
 # Digues: rules for agents
 
-Digues is a native chatmail / Delta Chat client for iPhone and Mac. Swift 6. The iPhone app (iOS 26) is UIKit-first
-(with legacy SwiftUI containers being phased out — build all new UI in pure UIKit); the Mac app (macOS 26, Apple
-silicon) is AppKit. The core runs in-process
-through the `chatmail-swift` package (`import Chatmail`) and is reached over the same JSON-RPC API as
-`deltachat-rpc-server`. Product behaviour follows Parla, the GTK Delta Chat client.
+## Captain & Digues Ecosystem
+
+### Repo map & parity
+
+- **Clients:** `digues` (iOS, active) and `digues-mac` (macOS AppKit, active, separate repo). `Shared/` exists as two
+  separate copies (`digues/Shared` vs `digues-mac/Shared`): port shared/schema changes intentionally when in scope, and
+  never edit `digues-mac` unasked.
+- **5-repo protocol stack (dependency order):** `agent-chat-controls` → `webxdc-native` → `webxdc-native-bridge` →
+  `minai` → clients (`digues`, `digues-mac`). Update only affected downstream consumers, bump tags in order, keep
+  `agent-config/skills` ↔ `minai/templates/skills` in sync, and follow the bundled-card rule in `minai`/`webxdc-native`
+  `AGENTS.md`.
+- **Other repos:** `digues-stickers-bot` (`oci-exit`, ask before deploy); `digues-android`, `digues-web`, and
+  `minai-digues-bot` (check repo state before assuming active).
+
+### Captain coordination
+
+- **Isolation:** dispatch one child per repo, using an isolated worktree (`/Volumes/development/worktrees`) for
+  concurrent code edits.
+- **Collision check:** run `t3_thread_list` before any commit, archive, or deploy to avoid colliding with sibling
+  threads.
+- **Verification & compaction:** verify child claims against real files and command outputs before reporting; re-read
+  this top block after context compaction.
+- **Approval gates:** ask Marc explicitly before pushing to `main`, merging, releasing (TestFlight / Mac Sparkle), or
+  deploying live services (`minai` VM `./scripts/deploy-vm.sh`, `oci-exit`).
+
+### Reviews & verification
+
+- **Mandatory review gate:** after every non-trivial implementation (and before installing on `Nokia 3310`/`mbp-m1`,
+  committing, or reporting done), run independent parallel read-only **Opus + Astra** reviews (`medium` effort, model
+  IDs via `orchestrator_capabilities`) on the real `git diff` (add **Neon** for Pre-TestFlight / major cross-layer
+  audits).
+- **Never bundle device install with unreviewed code:** implementation threads edit, build, lint, and test only;
+  install on `Nokia 3310` / `mbp-m1` only after Opus + Astra review passes (and any P0/P1 fixes are applied), unless
+  Marc explicitly asks to skip review.
+- **Visual & device checks:** verify iOS UI in Light/Dark/Pure Black; install reviewed work on `Nokia 3310`
+  (`Build, lint, test`) or `mbp-m1` (`digues-mac/AGENTS.md`).
+- **Playbooks:** `PRE_TESTFLIGHT_REVIEW.md` (iOS), `digues-mac/AGENTS.md` (Mac), `minai/AGENTS.md` (VM),
+  `webxdc-native/AGENTS.md` (packs).
+
+Digues is a native chatmail / Delta Chat client for iPhone (iOS 26, Swift 6). The app is UIKit-first (with legacy
+SwiftUI containers being phased out — build all new UI in pure UIKit). The core runs in-process through the
+`chatmail-swift` package (`import Chatmail`) and is reached over the same JSON-RPC API as `deltachat-rpc-server`.
+Product behaviour follows Parla, the GTK Delta Chat client.
 
 ## Layout
 
-- `Shared/`: stores, models and helpers compiled into **both** apps (module `Digues` on both). A shared file must
-  build for iOS and macOS: no UIKit or AppKit in it, `PlatformColor` for colours, a few lines of device API under
-  `#if os(iOS)` at most, never a whole type. While macOS development is frozen, changes to `Shared/` only need to
-  build and pass tests on iOS (keep `Shared/` free of UIKit where practical so Mac can be unfrozen later, without
-  modifying `DiguesMac/`).
-- `Digues/`: the iPhone app. `DiguesMac/`: the Mac app, AppKit only (frozen — do not edit unless Marc explicitly asks;
-  no SwiftUI views; shared files may still use SwiftUI value types such as `Color` or `ScenePhase`).
-- A type both apps call but implement differently (`SystemActions`, `DiguesHaptics`, `CallManager`) is declared once
-  in each app folder with the same name.
-- Move a file into `Shared/` with `git mv` only when the Mac needs it.
+- `Digues/`: the iPhone app (UIKit-first; legacy SwiftUI containers being phased out).
+- `Shared/`: stores, models and helpers designed to stay portable across Apple platforms (mirrored separately in
+  `digues-mac/Shared/`). Keep `Shared/` free of UIKit where practical (`PlatformColor` for colours, a few lines of
+  device API under `#if os(iOS)` at most, never a whole type) so changes port cleanly to `digues-mac`.
+- Platform-specific types (`SystemActions`, `DiguesHaptics`, `CallManager`) live in `Digues/`.
 - To read the core's Swift API (`ChatMessage`, `ChatInfo`, `RPCClient`, `MockRPCClient`), go straight to
   `build/dd/SourcePackages/checkouts/chatmail-swift/Sources/Chatmail/` (there after the first build). The Rust source is
   in `core-build/core/` in the main checkout only: it is git-ignored, so worktrees don't have it. Never search `/` or
@@ -35,34 +68,22 @@ through the `chatmail-swift` package (`import Chatmail`) and is reached over the
 - **No layout shift and no content flicker.** Prefill what the first frame needs, reserve sizes for content that
   arrives later, keep warm caches synchronous for the first frame, keep the scroll anchor when rows change.
 - `core-build/` and the core itself are out of scope; change the app, not the engine.
-- **macOS development is frozen.** `DiguesMac/`, `DiguesMacTests/`, and the `Digues Mac` scheme are out of scope unless
-  Marc explicitly asks to work on Mac or unfreeze it. Do not edit Mac files, do not port iOS changes to Mac, and do not
-  build, test, or block work on `Digues Mac`.
 - For copying or adapting upstream code, follow "Licensing: what may be copied" below.
 - User-visible strings are English and must stay localizable (`String(localized:)` / `LocalizedStringKey`).
 - **Every user-visible string ships translated.** Any change that adds or edits text (labels, buttons, titles,
-  footers, alerts, accessibility labels, settings) must land in `Shared/Localizable.xcstrings` with a translation in
-  all 25 app languages (en, ca, es, eu, gl, oc, fr, it, ro, pt, de, nl, pl, tr, id, vi, hi, zh-Hans, zh-Hant, ja, uk, ru, ko, ar, fa) before you commit, push
-  or call the work finished. Xcode only extracts new keys when the IDE builds, so command-line work must run
-  `scripts/check-strings.py`; it adds missing keys, drops unused ones and fails until nothing is untranslated.
-  Never pass text to a view as a plain `String` variable or `Text(verbatim:)` unless it is user content or a name.
-- **Professional translation quality and language-specific skills.** Treat every localization change as professional
-  software localization, not literal translation. When adding, editing or auditing strings, load the matching project
-  localization skill under `.agents/skills/` before writing or reviewing strings:
-  - **Catalan (`ca`)** — `.agents/skills/l10n-ca/SKILL.md`: Softcatalà (*Guia d'estil*, *Recull de termes*), TERMCAT
-    (Cercaterm), and IEC normatives.
-  - **Iberian & Occitan (`es`, `eu`, `gl`, `oc`)** — `.agents/skills/l10n-iberian/SKILL.md`: RAE/Fundéu (`es`),
-    Euskaltzaindia + Librezale (`eu`), RAG + Proxecto Trasno (`gl`), IEA-AALO / Lo Congrès (`oc`).
-  - **Romance (`fr`, `it`, `pt`, `ro`)** — `.agents/skills/l10n-romance/SKILL.md`: Apple platform glossaries and native
-    typography (French spacing, Romanian comma-below `ș`/`ț`).
-  - **European (`de`, `nl`, `pl`, `uk`, `ru`, `tr`)** — `.agents/skills/l10n-european/SKILL.md`: Duden/Apple DE (`de`),
-    Taalunie/Apple NL (`nl`), TDK/Apple TR (`tr`), and full 4-form CLDR plurals (`pl`, `uk`, `ru`).
-  - **Asian (`zh-Hans`, `zh-Hant`, `ja`, `ko`, `id`, `vi`, `hi`)** — `.agents/skills/l10n-asian/SKILL.md`: regional Apple
-    UI conventions (Taiwan/HK terminology for `zh-Hant` distinct from `zh-Hans`, natural mobile copy in `id`/`vi`/`hi`).
-  - **RTL (`ar`, `fa`)** — `.agents/skills/l10n-rtl/SKILL.md`: Modern Standard Arabic with all 6 CLDR plural forms
-    (`zero`/`one`/`two`/`few`/`many`/`other`), standard Persian with ZWNJ half-spaces, and RTL verification on iOS.
-  - Keep "Digues" untranslated, preserve all format specifiers (`%@`, `%lld`, positional `%1$@`) and never name other
-    messengers.
+  footers, alerts, accessibility labels, settings) must land in `Shared/Localizable.xcstrings` in all 25 app languages
+  (en, ca, es, eu, gl, oc, fr, it, ro, pt, de, nl, pl, tr, id, vi, hi, zh-Hans, zh-Hant, ja, uk, ru, ko, ar, fa) before
+  committing, pushing, or finishing. Run `scripts/check-strings.py` after building (adds missing keys, drops unused
+  ones, fails if untranslated). Never pass plain `String` or `Text(verbatim:)` unless it is user content or a name.
+- **Professional translation quality and language-specific skills.** Load the matching skill under `.agents/skills/`
+  before adding, editing, or auditing strings:
+  - `l10n-ca/SKILL.md` (`ca`: Softcatalà, TERMCAT, IEC)
+  - `l10n-iberian/SKILL.md` (`es`, `eu`, `gl`, `oc`)
+  - `l10n-romance/SKILL.md` (`fr`, `it`, `pt`, `ro`)
+  - `l10n-european/SKILL.md` (`de`, `nl`, `pl`, `uk`, `ru`, `tr`; full 4-form CLDR plurals for `pl`/`uk`/`ru`)
+  - `l10n-asian/SKILL.md` (`zh-Hans`, `zh-Hant`, `ja`, `ko`, `id`, `vi`, `hi`; distinct TW/HK terms for `zh-Hant`)
+  - `l10n-rtl/SKILL.md` (`ar` 6-form CLDR plurals, `fa` ZWNJ half-spaces, RTL checks)
+  - Keep "Digues" untranslated, preserve format specifiers (`%@`, `%lld`, `%1$@`), and never name other messengers.
 
 ## Licensing: what may be copied
 
@@ -169,16 +190,7 @@ python3 scripts/check-strings.py
   app icons, or to run `everyIconChoiceIsInTheBuiltApp` against all of them, add `EXCLUDED_SOURCE_FILE_NAMES=` to the
   `xcodebuild` build command. iPhone and Release builds always include them.
 - A change is done when the iOS app builds with no new warnings, lint is empty, the iOS tests pass and `check-strings.py`
-  passes. Mac development is frozen: do not build or test `Digues Mac`; `scripts/check-strings.py` reads only `build/dd`
-  by default (preserving existing Mac keys) and only checks `build/dd-mac` when passed `--include-mac`.
-- (Mac — frozen; only when Marc asks to work on Mac) Known Mac warning until `chatmail-swift` rebuilds its macOS
-  slice: `blake3_neon.o` "built for newer 'macOS' version (27.2)". Don't silence it.
-- (Mac — frozen; only when Marc asks to work on Mac) Look at the Mac app off screen by running its Debug binary with
-  `-DiguesSnapshot -DiguesSnapshotPNG "$png"`.
-  Set `png` to an absolute, sandbox-writable path such as `$HOME/Library/Containers/dev.ondori.Digues/Data/tmp/chat.png`.
-  Once the content is ready, the app prints its window number and writes the full window at backing scale. It quits after
-  four seconds. Add `-DiguesSnapshotSize 2506x1409` for a content size larger than the screen. Add `-DiguesSnapshotInteractive` to keep it running and `kill -USR1 "$pid"` to refresh the PNG after
-  each action. Add `-DiguesOfflineDemo` for a profile without a relay. `scripts/mac-qa/qa` uses its own container.
+  passes.
 - **Verify iOS UI changes on a simulator with real chats and screenshots before handing off.** Never claim "the simulator
   has no account". Existing booted simulators (check `device_list` / `simctl list`, e.g. `iPhone 17`) already have
   profiles with chats (look for `Documents/invite.txt` in `simctl get_app_container <udid> dev.ondori.Digues data`), and

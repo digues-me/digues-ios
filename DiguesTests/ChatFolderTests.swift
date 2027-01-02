@@ -892,4 +892,43 @@ struct ChatFolderTests {
         #expect(bound.includedChatIds == [99])
         #expect(storeB.updatedAt == stampBeforeBind)
     }
+
+    @Test func reconcileChatKeysSkipsRedundantPassesAcrossFolderTabSwitches() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let defaults = try #require(UserDefaults(suiteName: "test-reconcile-skip-\(UUID().uuidString)"))
+        let store = ChatFolderStore(accountId: 9, defaults: defaults, localDirectory: dir, cloudDirectoryProvider: { nil })
+
+        let chat = try makeChat(id: 42, name: "Comptabilitat", chatType: "Group")
+        var folder = ChatFolder(title: "Work", color: .blue)
+        folder.include(chat)
+        store.create(folder)
+
+        let rows: [ChatListStore.Row] = [.chat(chat)]
+        let initialSig = store.reconcileSignature(rows: rows, archivedChats: [])
+        #expect(store.reconcileChatKeys(with: [chat]))
+        #expect(store.reconcilePassCountForTesting == 1)
+
+        // Switching folder tabs does not alter chat identities or folder definitions, so reconciliation is skipped.
+        let pagerState = ChatFolderPagerState()
+        pagerState.select(.folder(folder.id), tabs: store.orderedTabs)
+        let afterSwitchSig = store.reconcileSignature(rows: rows, archivedChats: [])
+        #expect(afterSwitchSig == initialSig)
+        #expect(!store.reconcileChatKeys(with: [chat]))
+        #expect(store.reconcilePassCountForTesting == 1)
+
+        pagerState.select(.allChats, tabs: store.orderedTabs)
+        #expect(!store.reconcileChatKeys(with: [chat]))
+        #expect(store.reconcilePassCountForTesting == 1)
+
+        // Renaming the chat invalidates the signature and runs reconciliation once, then skips repeats again.
+        let renamed = try makeChat(id: 42, name: "Cabreta Comptable", chatType: "Group")
+        let renamedSig = store.reconcileSignature(rows: [.chat(renamed)], archivedChats: [])
+        #expect(renamedSig != initialSig)
+        #expect(store.reconcileChatKeys(with: [renamed]))
+        #expect(store.reconcilePassCountForTesting == 2)
+        #expect(store.folders.first?.includedChatKeys.contains("group:cabreta comptable") == true)
+        #expect(!store.reconcileChatKeys(with: [renamed]))
+        #expect(store.reconcilePassCountForTesting == 2)
+    }
 }

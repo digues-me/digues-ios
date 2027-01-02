@@ -39,12 +39,15 @@ struct BotHeaderAvatarView: View {
             if isFloating, let avatar {
                 customAvatarContent(avatar, floating: true)
                     .frame(width: size, height: size)
-                    .shadow(
-                        color: .black.opacity(colorScheme == .dark ? 0.08 : (elevated ? 0.24 : 0.18)),
-                        radius: elevated ? 10 : 6,
-                        x: 0,
-                        y: elevated ? 4 : 3
-                    )
+                    .background {
+                        // Static elliptical shadow avoids per-frame offscreen alpha shadow recomputation at 60 fps.
+                        Ellipse()
+                            .fill(Color.black.opacity(colorScheme == .dark ? 0.08 : (elevated ? 0.22 : 0.16)))
+                            .frame(width: size * 0.72, height: size * 0.72)
+                            .blur(radius: elevated ? 10 : 6)
+                            .offset(y: elevated ? 5 : 4)
+                            .allowsHitTesting(false)
+                    }
             } else {
                 ZStack {
                     if let avatar {
@@ -84,25 +87,31 @@ struct BotHeaderAvatarView: View {
 
     @ViewBuilder
     private func customAvatarContent(_ avatar: BotAvatar, floating: Bool) -> some View {
-        if shouldAnimate, let clip = avatar.clip(for: activeKind) {
+        if let clip = avatar.clip(for: activeKind) {
             if case .video(let url) = clip.media {
-                BotAvatarVideoView(
-                    videoURL: url,
-                    posterImage: avatar.posterImage,
-                    loop: clip.loop,
-                    cacheKey: clip.cacheKey,
-                    floating: floating,
-                    onFinishedNonLooping: {
-                        if let presence, presence.kind == .done || presence.kind == .error {
-                            finishedTerminalPresence = presence
+                if shouldAnimate {
+                    BotAvatarVideoView(
+                        videoURL: url,
+                        posterImage: avatar.posterImage,
+                        loop: clip.loop,
+                        cacheKey: clip.cacheKey,
+                        floating: floating,
+                        onFinishedNonLooping: {
+                            if let presence, presence.kind == .done || presence.kind == .error {
+                                finishedTerminalPresence = presence
+                            }
                         }
-                    }
-                )
+                    )
+                } else if floating {
+                    Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFit()
+                } else {
+                    Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFill()
+                }
             } else {
-                BotAvatarLottiePlayer(
+                BotAvatarHeaderMediaView(
                     clip: clip,
                     posterImage: avatar.posterImage,
-                    size: size,
+                    shouldAnimate: shouldAnimate,
                     floating: floating,
                     onFinishedNonLooping: {
                         if let presence, presence.kind == .done || presence.kind == .error {
@@ -111,21 +120,10 @@ struct BotHeaderAvatarView: View {
                     }
                 )
             }
-        } else if let clip = avatar.clip(for: activeKind),
-            case .frames(let frames) = clip.media,
-            let still = frames.first?.image
-        {
-            if floating {
-                Image(decorative: still, scale: 1).resizable().scaledToFit()
-            } else {
-                Image(decorative: still, scale: 1).resizable().scaledToFill()
-            }
+        } else if floating {
+            Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFit()
         } else {
-            if floating {
-                Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFit()
-            } else {
-                Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFill()
-            }
+            Image(decorative: avatar.posterImage, scale: 1).resizable().scaledToFill()
         }
     }
 
@@ -194,104 +192,6 @@ struct BotHeaderAvatarView: View {
             .recordingVoice, .recordingVideo, .choosingSticker, .choosingGif,
             .uploading, .uploadingPhoto, .uploadingVideo, .uploadingFile, .done, .error:
             pulse = true
-        }
-    }
-}
-
-/// Lightweight ThorVG frame player for a single `bot-avatar` state clip, respecting `loop` and pausing off-screen.
-private struct BotAvatarLottiePlayer: View {
-    let clip: BotAvatar.StateClip
-    let posterImage: CGImage
-    let size: CGFloat
-    var floating: Bool = false
-    let onFinishedNonLooping: () -> Void
-
-    @State private var currentFrame: CGImage?
-    @Environment(\.displayScale) private var displayScale
-
-    var body: some View {
-        Group {
-            if let currentFrame {
-                if floating {
-                    Image(decorative: currentFrame, scale: displayScale).resizable().scaledToFit()
-                } else {
-                    Image(decorative: currentFrame, scale: displayScale).resizable().scaledToFill()
-                }
-            } else {
-                if floating {
-                    Image(decorative: posterImage, scale: 1).resizable().scaledToFit()
-                } else {
-                    Image(decorative: posterImage, scale: 1).resizable().scaledToFill()
-                }
-            }
-        }
-        .task(id: clip.cacheKey) {
-            switch clip.media {
-            case .video:
-                return
-            case .lottie(let animation):
-                let side = max(32, Int((size * displayScale).rounded()))
-                let frames = LottieFrames.shared(
-                    animation, key: clip.cacheKey, side: side, maxFPS: 30, highPriority: true)
-                let frameDelay = Duration.seconds(1.0 / max(1.0, frames.fps))
-                var index = 0
-                while !Task.isCancelled {
-                    if let image = await frames.imageAsync(index) {
-                        guard !Task.isCancelled else { return }
-                        currentFrame = image
-                    }
-                    if frames.count <= 1 {
-                        if !clip.loop { onFinishedNonLooping() }
-                        return
-                    }
-                    index += 1
-                    if index >= frames.count {
-                        if clip.loop {
-                            index = 0
-                        } else {
-                            onFinishedNonLooping()
-                            return
-                        }
-                    }
-                    do {
-                        try await Task.sleep(for: frameDelay)
-                    } catch {
-                        return
-                    }
-                }
-            case .frames(let frames):
-                guard !frames.isEmpty else { return }
-                var index = 0
-                while !Task.isCancelled {
-                    let frame = frames[index]
-                    currentFrame = frame.image
-                    if frames.count == 1 {
-                        if !clip.loop {
-                            do {
-                                try await Task.sleep(for: .seconds(1.8))
-                            } catch {
-                                return
-                            }
-                            onFinishedNonLooping()
-                        }
-                        return
-                    }
-                    do {
-                        try await Task.sleep(for: .seconds(frame.duration))
-                    } catch {
-                        return
-                    }
-                    index += 1
-                    if index >= frames.count {
-                        if clip.loop {
-                            index = 0
-                        } else {
-                            onFinishedNonLooping()
-                            return
-                        }
-                    }
-                }
-            }
         }
     }
 }

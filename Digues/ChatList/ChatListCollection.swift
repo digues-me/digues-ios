@@ -105,9 +105,19 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     private var showsEmptyFolderState = false
     private var canShowVerticalScrollIndicator = false
     private var suppressesVerticalScrollIndicator = false
+    private var isBotAvatarPlaybackSuspended = false
 
     var hasSwipedRow: Bool { !swipedRowIds.isEmpty }
     var showsVerticalScrollIndicator: Bool { isViewLoaded && collectionView.showsVerticalScrollIndicator }
+
+    func setBotAvatarPlaybackSuspended(_ suspended: Bool) {
+        guard isBotAvatarPlaybackSuspended != suspended else { return }
+        isBotAvatarPlaybackSuspended = suspended
+        guard isViewLoaded else { return }
+        for cell in collectionView.visibleCells {
+            (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(suspended)
+        }
+    }
 
     func setVerticalScrollIndicatorSuppressed(_ suppressed: Bool) {
         guard suppressesVerticalScrollIndicator != suppressed else { return }
@@ -202,6 +212,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
             row.chat.map { item in tagsProvider(item).compactMap { $0.color.map { UIColor($0.color(isDark: isDark)) } } } ?? []
         let mediaPreview = row.chat.flatMap { mediaPreviewProvider($0) }
         let nativePreview = row.chat.flatMap { nativePreviewProvider($0) }
+        cell.setBotAvatarPlaybackSuspended(isBotAvatarPlaybackSuspended)
         cell.configure(
             ModernChatRowCell.makeModel(
                 for: row,
@@ -570,6 +581,13 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     ) {
         // A prepared cell may have missed the post-apply refresh of its full-width separator.
         cell.setNeedsUpdateConfiguration()
+        (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(isBotAvatarPlaybackSuspended)
+    }
+
+    func collectionView(
+        _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath
+    ) {
+        (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(true)
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

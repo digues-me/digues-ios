@@ -159,6 +159,7 @@ struct BotAvatar: Sendable {
     let posterURL: URL?
     let flatURL: URL?
     let idleWebPURL: URL?
+    let idleLottieURL: URL?
     let states: [PresenceKind: StateClip]
     let estimatedDecodedBytes: Int
 
@@ -169,6 +170,7 @@ struct BotAvatar: Sendable {
         posterURL: URL?,
         flatURL: URL? = nil,
         idleWebPURL: URL? = nil,
+        idleLottieURL: URL? = nil,
         states: [PresenceKind: StateClip],
         estimatedDecodedBytes: Int
     ) {
@@ -178,6 +180,7 @@ struct BotAvatar: Sendable {
         self.posterURL = posterURL
         self.flatURL = flatURL
         self.idleWebPURL = idleWebPURL
+        self.idleLottieURL = idleLottieURL
         self.states = states
         self.estimatedDecodedBytes = estimatedDecodedBytes
     }
@@ -200,22 +203,26 @@ struct PersistedBotAvatarMeta: Codable, Sendable, Equatable {
     let presentation: BotAvatarManifest.Presentation
     let idleVideoFile: String?
     let idleWebPFile: String?
+    let idleLottieFile: String?
 
     nonisolated init(
         rev: Int,
         presentation: BotAvatarManifest.Presentation,
         idleVideoFile: String?,
-        idleWebPFile: String? = nil
+        idleWebPFile: String? = nil,
+        idleLottieFile: String? = nil
     ) {
         self.rev = rev
         self.presentation = presentation
         self.idleVideoFile = idleVideoFile
         self.idleWebPFile = idleWebPFile
+        self.idleLottieFile = idleLottieFile
     }
 }
 
 /// Validates and loads `.avatar.xdc` archives off the main actor.
 enum BotAvatarLoader {
+    nonisolated static let minWebPFrameDelay: TimeInterval = 1.0 / 60.0
     private nonisolated static let allowedPosterTypes: Set<String> = [
         "public.png",
         "org.webmproject.webp",
@@ -269,6 +276,7 @@ enum BotAvatarLoader {
                 posterURL: persisted.posterURL,
                 flatURL: persisted.flatURL,
                 idleWebPURL: persisted.idleWebPURL,
+                idleLottieURL: persisted.idleLottieURL,
                 states: parsed.states,
                 estimatedDecodedBytes: parsed.estimatedDecodedBytes
             )
@@ -574,7 +582,7 @@ enum BotAvatarLoader {
         archive: StickerPackArchive,
         manifest: BotAvatarManifest,
         destination: URL
-    ) -> (posterURL: URL?, flatURL: URL?, idleWebPURL: URL?) {
+    ) -> (posterURL: URL?, flatURL: URL?, idleWebPURL: URL?, idleLottieURL: URL?) {
         let fm = FileManager.default
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -583,27 +591,38 @@ enum BotAvatarLoader {
             let stagedPoster = staging.appendingPathComponent("poster.png")
             guard writePNG(posterImage, to: stagedPoster, maxSide: 180) else {
                 try? fm.removeItem(at: staging)
-                return (nil, nil, nil)
+                return (nil, nil, nil, nil)
             }
             var hasFlat = false
             if let flatImage {
                 hasFlat = writePNG(flatImage, to: staging.appendingPathComponent("flat.png"), maxSide: 240)
             }
             var idleWebPFile: String? = nil
-            if let idleSpec = manifest.states[.idle],
-                idleSpec.file.hasSuffix(".webp"),
-                let webpData = archive.read(idleSpec.file, limit: BotAvatarManifest.maxLottieBytes)
-            {
-                let stagedWebP = staging.appendingPathComponent("idle.webp")
-                if (try? webpData.write(to: stagedWebP, options: .atomic)) != nil {
-                    idleWebPFile = "idle.webp"
+            var idleLottieFile: String? = nil
+            if let idleSpec = manifest.states[.idle] {
+                if idleSpec.file.hasSuffix(".webp"),
+                    let webpData = archive.read(idleSpec.file, limit: BotAvatarManifest.maxLottieBytes)
+                {
+                    let stagedWebP = staging.appendingPathComponent("idle.webp")
+                    if (try? webpData.write(to: stagedWebP, options: .atomic)) != nil {
+                        idleWebPFile = "idle.webp"
+                    }
+                } else if idleSpec.file.hasSuffix(".tgs") || idleSpec.file.hasSuffix(".json"),
+                    let lottieData = archive.read(idleSpec.file, limit: BotAvatarManifest.maxLottieBytes)
+                {
+                    let filename = idleSpec.file.hasSuffix(".tgs") ? "idle.tgs" : "idle.json"
+                    let stagedLottie = staging.appendingPathComponent(filename)
+                    if (try? lottieData.write(to: stagedLottie, options: .atomic)) != nil {
+                        idleLottieFile = filename
+                    }
                 }
             }
             let meta = PersistedBotAvatarMeta(
                 rev: manifest.rev,
                 presentation: manifest.presentation,
                 idleVideoFile: nil,
-                idleWebPFile: idleWebPFile
+                idleWebPFile: idleWebPFile,
+                idleLottieFile: idleLottieFile
             )
             if let data = try? JSONEncoder().encode(meta) {
                 try? data.write(to: staging.appendingPathComponent("meta.json"), options: .atomic)
@@ -616,11 +635,12 @@ enum BotAvatarLoader {
             return (
                 destination.appendingPathComponent("poster.png"),
                 hasFlat ? destination.appendingPathComponent("flat.png") : nil,
-                idleWebPFile.map { destination.appendingPathComponent($0) }
+                idleWebPFile.map { destination.appendingPathComponent($0) },
+                idleLottieFile.map { destination.appendingPathComponent($0) }
             )
         } catch {
             try? fm.removeItem(at: staging)
-            return (nil, nil, nil)
+            return (nil, nil, nil, nil)
         }
     }
 
@@ -698,13 +718,13 @@ enum BotAvatarLoader {
         return frames
     }
 
-    private nonisolated static func frameDelay(from props: [CFString: Any]) -> TimeInterval {
+    nonisolated static func frameDelay(from props: [CFString: Any]) -> TimeInterval {
         if let webp = props[kCGImagePropertyWebPDictionary] as? [CFString: Any] {
             if let unclamped = webp[kCGImagePropertyWebPUnclampedDelayTime] as? Double, unclamped > 0 {
-                return min(max(unclamped, 0.04), 2.0)
+                return min(max(unclamped, minWebPFrameDelay), 2.0)
             }
             if let clamped = webp[kCGImagePropertyWebPDelayTime] as? Double, clamped > 0 {
-                return min(max(clamped, 0.04), 2.0)
+                return min(max(clamped, minWebPFrameDelay), 2.0)
             }
         }
         return 0.12

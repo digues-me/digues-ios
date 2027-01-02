@@ -133,6 +133,7 @@ private struct LottieFramesView: UIViewRepresentable {
 
     static func dismantleUIView(_ view: LottieFramesPlayer, coordinator: ()) {
         view.onFirstFrame = nil
+        view.onFinishedOnce = nil
         view.stop()
     }
 }
@@ -168,7 +169,12 @@ private struct LottieFramesView: UIViewRepresentable {
     }
 
     var onFirstFrame: (() -> Void)?
+    var onFirstFrameFailed: (() -> Void)?
+    var onFinishedOnce: (() -> Void)?
+    var displayClock: StickerDisplayClock = .shared
     private var notifiedKey = ""
+    private var finishedOnceKey = ""
+    private var isPaused = false
     private var playback = Playback.loop
     private var tier = Tier.chat
     private var animation: LottieSticker.Animation?
@@ -183,6 +189,7 @@ private struct LottieFramesView: UIViewRepresentable {
     /// Bumped whenever the sticker, its playback or its size changes, so a frame drawn for the old one is dropped.
     private var generation = 0
     private var registered = false
+    private var preloadFirstFrame = false
 
     /// Carries the flying stand-in's phase and frame over to a chat cell built after landing (consumed once per key).
     private static var handoffs: [String: (started: CFTimeInterval, shown: Int, contents: Any?, at: CFTimeInterval)] = [:]
@@ -269,26 +276,52 @@ private struct LottieFramesView: UIViewRepresentable {
 
     func show(
         _ animation: LottieSticker.Animation, key: String, playback: Playback, tier: Tier,
-        startingElapsed: CFTimeInterval? = nil
+        startingElapsed: CFTimeInterval? = nil, preloadFirstFrame: Bool = false
     ) {
         let contentChanged = key != self.key || animation.contentHash != self.animation?.contentHash
         guard contentChanged || playback != self.playback || tier != self.tier else { return }
-        stop()
+        suspendPlayback()
         if contentChanged {
             self.animation = animation
             self.key = key
             notifiedKey = ""
+            finishedOnceKey = ""
             frames = nil
             // Frame 0 drawn at another size, if any, so a reused view or a flight never starts empty.
             layer.contents = LottieFrames.poster(key)
+        } else if playback != self.playback {
+            finishedOnceKey = ""
         }
         self.playback = playback
         self.tier = tier
+        self.preloadFirstFrame = preloadFirstFrame
         pendingElapsed = startingElapsed
         started = CACurrentMediaTime()
-        pausedAt = nil
+        pausedAt = isPaused ? started : nil
         shown = -1
         start()
+    }
+
+    func setPaused(_ paused: Bool) {
+        guard paused != isPaused else { return }
+        isPaused = paused
+        if paused {
+            if pausedAt == nil { pausedAt = CACurrentMediaTime() }
+            if registered {
+                registered = false
+                displayClock.unregister(self)
+            }
+            pauseInFlightWork()
+        } else {
+            let now = CACurrentMediaTime()
+            if let pausedSince = pausedAt {
+                pausedAt = nil
+                if started > 0 {
+                    started += max(0, now - pausedSince)
+                }
+            }
+            start()
+        }
     }
 
     func refreshPowerTier() {
@@ -303,10 +336,26 @@ private struct LottieFramesView: UIViewRepresentable {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { stop() } else { start() }
+        if window == nil { suspendPlayback() } else { start() }
     }
 
     func stop() {
+        suspendPlayback()
+        animation = nil
+        key = ""
+        frames = nil
+        notifiedKey = ""
+        finishedOnceKey = ""
+        shown = -1
+        started = 0
+        pendingElapsed = nil
+        preloadFirstFrame = false
+        onFirstFrame = nil
+        onFirstFrameFailed = nil
+        onFinishedOnce = nil
+    }
+
+    private func suspendPlayback() {
         if tier == .chat, playback == .loop, !key.isEmpty, started > 0, shown >= 0, let frames {
             let reference = pausedAt ?? CACurrentMediaTime()
             let duration = Double(frames.count) / max(1, frames.fps)
@@ -315,7 +364,7 @@ private struct LottieFramesView: UIViewRepresentable {
         }
         if registered {
             registered = false
-            StickerDisplayClock.shared.unregister(self)
+            displayClock.unregister(self)
         }
         pausedAt = nil
         pauseInFlightWork()
@@ -354,7 +403,7 @@ private struct LottieFramesView: UIViewRepresentable {
             frames = LottieFrames.shared(animation, key: key, side: side, maxFPS: maxFPS, highPriority: tier.highPriority)
             let now = CACurrentMediaTime()
             started = now
-            pausedAt = nil
+            pausedAt = isPaused ? now : nil
             shown = -1
             if let elapsed = pendingElapsed {
                 pendingElapsed = nil
@@ -367,15 +416,63 @@ private struct LottieFramesView: UIViewRepresentable {
                 nextFrame = (0, first)
             }
         }
-        guard !registered, frames != nil else { return }
+        guard !isPaused, let frames else { return }
+        // Pre-decode/present frame 0 independently of display-clock visibility so alpha == 0 containers cannot deadlock.
+        if preloadFirstFrame, shown == -1 {
+            if let ready = nextFrame, ready.index == 0 {
+                nextFrame = nil
+                presentFirstFrame(ready.image, key: key, frames: frames)
+                return
+            }
+            requestFrame(0, from: frames)
+            return
+        }
+        registerOnClockIfNeeded()
+    }
+
+    private func registerOnClockIfNeeded() {
+        guard !isPaused, !registered, window != nil, frames != nil else { return }
         registered = true
         let now = CACurrentMediaTime()
-        if StickerDisplayClock.shared.register(self) {
+        if displayClock.register(self) {
             pausedAt = nil
             present(at: now)
         } else {
             pausedAt = now
         }
+    }
+
+    private func presentFirstFrame(_ image: CGImage, key: String, frames: LottieFrames) {
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.contents = image
+        CATransaction.commit()
+        shown = 0
+        let wasPreloading = preloadFirstFrame
+        preloadFirstFrame = false
+        if wasPreloading {
+            started = CACurrentMediaTime()
+        }
+        if notifiedKey != key {
+            notifiedKey = key
+            onFirstFrame?()
+        }
+        guard self.key == key, self.frames === frames else { return }
+        if playback == .still {
+            suspendPlayback()
+        } else if playback == .once, frames.count <= 1 {
+            suspendPlayback()
+            fireFinishedOnceIfNeeded()
+        } else {
+            prefetchNext(after: 0, frames: frames)
+            registerOnClockIfNeeded()
+        }
+    }
+
+    private func fireFinishedOnceIfNeeded() {
+        guard !key.isEmpty, finishedOnceKey != key else { return }
+        finishedOnceKey = key
+        onFinishedOnce?()
     }
 
     /// Called synchronously on the shared display link inside one batched `CATransaction`.
@@ -384,7 +481,9 @@ private struct LottieFramesView: UIViewRepresentable {
         let index = Self.frameIndex(elapsed: timestamp - started, fps: frames.fps, count: frames.count, playback: playback)
         if index == shown {
             if playback == .still || (playback == .once && index == frames.count - 1) {
-                stop()
+                let notifyOnce = playback == .once && index == frames.count - 1
+                suspendPlayback()
+                if notifyOnce { fireFinishedOnceIfNeeded() }
                 return
             }
             prefetchNext(after: index, frames: frames)
@@ -399,7 +498,9 @@ private struct LottieFramesView: UIViewRepresentable {
                 onFirstFrame?()
             }
             if playback == .still || (playback == .once && ready.index == frames.count - 1) {
-                stop()
+                let notifyOnce = playback == .once && ready.index == frames.count - 1
+                suspendPlayback()
+                if notifyOnce { fireFinishedOnceIfNeeded() }
                 return
             }
             prefetchNext(after: index, frames: frames)
@@ -432,22 +533,15 @@ private struct LottieFramesView: UIViewRepresentable {
         frames.decodeAsync(index, cancelToken: token) { [weak self] image in
             guard let self, generation == self.generation else { return }
             self.inFlightToken = nil
-            guard let image else { return }
+            guard let image else {
+                if self.preloadFirstFrame, self.shown == -1, index == 0 {
+                    self.preloadFirstFrame = false
+                    self.onFirstFrameFailed?()
+                }
+                return
+            }
             if self.shown == -1, index == 0 {
-                CATransaction.begin()
-                CATransaction.setDisableActions(true)
-                self.layer.contents = image
-                CATransaction.commit()
-                self.shown = 0
-                if self.notifiedKey != key {
-                    self.notifiedKey = key
-                    self.onFirstFrame?()
-                }
-                if self.playback == .still {
-                    self.stop()
-                } else {
-                    self.prefetchNext(after: 0, frames: frames)
-                }
+                self.presentFirstFrame(image, key: key, frames: frames)
             } else {
                 self.nextFrame = (index, image)
             }

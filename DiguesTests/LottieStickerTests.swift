@@ -293,4 +293,145 @@ struct LottieStickerTests {
         let parsed = try #require(LottieSticker.parseJSON(duplicateAssets))
         #expect(!parsed.json.contains("evil.png"))
     }
+
+    @Test(arguments: [
+        (128, true, 20 << 20),
+        (192, false, 20 << 20),
+        (160, false, 2 << 20),
+    ])
+    func lottieFramesSelectsHighPriorityAndAvatarPackBudget(
+        _ side: Int, _ highPriority: Bool, _ expectedBudget: Int
+    ) throws {
+        let json = try #require(LottieSticker.gunzip(Self.packed, limit: 1 << 20))
+        let animation = try #require(LottieSticker.parseJSON(json))
+        let frames = LottieFrames(
+            animation, key: "budget-\(side)-\(highPriority)", side: side, maxFPS: 60, highPriority: highPriority)
+        #expect(frames.packBudget == expectedBudget)
+        #expect(frames.fps == 60)
+    }
+
+    @Test func lottieFramesRetainsRendererAfterFrameZeroWhenHighPriority() async throws {
+        let json = try #require(LottieSticker.gunzip(Self.redSquare, limit: 1 << 20))
+        let animation = try #require(LottieSticker.parseJSON(json))
+
+        let highPriority = LottieFrames(
+            animation, key: "retain-\(UUID().uuidString)", side: 128, maxFPS: 60, highPriority: true)
+        #expect(highPriority.count > 1)
+        let frame0 = await highPriority.imageAsync(0)
+        #expect(frame0 != nil)
+        #expect(await highPriority.hasActiveRendererForTesting())
+
+        let lowPriority = LottieFrames(
+            animation, key: "release-\(UUID().uuidString)", side: 128, maxFPS: 30, highPriority: false)
+        let lowFrame0 = await lowPriority.imageAsync(0)
+        #expect(lowFrame0 != nil)
+        #expect(!(await lowPriority.hasActiveRendererForTesting()))
+    }
+
+    private static func waitForSignal(_ stream: AsyncStream<Void>, timeout: Duration = .seconds(3)) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                var iter = stream.makeAsyncIterator()
+                return await iter.next() != nil
+            }
+            group.addTask {
+                do {
+                    try await Task.sleep(for: timeout)
+                } catch {
+                    return false
+                }
+                return false
+            }
+            let result = await group.next() ?? false
+            group.cancelAll()
+            return result
+        }
+    }
+
+    @Test func preloadFirstFrameFiresAtZeroAlphaAndReplaysAfterStopReuse() async throws {
+        let json = try #require(LottieSticker.gunzip(Self.redSquare, limit: 1 << 20))
+        let animation = try #require(LottieSticker.parseJSON(json))
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+        window.isHidden = false
+        let container = UIView(frame: CGRect(x: 0, y: 0, width: 80, height: 80))
+        container.alpha = 0
+        window.addSubview(container)
+
+        let player = LottieFramesPlayer(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+        player.alpha = 0
+        container.addSubview(player)
+        defer {
+            player.stop()
+            container.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        let key = "preload-zero-alpha-\(UUID().uuidString)"
+        let (stream1, cont1) = AsyncStream<Void>.makeStream()
+        player.onFirstFrame = {
+            container.alpha = 1
+            player.alpha = 1
+            cont1.yield()
+            cont1.finish()
+        }
+        player.show(animation, key: key, playback: .loop, tier: .chat, preloadFirstFrame: true)
+        #expect(await Self.waitForSignal(stream1))
+        #expect(container.alpha == 1)
+        #expect(player.alpha == 1)
+        #expect(player.layer.contents != nil)
+
+        // Recycled cell calls stop() and later calls show() with the same key: must not early-return.
+        player.stop()
+        player.alpha = 0
+        let (stream2, cont2) = AsyncStream<Void>.makeStream()
+        player.onFirstFrame = {
+            player.alpha = 1
+            cont2.yield()
+            cont2.finish()
+        }
+        player.show(animation, key: key, playback: .loop, tier: .chat, preloadFirstFrame: true)
+        #expect(await Self.waitForSignal(stream2))
+        #expect(player.alpha == 1)
+    }
+
+    @Test func displayClockStopsLinkAfterOncePlayerUnregistersDuringTick() async throws {
+        let twoFrameJSON = Data(
+            ##"{"v":"5.7.4","fr":60,"ip":0,"op":2,"w":64,"h":64,"nm":"two","ddd":0,"assets":[],"layers":[{"ddd":0,"ind":1,"ty":1,"nm":"r","sr":1,"ks":{"o":{"a":0,"k":100},"r":{"a":0,"k":0},"p":{"a":0,"k":[32,32,0]},"a":{"a":0,"k":[32,32,0]},"s":{"a":0,"k":[100,100,100]}},"ao":0,"sw":64,"sh":64,"sc":"#ff0000","ip":0,"op":2,"st":0}]}"##
+                .utf8)
+        let animation = try #require(LottieSticker.parseJSON(twoFrameJSON))
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 200, height: 200)
+        window.isHidden = false
+
+        let clock = StickerDisplayClock()
+        let player = LottieFramesPlayer(frame: CGRect(x: 0, y: 0, width: 64, height: 64))
+        player.displayClock = clock
+        window.addSubview(player)
+        defer {
+            player.stop()
+            player.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        let (finishedStream, finishedCont) = AsyncStream<Void>.makeStream()
+        player.onFinishedOnce = {
+            finishedCont.yield()
+            finishedCont.finish()
+        }
+        player.show(
+            animation,
+            key: "once-clock-stop-\(UUID().uuidString)",
+            playback: .once,
+            tier: .chat,
+            preloadFirstFrame: true
+        )
+        #expect(await Self.waitForSignal(finishedStream))
+        // Once `tick()` unwinds after `.once` calls `unregister`, the CADisplayLink must stop.
+        #expect(!clock.hasActiveLinkForTesting)
+    }
 }

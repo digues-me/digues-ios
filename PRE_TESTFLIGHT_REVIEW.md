@@ -29,7 +29,7 @@ Run this workflow before uploading an iOS TestFlight build to external testers, 
 
 - **Feature-by-feature verdict**: review every feature and commit in `<last-tf>..origin/main` for logic bugs, edge cases, UI flicker/layout shift, retain cycles, and cell-reuse glitches.
 - **Clean-checkout buildability**: verify committed code compiles from a clean clone (no references to untracked files or deleted symbols).
-- **`AGENTS.md` compliance**: licensing headers and root `NOTICE` provenance (including vendored binaries), no other messenger names in app code/comments/strings, `Shared/Localizable.xcstrings` coverage in all 16 languages, `DiguesTypography` / Dynamic Type, `internal` access in app target, and `Shared/` cross-platform safety.
+- **`AGENTS.md` compliance**: licensing headers and root `NOTICE` provenance (including vendored binaries), no other messenger names in app code/comments/strings, `Shared/Localizable.xcstrings` coverage in all 25 languages, `DiguesTypography` / Dynamic Type, `internal` access in app target, and `Shared/` cross-platform safety.
 - **Code health & security cross-check**: dead code, unused state/helpers, duplicated parsers or logic across `Digues/` and `Shared/` (`DiguesMac/` is frozen), plus an independent security pass over the critical surfaces above.
 
 ### Required report format from each reviewer

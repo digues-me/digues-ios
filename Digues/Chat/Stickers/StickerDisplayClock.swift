@@ -20,8 +20,11 @@ import UIKit
     private var activeRange: CAFrameRateRange?
     private var appActive = true
     private var isTicking = false
+    private var pendingLinkUpdate = false
     private var lastVisibilityCheck: CFTimeInterval = 0
     private var needsVisibilityCheck = false
+
+    var hasActiveLinkForTesting: Bool { link != nil }
 
     /// Pure target frame rate range for the active players' requested rates.
     nonisolated static func frameRateRange(maxRequestedFPS: Double, anyVisible: Bool = true) -> CAFrameRateRange {
@@ -41,7 +44,7 @@ import UIKit
         forced || !anyVisible || elapsedSinceLastCheck >= 0.1
     }
 
-    override private init() {
+    override init() {
         super.init()
         let center = NotificationCenter.default
         center.addObserver(
@@ -68,13 +71,21 @@ import UIKit
             entry.visible = visible
             entries[id] = entry
         }
-        if !isTicking { updateLink() }
+        if isTicking {
+            pendingLinkUpdate = true
+        } else {
+            updateLink()
+        }
         return visible
     }
 
     func unregister(_ player: LottieFramesPlayer) {
         entries.removeValue(forKey: ObjectIdentifier(player))
-        if !isTicking { updateLink() }
+        if isTicking {
+            pendingLinkUpdate = true
+        } else {
+            updateLink()
+        }
     }
 
     /// Prompts an immediate visibility pass (e.g. from scroll) so stickers entering the viewport resume on the next vsync.
@@ -121,7 +132,11 @@ import UIKit
         for entry in entries.values {
             entry.player?.refreshPowerTier()
         }
-        if !isTicking { updateLink() }
+        if isTicking {
+            pendingLinkUpdate = true
+        } else {
+            updateLink()
+        }
     }
 
     private func updateLink() {
@@ -163,7 +178,10 @@ import UIKit
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-        let timestamp = link.targetTimestamp
+        step(at: link.targetTimestamp)
+    }
+
+    func step(at timestamp: CFTimeInterval) {
         let anyCurrentlyVisible = entries.values.contains { $0.visible && $0.player != nil }
         let checkVisibility = Self.shouldCheckVisibility(
             elapsedSinceLastCheck: timestamp - lastVisibilityCheck,
@@ -176,6 +194,7 @@ import UIKit
 
         var needsLinkUpdate = false
         isTicking = true
+        pendingLinkUpdate = false
 
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -202,7 +221,8 @@ import UIKit
         CATransaction.commit()
 
         isTicking = false
-        if needsLinkUpdate {
+        if needsLinkUpdate || pendingLinkUpdate {
+            pendingLinkUpdate = false
             updateLink()
         }
     }

@@ -29,24 +29,60 @@ import UIKit
     }
 }
 
-/// Bounds concurrent `AVQueuePlayer` instances in the chat list to at most 3 active hardware decode sessions.
+/// Bounds concurrent active bot-avatar players in the chat list to at most 3 sessions
+/// and promotes waiting players when a slot frees.
 @MainActor final class BotAvatarListPlaybackPool {
     static let shared = BotAvatarListPlaybackPool()
 
     private static let maxActivePlayers = 3
+    private struct Waiter {
+        let id: ObjectIdentifier
+        let isEligible: (() -> Bool)?
+        let promote: () -> Void
+    }
+
     private var activeIds: [ObjectIdentifier] = []
+    private var waiters: [Waiter] = []
 
     private init() {}
 
-    func acquire(id: ObjectIdentifier) -> Bool {
-        if activeIds.contains(id) { return true }
-        guard activeIds.count < Self.maxActivePlayers else { return false }
-        activeIds.append(id)
-        return true
+    func acquire(
+        id: ObjectIdentifier,
+        onAvailable: (() -> Void)? = nil,
+        isEligible: (() -> Bool)? = nil
+    ) -> Bool {
+        if activeIds.contains(id) {
+            waiters.removeAll { $0.id == id }
+            return true
+        }
+        if activeIds.count < Self.maxActivePlayers {
+            waiters.removeAll { $0.id == id }
+            activeIds.append(id)
+            return true
+        }
+        if let onAvailable {
+            waiters.removeAll { $0.id == id }
+            waiters.append(Waiter(id: id, isEligible: isEligible, promote: onAvailable))
+        }
+        return false
     }
 
     func release(id: ObjectIdentifier) {
+        waiters.removeAll { $0.id == id }
+        let previousCount = activeIds.count
         activeIds.removeAll { $0 == id }
+        guard activeIds.count < previousCount else { return }
+        promoteWaitersIfPossible()
+    }
+
+    private func promoteWaitersIfPossible() {
+        while activeIds.count < Self.maxActivePlayers, !waiters.isEmpty {
+            let next = waiters.removeFirst()
+            if let isEligible = next.isEligible, !isEligible() {
+                continue
+            }
+            next.promote()
+        }
     }
 }
 
@@ -421,24 +457,612 @@ struct BotAvatarVideoView: UIViewRepresentable {
     }
 }
 
-/// Pure UIKit idle player for chat-list rows supporting both HEVC+Alpha `.mov` (`AVQueuePlayer`) and animated `.webp`.
+/// Pure, drift-free elapsed-time frame timeline for animated WebP clips.
+struct WebPPlaybackTimeline: Sendable {
+    let frameDurations: [TimeInterval]
+    let cumulativeEndTimes: [TimeInterval]
+    let totalDuration: TimeInterval
+
+    nonisolated init(durations: [TimeInterval]) {
+        let clamped = durations.map { max($0, BotAvatarLoader.minWebPFrameDelay) }
+        self.frameDurations = clamped
+        var cumulative: [TimeInterval] = []
+        cumulative.reserveCapacity(clamped.count)
+        var sum: TimeInterval = 0
+        for duration in clamped {
+            sum += duration
+            cumulative.append(sum)
+        }
+        self.cumulativeEndTimes = cumulative
+        self.totalDuration = sum
+    }
+
+    nonisolated func frameIndex(elapsed: TimeInterval, loop: Bool) -> (index: Int, finished: Bool) {
+        guard !frameDurations.isEmpty else { return (0, !loop) }
+        let clampedElapsed = max(0, elapsed)
+        if frameDurations.count == 1 {
+            return (0, !loop && clampedElapsed >= 1.8)
+        }
+        guard totalDuration > 0 else { return (0, !loop) }
+        if !loop && clampedElapsed >= totalDuration {
+            return (frameDurations.count - 1, true)
+        }
+        let phase = loop ? clampedElapsed.truncatingRemainder(dividingBy: totalDuration) : clampedElapsed
+        for (index, endTime) in cumulativeEndTimes.enumerated() where phase < endTime {
+            return (index, false)
+        }
+        return (frameDurations.count - 1, !loop)
+    }
+}
+
+/// Single shared 60 fps `CADisplayLink` clock driving animated WebP bot-avatar layers in one `CATransaction` per vsync.
+@MainActor final class BotAvatarWebPDisplayClock: NSObject {
+    static let shared = BotAvatarWebPDisplayClock()
+
+    private final class Entry {
+        weak var animator: BotAvatarWebPAnimator?
+        init(_ animator: BotAvatarWebPAnimator) { self.animator = animator }
+    }
+
+    private var entries: [ObjectIdentifier: Entry] = [:]
+    private var link: CADisplayLink?
+    private var appActive = true
+
+    override private init() {
+        super.init()
+        let center = NotificationCenter.default
+        center.addObserver(
+            self, selector: #selector(handleResignActive), name: UIApplication.willResignActiveNotification, object: nil)
+        center.addObserver(
+            self, selector: #selector(handleBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    func register(_ animator: BotAvatarWebPAnimator) {
+        entries[ObjectIdentifier(animator)] = Entry(animator)
+        updateLink()
+    }
+
+    func unregister(_ animator: BotAvatarWebPAnimator) {
+        entries.removeValue(forKey: ObjectIdentifier(animator))
+        updateLink()
+    }
+
+    @objc private func handleResignActive() {
+        appActive = false
+        stopLink()
+    }
+
+    @objc private func handleBecomeActive() {
+        appActive = true
+        updateLink()
+    }
+
+    private func updateLink() {
+        entries = entries.filter { $0.value.animator != nil }
+        guard appActive, !entries.isEmpty else {
+            stopLink()
+            return
+        }
+        guard link == nil else { return }
+        let displayLink = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        displayLink.add(to: .main, forMode: .common)
+        link = displayLink
+    }
+
+    private func stopLink() {
+        link?.invalidate()
+        link = nil
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+        let timestamp = link.targetTimestamp
+        var hasDead = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        for entry in Array(entries.values) {
+            guard let animator = entry.animator else {
+                hasDead = true
+                continue
+            }
+            animator.present(at: timestamp)
+        }
+        CATransaction.commit()
+        if hasDead { updateLink() }
+    }
+}
+
+/// Drives direct `CALayer.contents` swaps for an animated WebP clip on `BotAvatarWebPDisplayClock`.
+@MainActor final class BotAvatarWebPAnimator {
+    private weak var layer: CALayer?
+    private var frames: [BotAvatar.AnimatedFrame] = []
+    private var timeline = WebPPlaybackTimeline(durations: [])
+    private var loop = true
+    private var started: CFTimeInterval = 0
+    private var pausedAt: CFTimeInterval?
+    private var shown = -1
+    private var finished = false
+    private var isPaused = false
+    private var onFinished: (() -> Void)?
+
+    init(layer: CALayer) {
+        self.layer = layer
+    }
+
+    isolated deinit {
+        BotAvatarWebPDisplayClock.shared.unregister(self)
+    }
+
+    var isActive: Bool { !frames.isEmpty }
+
+    func start(frames: [BotAvatar.AnimatedFrame], loop: Bool, paused: Bool = false, onFinished: (() -> Void)? = nil) {
+        stop()
+        guard !frames.isEmpty else { return }
+        self.frames = frames
+        self.timeline = WebPPlaybackTimeline(durations: frames.map(\.duration))
+        self.loop = loop
+        self.onFinished = onFinished
+        self.finished = false
+        self.isPaused = paused
+        let now = CACurrentMediaTime()
+        self.started = now
+        self.pausedAt = paused ? now : nil
+        self.shown = 0
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer?.contents = frames[0].image
+        CATransaction.commit()
+        if !paused, frames.count > 1 || !loop {
+            BotAvatarWebPDisplayClock.shared.register(self)
+        }
+    }
+
+    func setPaused(_ paused: Bool) {
+        guard !frames.isEmpty, paused != isPaused else { return }
+        isPaused = paused
+        if paused {
+            if pausedAt == nil { pausedAt = CACurrentMediaTime() }
+            BotAvatarWebPDisplayClock.shared.unregister(self)
+        } else {
+            let now = CACurrentMediaTime()
+            if let pausedSince = pausedAt {
+                pausedAt = nil
+                started += max(0, now - pausedSince)
+            }
+            if !finished, frames.count > 1 || !loop {
+                BotAvatarWebPDisplayClock.shared.register(self)
+                present(at: now)
+            }
+        }
+    }
+
+    func stop() {
+        BotAvatarWebPDisplayClock.shared.unregister(self)
+        frames = []
+        timeline = WebPPlaybackTimeline(durations: [])
+        onFinished = nil
+        pausedAt = nil
+        shown = -1
+        finished = false
+        isPaused = false
+    }
+
+    func present(at timestamp: CFTimeInterval) {
+        guard !isPaused, !frames.isEmpty else { return }
+        let elapsed = max(0, timestamp - started)
+        let (index, didFinish) = timeline.frameIndex(elapsed: elapsed, loop: loop)
+        if index != shown, frames.indices.contains(index) {
+            layer?.contents = frames[index].image
+            shown = index
+        }
+        if didFinish, !finished {
+            finished = true
+            BotAvatarWebPDisplayClock.shared.unregister(self)
+            onFinished?()
+        }
+    }
+}
+
+/// Pure UIKit 2-deck A/B player for Lottie (`.tgs`/`.json`) and animated WebP bot avatars in chat headers and profiles.
+/// Runs at native 60 fps on `StickerDisplayClock` / `BotAvatarWebPDisplayClock`, keeps `posterImage` underneath until
+/// frame 0 is ready, pauses/resumes cleanly without tearing down on `shouldAnimate` toggles, and applies dwell/crossfade
+/// matching `BotAvatarHeaderVideoUIView`.
+@MainActor final class BotAvatarHeaderMediaUIView: UIView {
+    private struct ClipIdentity: Equatable {
+        let cacheKey: String
+        let loop: Bool
+    }
+
+    private struct PendingRequest {
+        let clip: BotAvatar.StateClip
+    }
+
+    @MainActor private final class Deck {
+        let container = UIView()
+        let lottiePlayer = LottieFramesPlayer()
+        let webpLayer = CALayer()
+        let webpAnimator: BotAvatarWebPAnimator
+
+        init() {
+            container.backgroundColor = .clear
+            container.isOpaque = false
+            container.isUserInteractionEnabled = false
+            container.alpha = 0
+
+            lottiePlayer.backgroundColor = .clear
+            lottiePlayer.isOpaque = false
+            lottiePlayer.isHidden = true
+            container.addSubview(lottiePlayer)
+
+            webpLayer.backgroundColor = UIColor.clear.cgColor
+            webpLayer.isOpaque = false
+            webpLayer.isHidden = true
+            container.layer.addSublayer(webpLayer)
+
+            webpAnimator = BotAvatarWebPAnimator(layer: webpLayer)
+        }
+
+        func layout(in bounds: CGRect) {
+            container.frame = bounds
+            lottiePlayer.frame = bounds
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            webpLayer.frame = bounds
+            CATransaction.commit()
+        }
+
+        func setFloating(_ floating: Bool) {
+            let gravity: CALayerContentsGravity = floating ? .resizeAspect : .resizeAspectFill
+            lottiePlayer.layer.contentsGravity = gravity
+            webpLayer.contentsGravity = gravity
+        }
+
+        func setPaused(_ paused: Bool) {
+            if !lottiePlayer.isHidden {
+                lottiePlayer.setPaused(paused)
+            }
+            if !webpLayer.isHidden {
+                webpAnimator.setPaused(paused)
+            }
+        }
+
+        func clear() {
+            lottiePlayer.onFirstFrame = nil
+            lottiePlayer.onFinishedOnce = nil
+            lottiePlayer.stop()
+            lottiePlayer.isHidden = true
+            webpAnimator.stop()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            webpLayer.contents = nil
+            webpLayer.isHidden = true
+            CATransaction.commit()
+        }
+    }
+
+    private let posterImageView = UIImageView()
+    private let deckA = Deck()
+    private let deckB = Deck()
+
+    private var activeIsA = true
+    private var hasRevealedActiveDeck = false
+    private var currentClip: BotAvatar.StateClip?
+    private var currentIdentity: ClipIdentity?
+    private var isFloating = false
+    private var shouldAnimate = true
+    private var transitionGeneration = 0
+    private var lastClipStartedAt: ContinuousClock.Instant?
+    private var pendingRequest: PendingRequest?
+    private var dwellTask: Task<Void, Never>?
+    private var onFinishedNonLooping: (() -> Void)?
+
+    var minimumDwellDuration: Duration = .milliseconds(950)
+    var currentClipCacheKeyForTesting: String? { currentIdentity?.cacheKey }
+    var currentClipLoopForTesting: Bool? { currentIdentity?.loop }
+    var hasPendingDwellForTesting: Bool { pendingRequest != nil || dwellTask != nil }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        backgroundColor = .clear
+        isOpaque = false
+        isUserInteractionEnabled = false
+
+        posterImageView.contentMode = .scaleAspectFill
+        posterImageView.backgroundColor = .clear
+        posterImageView.isOpaque = false
+        addSubview(posterImageView)
+
+        addSubview(deckA.container)
+        addSubview(deckB.container)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    isolated deinit {
+        dwellTask?.cancel()
+        deckA.clear()
+        deckB.clear()
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        posterImageView.frame = bounds
+        deckA.layout(in: bounds)
+        deckB.layout(in: bounds)
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        updatePlaybackState()
+    }
+
+    func configure(
+        clip: BotAvatar.StateClip,
+        posterImage: CGImage,
+        shouldAnimate: Bool,
+        floating: Bool,
+        onFinishedNonLooping: @escaping () -> Void
+    ) {
+        self.onFinishedNonLooping = onFinishedNonLooping
+        self.isFloating = floating
+        self.shouldAnimate = shouldAnimate
+        posterImageView.image = UIImage(cgImage: posterImage)
+        posterImageView.contentMode = floating ? .scaleAspectFit : .scaleAspectFill
+        deckA.setFloating(floating)
+        deckB.setFloating(floating)
+
+        let identity = ClipIdentity(cacheKey: clip.cacheKey, loop: clip.loop)
+        if identity == currentIdentity {
+            dwellTask?.cancel()
+            dwellTask = nil
+            pendingRequest = nil
+            updatePlaybackState()
+            return
+        }
+
+        // Terminal clips (`done`/`error`, loop == false) play immediately; rapid looping bursts wait for min dwell.
+        if clip.loop, shouldAnimate, let started = lastClipStartedAt, currentIdentity != nil {
+            let elapsed = ContinuousClock.now - started
+            if elapsed < minimumDwellDuration {
+                pendingRequest = PendingRequest(clip: clip)
+                scheduleDwellFlush(remaining: minimumDwellDuration - elapsed)
+                return
+            }
+        }
+
+        dwellTask?.cancel()
+        dwellTask = nil
+        pendingRequest = nil
+        currentClip = clip
+        currentIdentity = identity
+        startClip(clip)
+    }
+
+    func tearDown() {
+        dwellTask?.cancel()
+        dwellTask = nil
+        pendingRequest = nil
+        onFinishedNonLooping = nil
+        transitionGeneration += 1
+        hasRevealedActiveDeck = false
+        currentClip = nil
+        currentIdentity = nil
+        deckA.clear()
+        deckB.clear()
+        deckA.container.alpha = 0
+        deckB.container.alpha = 0
+        posterImageView.isHidden = false
+    }
+
+    private func deck(forIsA isA: Bool) -> Deck { isA ? deckA : deckB }
+
+    private func scheduleDwellFlush(remaining: Duration) {
+        guard dwellTask == nil else { return }
+        dwellTask = Task { @MainActor [weak self] in
+            do {
+                try await Task.sleep(for: remaining)
+            } catch {
+                return
+            }
+            guard let self else { return }
+            self.dwellTask = nil
+            guard let next = self.pendingRequest else { return }
+            self.pendingRequest = nil
+            let nextIdentity = ClipIdentity(cacheKey: next.clip.cacheKey, loop: next.clip.loop)
+            guard nextIdentity != self.currentIdentity else { return }
+            self.currentClip = next.clip
+            self.currentIdentity = nextIdentity
+            self.startClip(next.clip)
+        }
+    }
+
+    private func startClip(_ clip: BotAvatar.StateClip) {
+        transitionGeneration += 1
+        let gen = transitionGeneration
+
+        guard window != nil else {
+            hasRevealedActiveDeck = false
+            deck(forIsA: activeIsA).setPaused(true)
+            return
+        }
+
+        let incomingIsA = !activeIsA
+        let outgoingIsA = activeIsA
+        let incoming = deck(forIsA: incomingIsA)
+
+        incoming.clear()
+        incoming.setFloating(isFloating)
+        incoming.container.alpha = 0
+        bringSubviewToFront(incoming.container)
+
+        switch clip.media {
+        case .video:
+            return
+        case .lottie(let animation):
+            incoming.lottiePlayer.isHidden = false
+            incoming.lottiePlayer.setPaused(!shouldAnimate)
+            incoming.lottiePlayer.onFirstFrame = { [weak self] in
+                guard let self, self.transitionGeneration == gen else { return }
+                self.revealDeck(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA, gen: gen)
+            }
+            incoming.lottiePlayer.onFinishedOnce = { [weak self] in
+                guard let self, self.transitionGeneration == gen else { return }
+                self.onFinishedNonLooping?()
+            }
+            incoming.lottiePlayer.show(
+                animation,
+                key: clip.cacheKey,
+                playback: clip.loop ? .loop : .once,
+                tier: .chat,
+                preloadFirstFrame: true
+            )
+            if !shouldAnimate {
+                // Keep poster visible while paused before first frame has rendered.
+                hasRevealedActiveDeck = false
+            }
+        case .frames(let frames):
+            incoming.webpLayer.isHidden = false
+            incoming.webpAnimator.start(frames: frames, loop: clip.loop, paused: !shouldAnimate) { [weak self] in
+                guard let self, self.transitionGeneration == gen else { return }
+                self.onFinishedNonLooping?()
+            }
+            revealDeck(incomingIsA: incomingIsA, outgoingIsA: outgoingIsA, gen: gen)
+        }
+    }
+
+    private func revealDeck(incomingIsA: Bool, outgoingIsA: Bool, gen: Int) {
+        guard window != nil else {
+            hasRevealedActiveDeck = false
+            deck(forIsA: incomingIsA).setPaused(true)
+            return
+        }
+
+        activeIsA = incomingIsA
+        hasRevealedActiveDeck = true
+        lastClipStartedAt = ContinuousClock.now
+
+        let incoming = deck(forIsA: incomingIsA)
+        let outgoing = deck(forIsA: outgoingIsA)
+        let wasShowingPoster = !posterImageView.isHidden
+
+        if wasShowingPoster, isFloating {
+            incoming.container.alpha = 1
+            outgoing.container.alpha = 0
+            posterImageView.isHidden = true
+            finishTransition(outgoingIsA: outgoingIsA)
+            return
+        }
+
+        let simultaneousFade = isFloating
+        let duration: TimeInterval = simultaneousFade ? 0.14 : 0.25
+        UIView.animate(
+            withDuration: duration,
+            delay: 0,
+            options: [.curveEaseInOut, .allowUserInteraction, .beginFromCurrentState]
+        ) {
+            incoming.container.alpha = 1
+            if simultaneousFade {
+                outgoing.container.alpha = 0
+            }
+        } completion: { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.transitionGeneration == gen else { return }
+                self.posterImageView.isHidden = true
+                self.finishTransition(outgoingIsA: outgoingIsA)
+            }
+        }
+        if !wasShowingPoster {
+            posterImageView.isHidden = true
+        }
+    }
+
+    private func finishTransition(outgoingIsA: Bool) {
+        let outgoing = deck(forIsA: outgoingIsA)
+        outgoing.container.alpha = 0
+        outgoing.clear()
+    }
+
+    private func updatePlaybackState() {
+        let active = deck(forIsA: activeIsA)
+        guard window != nil, shouldAnimate else {
+            active.setPaused(true)
+            return
+        }
+        if hasRevealedActiveDeck {
+            active.setPaused(false)
+        } else if let clip = currentClip {
+            startClip(clip)
+        }
+    }
+}
+
+/// Thin `UIViewRepresentable` host for `BotAvatarHeaderMediaUIView`.
+struct BotAvatarHeaderMediaView: UIViewRepresentable {
+    let clip: BotAvatar.StateClip
+    let posterImage: CGImage
+    let shouldAnimate: Bool
+    let floating: Bool
+    let onFinishedNonLooping: () -> Void
+
+    func makeUIView(context: Context) -> BotAvatarHeaderMediaUIView {
+        BotAvatarHeaderMediaUIView()
+    }
+
+    func updateUIView(_ uiView: BotAvatarHeaderMediaUIView, context: Context) {
+        uiView.configure(
+            clip: clip,
+            posterImage: posterImage,
+            shouldAnimate: shouldAnimate,
+            floating: floating,
+            onFinishedNonLooping: onFinishedNonLooping
+        )
+    }
+
+    static func dismantleUIView(_ uiView: BotAvatarHeaderMediaUIView, coordinator: ()) {
+        uiView.tearDown()
+    }
+}
+
+/// Pure UIKit idle player for chat-list rows supporting HEVC+Alpha `.mov` (`AVQueuePlayer`),
+/// Lottie `.tgs`/`.json` (`LottieFramesPlayer` at 60 fps), and animated `.webp` (`CADisplayLink`).
 /// Always shows `poster.png` underneath on frame 0 and respects `BotAvatarListPlaybackPool` (max 3 active rows).
 @MainActor final class BotAvatarListIdleUIView: UIView {
     /// Optical scale boost so transparent floating silhouettes match the visual weight of 60pt circular avatars.
     private static let floatingOpticalScale: CGFloat = 1.16
     private static var decodedWebPCache: [URL: [BotAvatar.AnimatedFrame]] = [:]
     private static var decodedWebPOrder: [URL] = []
+    private static var memoryWarningObserver: NSObjectProtocol?
 
     private let posterImageView = UIImageView()
     private let playerLayer = AVPlayerLayer()
+    private let lottiePlayer = LottieFramesPlayer()
+    private let webpLayer = CALayer()
+    private lazy var webpAnimator = BotAvatarWebPAnimator(layer: webpLayer)
     private var queuePlayer: AVQueuePlayer?
     private var looper: AVPlayerLooper?
+    private var lottieLoadTask: Task<Void, Never>?
+    private var lottieGeneration = 0
+    private var isLottieStarted = false
     private var webpTask: Task<Void, Never>?
     private var webpGeneration = 0
     private var basePosterImage: UIImage?
     private var currentVideoURL: URL?
+    private var currentLottieURL: URL?
     private var currentWebPURL: URL?
     private var isFloating = true
+    var isPlaybackSuspended = false {
+        didSet {
+            guard isPlaybackSuspended != oldValue else { return }
+            if isPlaybackSuspended {
+                tearDownPlayer()
+            } else {
+                startIfAllowed()
+            }
+        }
+    }
     private var readyObservation: NSKeyValueObservation?
     private var policyObservers: [NSObjectProtocol] = []
     private var poolId: ObjectIdentifier { ObjectIdentifier(self) }
@@ -459,6 +1083,17 @@ struct BotAvatarVideoView: UIViewRepresentable {
         playerLayer.opacity = 0
         layer.addSublayer(playerLayer)
 
+        lottiePlayer.backgroundColor = .clear
+        lottiePlayer.isOpaque = false
+        lottiePlayer.alpha = 0
+        addSubview(lottiePlayer)
+
+        webpLayer.contentsGravity = .resizeAspectFill
+        webpLayer.backgroundColor = UIColor.clear.cgColor
+        webpLayer.isOpaque = false
+        webpLayer.opacity = 0
+        layer.addSublayer(webpLayer)
+
         installPolicyObservers()
     }
 
@@ -470,7 +1105,11 @@ struct BotAvatarVideoView: UIViewRepresentable {
     isolated deinit {
         readyObservation?.invalidate()
         looper?.disableLooping()
+        lottieLoadTask?.cancel()
+        lottiePlayer.stop()
         webpTask?.cancel()
+        webpAnimator.stop()
+        BotAvatarListPlaybackPool.shared.release(id: ObjectIdentifier(self))
         for obs in policyObservers { NotificationCenter.default.removeObserver(obs) }
     }
 
@@ -478,9 +1117,11 @@ struct BotAvatarVideoView: UIViewRepresentable {
         super.layoutSubviews()
         let contentFrame = effectiveMediaFrame(for: bounds)
         posterImageView.frame = contentFrame
+        lottiePlayer.frame = contentFrame
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         playerLayer.frame = contentFrame
+        webpLayer.frame = contentFrame
         CATransaction.commit()
     }
 
@@ -499,23 +1140,31 @@ struct BotAvatarVideoView: UIViewRepresentable {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil {
+        if window == nil || isPlaybackSuspended {
             tearDownPlayer()
         } else {
             startIfAllowed()
         }
     }
 
-    func configure(posterImage: UIImage?, videoURL: URL?, idleWebPURL: URL? = nil, floating: Bool) {
+    func configure(
+        posterImage: UIImage?,
+        videoURL: URL?,
+        idleWebPURL: URL? = nil,
+        idleLottieURL: URL? = nil,
+        floating: Bool
+    ) {
         let floatingChanged = isFloating != floating
-        let mediaChanged = currentVideoURL != videoURL || currentWebPURL != idleWebPURL
+        let mediaChanged =
+            currentVideoURL != videoURL || currentLottieURL != idleLottieURL || currentWebPURL != idleWebPURL
         isFloating = floating
         basePosterImage = posterImage
-        if mediaChanged || webpTask == nil {
-            posterImageView.image = posterImage
-        }
+        posterImageView.image = posterImage
         posterImageView.contentMode = floating ? .scaleAspectFit : .scaleAspectFill
         playerLayer.videoGravity = floating ? .resizeAspect : .resizeAspectFill
+        let gravity: CALayerContentsGravity = floating ? .resizeAspect : .resizeAspectFill
+        lottiePlayer.layer.contentsGravity = gravity
+        webpLayer.contentsGravity = gravity
         if floatingChanged {
             setNeedsLayout()
         }
@@ -523,23 +1172,37 @@ struct BotAvatarVideoView: UIViewRepresentable {
         if mediaChanged {
             tearDownPlayer()
             currentVideoURL = videoURL
+            currentLottieURL = idleLottieURL
             currentWebPURL = idleWebPURL
         }
         startIfAllowed()
     }
 
     private func startIfAllowed() {
-        guard window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback else {
+        guard !isPlaybackSuspended, window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback else {
             tearDownPlayer()
             return
         }
         if let url = currentVideoURL {
             startVideoIfAllowed(url: url)
+        } else if let lottieURL = currentLottieURL {
+            startLottieIfAllowed(url: lottieURL)
         } else if let webpURL = currentWebPURL {
             startWebPIfAllowed(url: webpURL)
         } else {
             tearDownPlayer()
         }
+    }
+
+    private func acquirePlaybackSlot() -> Bool {
+        BotAvatarListPlaybackPool.shared.acquire(
+            id: poolId,
+            onAvailable: { [weak self] in self?.startIfAllowed() },
+            isEligible: { [weak self] in
+                guard let self else { return false }
+                return !self.isPlaybackSuspended && self.window != nil && BotAvatarPlaybackPolicy.allowsVideoPlayback
+            }
+        )
     }
 
     private func startVideoIfAllowed(url: URL) {
@@ -548,7 +1211,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
             queuePlayer?.play()
             return
         }
-        guard BotAvatarListPlaybackPool.shared.acquire(id: poolId) else { return }
+        guard acquirePlaybackSlot() else { return }
 
         let player = AVQueuePlayer()
         BotAvatarPlaybackPolicy.configureSilentPlayer(player)
@@ -573,51 +1236,139 @@ struct BotAvatarVideoView: UIViewRepresentable {
         }
     }
 
+    private func startLottieIfAllowed(url: URL) {
+        guard lottieLoadTask == nil, !isLottieStarted else { return }
+        guard acquirePlaybackSlot() else { return }
+
+        lottieGeneration &+= 1
+        let generation = lottieGeneration
+        let targetURL = url
+        lottieLoadTask = Task { @MainActor [weak self] in
+            let animation = await Self.loadLottieAnimation(at: targetURL)
+            guard let self, self.lottieGeneration == generation else { return }
+            self.lottieLoadTask = nil
+            guard let animation,
+                self.currentLottieURL == targetURL,
+                !self.isPlaybackSuspended,
+                self.window != nil,
+                BotAvatarPlaybackPolicy.allowsVideoPlayback
+            else {
+                BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                return
+            }
+            self.isLottieStarted = true
+            self.lottiePlayer.layer.contentsGravity = self.isFloating ? .resizeAspect : .resizeAspectFill
+            self.lottiePlayer.onFirstFrame = { [weak self] in
+                guard let self, self.lottieGeneration == generation else { return }
+                self.revealLottiePlayer()
+            }
+            self.lottiePlayer.onFirstFrameFailed = { [weak self] in
+                guard let self, self.lottieGeneration == generation else { return }
+                self.handleLottiePreloadFailure()
+            }
+            self.lottiePlayer.show(
+                animation,
+                key: targetURL.path,
+                playback: .loop,
+                tier: .chat,
+                preloadFirstFrame: true
+            )
+        }
+    }
+
+    private func handleLottiePreloadFailure() {
+        isLottieStarted = false
+        lottiePlayer.onFirstFrame = nil
+        lottiePlayer.onFirstFrameFailed = nil
+        lottiePlayer.stop()
+        lottiePlayer.alpha = 0
+        posterImageView.image = basePosterImage
+        posterImageView.isHidden = false
+        BotAvatarListPlaybackPool.shared.release(id: poolId)
+    }
+
+    private func revealLottiePlayer() {
+        if isFloating {
+            lottiePlayer.alpha = 1
+            posterImageView.isHidden = true
+            return
+        }
+        UIView.animate(withDuration: 0.20, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            self.lottiePlayer.alpha = 1
+        } completion: { [weak self] _ in
+            Task { @MainActor [weak self] in
+                guard let self, self.lottiePlayer.alpha > 0.99 else { return }
+                self.posterImageView.isHidden = true
+            }
+        }
+    }
+
+    @concurrent private nonisolated static func loadLottieAnimation(at url: URL) async -> LottieSticker.Animation? {
+        if url.pathExtension.lowercased() == "tgs" {
+            return await LottieSticker.animation(url.path)
+        }
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe),
+            data.count <= BotAvatarManifest.maxLottieBytes
+        else { return nil }
+        return LottieSticker.parseJSON(data)
+    }
+
     private func startWebPIfAllowed(url: URL) {
-        guard webpTask == nil else { return }
-        guard BotAvatarListPlaybackPool.shared.acquire(id: poolId) else { return }
+        guard webpTask == nil, !webpAnimator.isActive else { return }
+        if let cached = Self.decodedWebPCache[url], cached.count <= 1 {
+            return
+        }
+        guard acquirePlaybackSlot() else { return }
 
         webpGeneration &+= 1
         let generation = webpGeneration
         let targetURL = url
-        webpTask = Task { [weak self] in
-            defer {
-                Task { @MainActor [weak self] in
-                    guard let self, self.webpGeneration == generation else { return }
-                    self.webpTask = nil
-                    self.posterImageView.image = self.basePosterImage
-                    BotAvatarListPlaybackPool.shared.release(id: self.poolId)
-                }
-            }
+        webpTask = Task { @MainActor [weak self] in
             let frames: [BotAvatar.AnimatedFrame]
             if let cached = Self.decodedWebPCache[targetURL] {
                 frames = cached
             } else {
-                guard let decoded = await Self.decodeWebPFrames(at: targetURL),
-                    !Task.isCancelled,
-                    decoded.count > 1
-                else {
+                let decoded = await Self.decodeWebPFrames(at: targetURL)
+                guard !Task.isCancelled else {
+                    if let self, self.webpGeneration == generation {
+                        self.webpTask = nil
+                        BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                    }
+                    return
+                }
+                guard let decoded, decoded.count > 1 else {
+                    Self.storeDecodedWebP([], for: targetURL)
+                    if let self, self.webpGeneration == generation {
+                        self.webpTask = nil
+                        BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                    }
                     return
                 }
                 Self.storeDecodedWebP(decoded, for: targetURL)
                 frames = decoded
             }
 
-            let uiFrames = frames.map { (UIImage(cgImage: $0.image), max($0.duration, 0.04)) }
-            var index = 0
-            while !Task.isCancelled {
-                guard let self, self.webpGeneration == generation, self.currentWebPURL == targetURL,
-                    self.window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback
-                else { break }
-                let (img, duration) = uiFrames[index]
-                self.posterImageView.image = img
-                index = (index + 1) % uiFrames.count
-                do {
-                    try await Task.sleep(for: .seconds(duration))
-                } catch {
-                    break
+            guard let self, self.webpGeneration == generation,
+                frames.count > 1,
+                self.currentWebPURL == targetURL,
+                !self.isPlaybackSuspended,
+                self.window != nil,
+                BotAvatarPlaybackPolicy.allowsVideoPlayback
+            else {
+                if let self, self.webpGeneration == generation {
+                    self.webpTask = nil
+                    BotAvatarListPlaybackPool.shared.release(id: self.poolId)
                 }
+                return
             }
+            self.webpTask = nil
+            self.webpLayer.contentsGravity = self.isFloating ? .resizeAspect : .resizeAspectFill
+            self.webpAnimator.start(frames: frames, loop: true)
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            self.webpLayer.opacity = 1
+            CATransaction.commit()
+            self.posterImageView.isHidden = true
         }
     }
 
@@ -626,7 +1377,22 @@ struct BotAvatarVideoView: UIViewRepresentable {
         return BotAvatarLoader.decodeValidAnimatedFrames(data)
     }
 
+    private static func installMemoryWarningObserverIfNeeded() {
+        guard memoryWarningObserver == nil else { return }
+        memoryWarningObserver = NotificationCenter.default.addObserver(
+            forName: UIApplication.didReceiveMemoryWarningNotification,
+            object: nil,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                decodedWebPCache.removeAll()
+                decodedWebPOrder.removeAll()
+            }
+        }
+    }
+
     private static func storeDecodedWebP(_ frames: [BotAvatar.AnimatedFrame], for url: URL) {
+        installMemoryWarningObserverIfNeeded()
         decodedWebPCache[url] = frames
         decodedWebPOrder.removeAll { $0 == url }
         decodedWebPOrder.append(url)
@@ -668,12 +1434,23 @@ struct BotAvatarVideoView: UIViewRepresentable {
         queuePlayer?.removeAllItems()
         queuePlayer = nil
         playerLayer.player = nil
+        lottieGeneration &+= 1
+        lottieLoadTask?.cancel()
+        lottieLoadTask = nil
+        isLottieStarted = false
+        lottiePlayer.onFirstFrame = nil
+        lottiePlayer.onFirstFrameFailed = nil
+        lottiePlayer.stop()
+        lottiePlayer.alpha = 0
         webpGeneration &+= 1
         webpTask?.cancel()
         webpTask = nil
+        webpAnimator.stop()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         playerLayer.opacity = 0
+        webpLayer.opacity = 0
+        webpLayer.contents = nil
         CATransaction.commit()
         posterImageView.image = basePosterImage
         posterImageView.isHidden = false
@@ -693,7 +1470,7 @@ struct BotAvatarVideoView: UIViewRepresentable {
             nc.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    if BotAvatarPlaybackPolicy.allowsVideoPlayback, self.window != nil {
+                    if !self.isPlaybackSuspended, BotAvatarPlaybackPolicy.allowsVideoPlayback, self.window != nil {
                         self.startIfAllowed()
                     } else {
                         self.tearDownPlayer()
@@ -709,6 +1486,7 @@ struct BotAvatarListIdleView: UIViewRepresentable {
     let posterImage: UIImage?
     let videoURL: URL?
     var idleWebPURL: URL? = nil
+    var idleLottieURL: URL? = nil
     let floating: Bool
 
     func makeUIView(context: Context) -> BotAvatarListIdleUIView {
@@ -716,10 +1494,16 @@ struct BotAvatarListIdleView: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: BotAvatarListIdleUIView, context: Context) {
-        uiView.configure(posterImage: posterImage, videoURL: videoURL, idleWebPURL: idleWebPURL, floating: floating)
+        uiView.configure(
+            posterImage: posterImage,
+            videoURL: videoURL,
+            idleWebPURL: idleWebPURL,
+            idleLottieURL: idleLottieURL,
+            floating: floating
+        )
     }
 
     static func dismantleUIView(_ uiView: BotAvatarListIdleUIView, coordinator: ()) {
-        uiView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
+        uiView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
     }
 }

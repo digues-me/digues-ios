@@ -10,9 +10,21 @@ final class ChatFolderStore {
     /// Profile email/relay address used to key the synced file across devices; nil until known.
     private(set) var profileAddress: String?
 
-    private(set) var folders: [ChatFolder] = [] {
-        didSet { updateColoredFolders() }
+    struct ReconcileSignature: Equatable {
+        let foldersRevision: Int
+        let chatCount: Int
+        let chatIdentityHash: Int
     }
+
+    private(set) var folders: [ChatFolder] = [] {
+        didSet {
+            foldersRevision &+= 1
+            updateColoredFolders()
+        }
+    }
+    private(set) var foldersRevision = 0
+    private var lastReconciledSignature: ReconcileSignature?
+    private(set) var reconcilePassCountForTesting = 0
     private(set) var tabOrder: [ChatFolderTabId] = [.allChats] {
         didSet { updateColoredFolders() }
     }
@@ -263,10 +275,58 @@ final class ChatFolderStore {
         persist()
     }
 
+    func reconcileSignature(rows: [ChatListStore.Row], archivedChats: [ChatListItem]) -> ReconcileSignature {
+        var hasher = Hasher()
+        var count = 0
+        for row in rows {
+            guard let chat = row.chat else { continue }
+            count += 1
+            hasher.combine(chat.id)
+            hasher.combine(chat.name)
+            hasher.combine(chat.chatType)
+            hasher.combine(chat.isSelfTalk)
+            hasher.combine(chat.isDeviceTalk)
+        }
+        hasher.combine(-1)
+        for chat in archivedChats {
+            count += 1
+            hasher.combine(chat.id)
+            hasher.combine(chat.name)
+            hasher.combine(chat.chatType)
+            hasher.combine(chat.isSelfTalk)
+            hasher.combine(chat.isDeviceTalk)
+        }
+        return ReconcileSignature(
+            foldersRevision: foldersRevision,
+            chatCount: count,
+            chatIdentityHash: hasher.finalize()
+        )
+    }
+
+    private func reconcileSignature(chats: [ChatListItem]) -> ReconcileSignature {
+        var hasher = Hasher()
+        for chat in chats {
+            hasher.combine(chat.id)
+            hasher.combine(chat.name)
+            hasher.combine(chat.chatType)
+            hasher.combine(chat.isSelfTalk)
+            hasher.combine(chat.isDeviceTalk)
+        }
+        return ReconcileSignature(
+            foldersRevision: foldersRevision,
+            chatCount: chats.count,
+            chatIdentityHash: hasher.finalize()
+        )
+    }
+
     /// Keeps cross-device `folderSyncKey` entries up to date when an included or excluded chat is renamed,
     /// and binds local `chatId`s on this device for keys synced from other devices.
-    func reconcileChatKeys(with chats: [ChatListItem]) {
-        guard !folders.isEmpty, !chats.isEmpty else { return }
+    @discardableResult
+    func reconcileChatKeys(with chats: [ChatListItem]) -> Bool {
+        guard !folders.isEmpty, !chats.isEmpty else { return false }
+        let signature = reconcileSignature(chats: chats)
+        guard signature != lastReconciledSignature else { return false }
+        reconcilePassCountForTesting += 1
         var byId: [Int: ChatListItem] = [:]
         byId.reserveCapacity(chats.count)
         for chat in chats { byId[chat.id] = chat }
@@ -316,13 +376,16 @@ final class ChatFolderStore {
             }
         }
 
-        guard keysChanged || localIdsChanged else { return }
-        folders = nextFolders
-        if keysChanged {
-            persist()
-        } else {
-            saveLocal()
+        if keysChanged || localIdsChanged {
+            folders = nextFolders
+            if keysChanged {
+                persist()
+            } else {
+                saveLocal()
+            }
         }
+        lastReconciledSignature = reconcileSignature(chats: chats)
+        return true
     }
 
     // MARK: Snapshot & Local Persistence

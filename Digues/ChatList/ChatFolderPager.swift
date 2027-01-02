@@ -43,6 +43,17 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         }
     }
 
+    private func updatePagePlaybackSuspension() {
+        let activeTab = pager?.selectedTab ?? currentTab
+        // Release inactive pages first so freed playback slots are immediately available to the active page.
+        for (tab, page) in pages where tab != activeTab {
+            page.setBotAvatarPlaybackSuspended(true)
+        }
+        if let activePage = pages[activeTab] {
+            activePage.setBotAvatarPlaybackSuspended(false)
+        }
+    }
+
     func resetSwipeActions() {
         for page in pages.values {
             page.resetSwipeActions()
@@ -126,6 +137,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
 
         let validSet = Set(newTabs)
         for (id, child) in pages where !validSet.contains(id) {
+            child.setBotAvatarPlaybackSuspended(true)
             child.willMove(toParent: nil)
             child.view.removeFromSuperview()
             child.removeFromParent()
@@ -141,6 +153,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
                 child = ChatListCollectionController()
                 child.fillsHeaderAbovePinned = false
                 child.setVerticalScrollIndicatorSuppressed(isTransitioningPages)
+                child.setBotAvatarPlaybackSuspended(tab != pager.selectedTab)
                 addChild(child)
                 scrollView.addSubview(child.view)
                 child.didMove(toParent: self)
@@ -183,6 +196,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
             lastProgrammaticSelection = pager.programmaticSelection
             scrollToSelected(animated: !UIAccessibility.isReduceMotionEnabled)
         }
+        updatePagePlaybackSuspension()
     }
 
     override func viewDidLayoutSubviews() {
@@ -243,16 +257,18 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
             if animated {
                 startSpringSettle(to: targetX, initialVelocity: settleVelocity)
             } else {
-                stopSpringSettle()
+                stopSpringSettle(updateIndicators: false)
                 scrollView.contentOffset.x = targetX
                 pager.publishProgress(CGFloat(index), isInteractive: false)
                 onActiveScrollOffset(pages[pager.selectedTab]?.currentScrollOffset ?? 0, false)
             }
         } else {
-            stopSpringSettle()
+            stopSpringSettle(updateIndicators: false)
             pager.publishProgress(CGFloat(index), isInteractive: false)
             onActiveScrollOffset(pages[pager.selectedTab]?.currentScrollOffset ?? 0, false)
         }
+        updatePageScrollIndicators()
+        updatePagePlaybackSuspension()
     }
 
     static func blendColor(
@@ -329,7 +345,9 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         switch recognizer.state {
         case .began:
             isInteractiveDragging = true
-            stopSpringSettle()
+            stopSpringSettle(updateIndicators: false)
+            updatePageScrollIndicators()
+            updatePagePlaybackSuspension()
             panStartOffsetX = scrollView.contentOffset.x
             panStartIndex = min(max(Int((panStartOffsetX / width).rounded()), 0), tabs.count - 1)
             syncSiblingHeaders()
@@ -382,6 +400,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         settleLink = link
         pager?.isSettling = true
         updatePageScrollIndicators()
+        updatePagePlaybackSuspension()
     }
 
     private func stopSpringSettle(updateIndicators: Bool = true) {
@@ -391,6 +410,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         pager?.isSettling = false
         if updateIndicators {
             updatePageScrollIndicators()
+            updatePagePlaybackSuspension()
         }
     }
 
@@ -409,7 +429,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         settleVelocity = velocity
 
         if abs(displacement) < 0.35 && abs(velocity) < 5 || elapsed > 1.2 {
-            stopSpringSettle()
+            stopSpringSettle(updateIndicators: false)
             scrollView.contentOffset.x = settleTargetX
             settleSelection()
             return
@@ -447,7 +467,10 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
 
     private func settleSelection() {
         updatePageScrollIndicators()
-        guard scrollView.bounds.width > 0, !tabs.isEmpty, let pager else { return }
+        guard scrollView.bounds.width > 0, !tabs.isEmpty, let pager else {
+            updatePagePlaybackSuspension()
+            return
+        }
         let index = min(max(Int((scrollView.contentOffset.x / scrollView.bounds.width).rounded()), 0), tabs.count - 1)
         let tab = tabs[index]
         if tab != currentTab {
@@ -457,6 +480,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         if pager.selectedTab != tab {
             pager.selectedTab = tab
         }
+        updatePagePlaybackSuspension()
         pager.publishProgress(CGFloat(index), isInteractive: false)
         let settledOffset = pages[tab]?.currentScrollOffset ?? scrollOffsets[tab] ?? 0
         scrollOffsets[tab] = settledOffset

@@ -299,7 +299,8 @@ final class LottieFrames: @unchecked Sendable {
     /// The color space these frames are stored and shown in, fixed when they are made.
     let color: StickerColorTarget
     private let animation: LottieSticker.Animation
-    private let packBudget: Int
+    let highPriority: Bool
+    let packBudget: Int
 
     /// Thread-safe snapshot of LZ4-compressed frames and mmap'd disk cache so decode workers never touch ThorVG.
     private let storeLock = Mutex<FrameStore>(FrameStore())
@@ -434,7 +435,8 @@ final class LottieFrames: @unchecked Sendable {
         self.count = max(1, Int((animation.duration * fps).rounded()))
         self.rowPixels = (side + 15) & ~15
         self.rowBytes = rowPixels * 4
-        self.packBudget = side > 240 ? (20 << 20) : (2 << 20)
+        self.highPriority = highPriority
+        self.packBudget = (highPriority || side >= 192) ? (20 << 20) : (2 << 20)
         self.decodeWorker = StickerRenderPool.shared.decodeWorker(for: animation.contentHash, highPriority: highPriority)
     }
 
@@ -453,9 +455,12 @@ final class LottieFrames: @unchecked Sendable {
         let action: (release: Bool, startBackfill: Bool) = storeLock.withLock { store in
             let complete = store.wroteDisk || store.diskMapped != nil || store.packed.count >= count
             if complete { return (true, false) }
-            let shouldBackfill = side > 240 && count > 1 && store.packed.count >= 4 && !store.backfilling
-            if shouldBackfill { store.backfilling = true }
-            return (false, shouldBackfill)
+            let shouldBackfill = (highPriority || side >= 192) && count > 1 && store.packed.count >= 4 && !store.backfilling
+            if shouldBackfill {
+                store.backfilling = true
+                return (false, true)
+            }
+            return (!store.backfilling && store.packed.count < 4, false)
         }
         if action.release {
             StickerRenderPool.shared.rasterizerWorker.queue.async { [weak self] in
@@ -533,8 +538,9 @@ final class LottieFrames: @unchecked Sendable {
                 }
                 StickerRenderPool.shared.rasterizerWorker.queue.async { [self] in
                     let image = rasterizeOnThorVG(clamped)
-                    // One-shot still/poster requests release the renderer immediately so it doesn't linger in memory.
-                    if count == 1 || clamped == 0 {
+                    // One-shot still/poster requests release the renderer immediately so it doesn't linger in memory,
+                    // while high-priority multi-frame animations keep it warm so frame 1 does not stall re-parsing JSON.
+                    if count == 1 || (clamped == 0 && !highPriority) {
                         let packedCount = storeLock.withLock { $0.packed.count }
                         if packedCount <= 1 { self.renderer = nil }
                     }
@@ -641,6 +647,15 @@ final class LottieFrames: @unchecked Sendable {
         else { return nil }
         rememberFirstIfNeeded(index, image)
         return image
+    }
+
+    /// Test-only inspection of whether the software renderer is still warm on the rasterizer queue.
+    func hasActiveRendererForTesting() async -> Bool {
+        await withCheckedContinuation { continuation in
+            StickerRenderPool.shared.rasterizerWorker.queue.async { [self] in
+                continuation.resume(returning: self.renderer != nil)
+            }
+        }
     }
 
     private func rememberFirstIfNeeded(_ index: Int, _ image: CGImage) {

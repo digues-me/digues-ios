@@ -958,16 +958,17 @@ struct ChatListAvatar: View {
         } else if let accountId, !item.isContactRequest,
             let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
             cached.presentation == .floating
-                || (animateIdle && (cached.idleVideoURL != nil || cached.idleWebPURL != nil)),
+                || (animateIdle && (cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil)),
             let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)
         {
             let isFloating = cached.presentation == .floating
             Group {
-                if animateIdle, cached.idleVideoURL != nil || cached.idleWebPURL != nil {
+                if animateIdle, cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil {
                     BotAvatarListIdleView(
                         posterImage: posterImage,
                         videoURL: cached.idleVideoURL,
                         idleWebPURL: cached.idleWebPURL,
+                        idleLottieURL: cached.idleLottieURL,
                         floating: isFloating
                     )
                 } else if isFloating {

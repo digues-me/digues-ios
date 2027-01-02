@@ -40,6 +40,10 @@ import Observation
             if let label, !label.isEmpty { return label }
             return kind.localizedFallbackLabel
         }
+
+        func isExpired(at date: Date) -> Bool {
+            date.timeIntervalSince(receivedAt) >= Double(ttlMs) / 1_000.0
+        }
     }
 
     private struct ChannelBinding {
@@ -185,7 +189,15 @@ import Observation
     }
 
     func active(accountId: Int, chatId: Int) -> ActivePresence? {
-        activeByChat[ChatKey(accountId: accountId, chatId: chatId)]
+        let key = ChatKey(accountId: accountId, chatId: chatId)
+        let currentTime = now()
+        if let active = activeByChat[key], !active.isExpired(at: currentTime) {
+            return active
+        }
+        return activeBySession[key]?.values
+            .filter { !$0.presence.isExpired(at: currentTime) }
+            .max { $0.order < $1.order }?
+            .presence
     }
 
     /// True when a 1:1 human peer currently has this chat open and is sending live heartbeats.
@@ -236,7 +248,7 @@ import Observation
             // Scan newest-first in batches so an old dedicated `.presence.xdc` anchor or `.avatar.xdc` pack is never
             // lost behind ask/task cards. Only cache `lastScannedBotMediaId` when every scanned item was downloaded.
             let orderedIds = Array(mediaIds.reversed())
-            var presenceAnchorId: Int? = self.anchorMsgIdByChat[chatKey]
+            var presenceAnchorId: Int? = nil
             var avatarCandidates: [ChatMessage] = []
             var foundAnyNative = false
             var sawUndownloaded = false
@@ -295,7 +307,7 @@ import Observation
                 self.markNativeSupported(accountId: accountId, chatId: chatId)
             }
 
-            if let anchorId = presenceAnchorId {
+            if let anchorId = presenceAnchorId ?? self.anchorMsgIdByChat[chatKey] {
                 await self.bindAndAdvertise(
                     chatKey: chatKey, messageId: anchorId, isBot: isBot, isGroup: isGroup, force: false)
             }
@@ -588,6 +600,7 @@ import Observation
                 chatKey: chatKey, anchorId: anchorId, sendIdleFirst: hadLocal, sendAwayFirst: true,
                 requireInactive: false)
         }
+        pruneExpiredSessions(at: now())
     }
 
     /// Suspends every joined human channel and waits up to `timeout` for queued `away` + `leave` ops and any
@@ -774,8 +787,35 @@ import Observation
         recomputeActive(chatKey: chatKey)
     }
 
+    private func pruneExpiredSessions(at currentTime: Date) {
+        let chatKeys = Array(activeBySession.keys)
+        for chatKey in chatKeys {
+            guard var sessions = activeBySession[chatKey] else { continue }
+            let expiredSids = sessions.compactMap { sid, entry in
+                entry.presence.isExpired(at: currentTime) ? sid : nil
+            }
+            guard !expiredSids.isEmpty else { continue }
+            for sid in expiredSids {
+                sessions.removeValue(forKey: sid)
+                let sessionKey = PeerSessionKey(chatKey: chatKey, sid: sid)
+                expiryTasks.removeValue(forKey: sessionKey)?.cancel()
+                idleHysteresisTasks.removeValue(forKey: sessionKey)?.cancel()
+            }
+            if sessions.isEmpty {
+                activeBySession.removeValue(forKey: chatKey)
+            } else {
+                activeBySession[chatKey] = sessions
+            }
+            recomputeActive(chatKey: chatKey)
+        }
+    }
+
     private func recomputeActive(chatKey: ChatKey) {
-        let newest = activeBySession[chatKey]?.values.max { $0.order < $1.order }?.presence
+        let currentTime = now()
+        let newest = activeBySession[chatKey]?.values
+            .filter { !$0.presence.isExpired(at: currentTime) }
+            .max { $0.order < $1.order }?
+            .presence
         if activeByChat[chatKey] != newest {
             activeByChat[chatKey] = newest
         }
@@ -1032,6 +1072,8 @@ import Observation
             bindingsByMessage.removeValue(forKey: oldKey)
             advertisedAtByMessage.removeValue(forKey: oldKey)
             secondAdvertiseTasks.removeValue(forKey: oldKey)?.cancel()
+            clearPeerSessions(for: chatKey)
+            reducersByChat.removeValue(forKey: chatKey)
             _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId, allowDuringShutdown: true) {
                 try await client.request("leave_webxdc_realtime", [chatKey.accountId, oldId], as: CoreNull.self)
             }

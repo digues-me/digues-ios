@@ -1,6 +1,10 @@
 import Chatmail
+import CoreGraphics
 import Foundation
+import ImageIO
 import Testing
+import UIKit
+import UniformTypeIdentifiers
 
 @testable import Digues
 
@@ -294,6 +298,490 @@ struct WebxdcPresenceAndAvatarTests {
         await store.scanDownloadedBotAvatars(accountId: 7, chatIds: [10], client: core)
         #expect(!core.requestedChatMedia)
         #expect(store.chatListAvatar(accountId: 7, chatId: 10) == nil)
+    }
+
+    @Test @MainActor func botAvatarStoreHydratesIdleLottieAndLegacyMeta() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-avatar-lottie-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let lottieFolder = tempRoot.appendingPathComponent("8/50-200-rev1", isDirectory: true)
+        try FileManager.default.createDirectory(at: lottieFolder, withIntermediateDirectories: true)
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: lottieFolder.appendingPathComponent("poster.png"))
+        try Data([0x1f, 0x8b]).write(to: lottieFolder.appendingPathComponent("idle.tgs"))
+        let lottieMeta = PersistedBotAvatarMeta(
+            rev: 1, presentation: .floating, idleVideoFile: nil, idleWebPFile: nil, idleLottieFile: "idle.tgs")
+        try JSONEncoder().encode(lottieMeta).write(to: lottieFolder.appendingPathComponent("meta.json"))
+
+        // Legacy meta.json without `idleLottieFile` must still decode and hydrate `idleWebPURL`.
+        let legacyFolder = tempRoot.appendingPathComponent("8/51-201-rev2", isDirectory: true)
+        try FileManager.default.createDirectory(at: legacyFolder, withIntermediateDirectories: true)
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: legacyFolder.appendingPathComponent("poster.png"))
+        try Data([0x52, 0x49, 0x46, 0x46]).write(to: legacyFolder.appendingPathComponent("idle.webp"))
+        let legacyJSON = #"{"rev":2,"presentation":"circle","idleWebPFile":"idle.webp"}"#
+        try Data(legacyJSON.utf8).write(to: legacyFolder.appendingPathComponent("meta.json"))
+
+        let store = BotAvatarStore(cacheRoot: tempRoot)
+        store.hydrateFromDisk(accountId: 8)
+
+        let lottieCached = try #require(store.chatListAvatar(accountId: 8, chatId: 50))
+        #expect(lottieCached.idleLottieURL?.lastPathComponent == "idle.tgs")
+        #expect(lottieCached.idleWebPURL == nil)
+        #expect(lottieCached.idleVideoURL == nil)
+
+        let legacyCached = try #require(store.chatListAvatar(accountId: 8, chatId: 51))
+        #expect(legacyCached.idleWebPURL?.lastPathComponent == "idle.webp")
+        #expect(legacyCached.idleLottieURL == nil)
+    }
+
+    @Test @MainActor func botAvatarLoaderPersistsIdleLottieTGS() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-avatar-parse-lottie-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        // Minimal 1x1 PNG for poster.png
+        let ctx = try #require(
+            CGContext(
+                data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 16,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let cgImage = try #require(ctx.makeImage())
+        let pngData = NSMutableData()
+        let dest = try #require(CGImageDestinationCreateWithData(pngData, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(dest, cgImage, nil)
+        #expect(CGImageDestinationFinalize(dest))
+
+        let manifestJSON = #"{"schema":1,"type":"bot-avatar","version":1}"#
+        let avatarJSON =
+            #"{"v":1,"rev":3,"poster":"poster.png","presentation":"floating","states":{"idle":{"file":"idle.tgs","loop":true}}}"#
+        let zipData = StickerPackInstallTests.zip([
+            .init(name: "native.json", data: Data(manifestJSON.utf8)),
+            .init(name: "avatar.json", data: Data(avatarJSON.utf8)),
+            .init(name: "poster.png", data: pngData as Data),
+            .init(name: "idle.tgs", data: LottieStickerTests.redSquare),
+        ])
+
+        let avatar = try #require(
+            await BotAvatarLoader.parseAsync(archiveData: zipData, keyPrefix: "test-lottie", cacheDirectory: tempDir))
+        #expect(avatar.rev == 3)
+        #expect(avatar.presentation == .floating)
+        let idleLottieURL = try #require(avatar.idleLottieURL)
+        #expect(idleLottieURL.lastPathComponent == "idle.tgs")
+        #expect(FileManager.default.fileExists(atPath: idleLottieURL.path))
+        let metaData = try Data(contentsOf: tempDir.appendingPathComponent("meta.json"))
+        let meta = try JSONDecoder().decode(PersistedBotAvatarMeta.self, from: metaData)
+        #expect(meta.idleLottieFile == "idle.tgs")
+    }
+
+    @Test func webpFrameDelaySupportsSixtyFPSFloor() {
+        let sixtyProps: [CFString: Any] = [
+            kCGImagePropertyWebPDictionary: [
+                kCGImagePropertyWebPUnclampedDelayTime: 0.016
+            ]
+        ]
+        let delay = BotAvatarLoader.frameDelay(from: sixtyProps)
+        #expect(abs(delay - (1.0 / 60.0)) < 0.0001)
+
+        let thirtyProps: [CFString: Any] = [
+            kCGImagePropertyWebPDictionary: [
+                kCGImagePropertyWebPDelayTime: 0.033
+            ]
+        ]
+        #expect(abs(BotAvatarLoader.frameDelay(from: thirtyProps) - 0.033) < 0.0001)
+    }
+
+    @Test func webpPlaybackTimelineAccumulatesElapsedTimeWithoutDrift() {
+        let timeline = WebPPlaybackTimeline(durations: [1.0 / 60.0, 1.0 / 60.0, 0.05])
+        #expect(timeline.frameIndex(elapsed: 0.0, loop: true) == (0, false))
+        #expect(timeline.frameIndex(elapsed: 0.02, loop: true) == (1, false))
+        #expect(timeline.frameIndex(elapsed: 0.04, loop: true) == (2, false))
+        // Wraps cleanly modulo totalDuration (~0.08333s) when looping.
+        #expect(timeline.frameIndex(elapsed: timeline.totalDuration + 0.02, loop: true) == (1, false))
+        // Non-looping finishes at last frame once elapsed >= totalDuration.
+        #expect(timeline.frameIndex(elapsed: timeline.totalDuration, loop: false) == (2, true))
+    }
+
+    @Test @MainActor func presenceStoreEnforcesElapsedTTLOnReadAndSuspendAll() {
+        final class TestClock: @unchecked Sendable {
+            var now = Date(timeIntervalSince1970: 1_700_000_000)
+        }
+        let clock = TestClock()
+        let suiteName = "digues.test.presenceTTL.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let store = PresenceStore(
+            livePresence: LivePresence(defaults: defaults), defaults: defaults, now: { clock.now },
+            idleHysteresisMs: 0)
+        let accountId = 9931
+        let chatId = 44
+        defer { store.forget(accountId: accountId) }
+
+        store.apply(
+            event: PresenceEvent(kind: .waitingForUser, actor: nil, label: "Needs approval", ttlMs: 5_000),
+            accountId: accountId,
+            chatId: chatId,
+            sid: "11111111111111111111111111111111"
+        )
+        #expect(store.active(accountId: accountId, chatId: chatId)?.kind == .waitingForUser)
+
+        clock.now = clock.now.addingTimeInterval(4.9)
+        #expect(store.active(accountId: accountId, chatId: chatId)?.kind == .waitingForUser)
+
+        // Advance past the 5s TTL before the scheduled expiry task runs: active() must return nil immediately.
+        clock.now = clock.now.addingTimeInterval(0.2)
+        #expect(store.active(accountId: accountId, chatId: chatId) == nil)
+
+        // Calling suspendAll() prunes the expired bot session while leaving a fresh non-expired session intact.
+        store.apply(
+            event: PresenceEvent(kind: .thinking, actor: nil, label: "Thinking…", ttlMs: 10_000),
+            accountId: accountId,
+            chatId: chatId,
+            sid: "22222222222222222222222222222222"
+        )
+        store.suspendAll()
+        #expect(store.active(accountId: accountId, chatId: chatId)?.kind == .thinking)
+
+        // Once the second session also elapses, suspendAll() prunes it cleanly.
+        clock.now = clock.now.addingTimeInterval(11.0)
+        store.suspendAll()
+        #expect(store.active(accountId: accountId, chatId: chatId) == nil)
+    }
+
+    @Test @MainActor func presenceStoreDiscardsObsoleteBotSessionsOnAnchorRotation() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-anchor-rotation-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let anchorData = StickerPackInstallTests.zip([
+            .init(name: "native.json", data: Data(#"{"schema":1,"type":"presence","version":1}"#.utf8)),
+            .init(name: "index.html", data: Data("<html></html>".utf8)),
+        ])
+        let anchorURL = tempDir.appendingPathComponent("live.presence.xdc")
+        try anchorData.write(to: anchorURL)
+
+        let suiteName = "digues.test.botAnchorRotate.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let accountId = 9932
+        let chatId = 10
+        let core = BotAnchorRotationCore(anchorPath: anchorURL.path)
+        let events = EventDispatcher(client: core)
+        let store = PresenceStore(
+            livePresence: LivePresence(defaults: defaults), defaults: defaults, idleHysteresisMs: 0)
+        store.attach(client: core, events: events)
+        defer {
+            store.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+        }
+
+        // Bind to initial anchor msgId = 2.
+        store.syncBotChat(accountId: accountId, chatId: chatId, isBot: true, isGroup: false)
+        await core.waitForAdvertisement(msgId: 2)
+
+        let sid = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        let waitingBody = Data(#"{"v":1,"t":"presence","kind":"waiting_for_user","label":"Approve?","ttlMs":15000}"#.utf8)
+        let waitingFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 5, body: waitingBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: waitingFrame))
+        #expect(store.active(accountId: accountId, chatId: chatId)?.kind == .waitingForUser)
+
+        // Rotate to newer anchor msgId = 3; obsolete waiting_for_user session must be discarded immediately.
+        core.addAnchor(msgId: 3)
+        store.syncBotChat(accountId: accountId, chatId: chatId, isBot: true, isGroup: false)
+        await core.waitForAdvertisement(msgId: 3)
+        #expect(core.leftAnchorIds.contains(2))
+        #expect(store.active(accountId: accountId, chatId: chatId) == nil)
+
+        // Late frame on obsolete anchor msgId = 2 must be ignored.
+        let lateBody = Data(#"{"v":1,"t":"presence","kind":"thinking","ttlMs":10000}"#.utf8)
+        let lateFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 6, body: lateBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 2, data: lateFrame))
+        #expect(store.active(accountId: accountId, chatId: chatId) == nil)
+
+        // Fresh frame on new anchor msgId = 3 (even with seq 0 on the same sid) must be accepted.
+        let freshBody = Data(#"{"v":1,"t":"presence","kind":"working","label":"Working…","ttlMs":10000}"#.utf8)
+        let freshFrame = try #require(WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: 0, body: freshBody))
+        store.handle(try Self.realtimeDataEvent(accountId: accountId, msgId: 3, data: freshFrame))
+        #expect(store.active(accountId: accountId, chatId: chatId)?.kind == .working)
+    }
+
+    @Test @MainActor func playbackPoolPromotesWaitingPlayerWhenSlotReleases() {
+        final class Token {}
+        let t1 = Token()
+        let t2 = Token()
+        let t3 = Token()
+        let t4 = Token()
+        let id1 = ObjectIdentifier(t1)
+        let id2 = ObjectIdentifier(t2)
+        let id3 = ObjectIdentifier(t3)
+        let id4 = ObjectIdentifier(t4)
+        let pool = BotAvatarListPlaybackPool.shared
+        defer {
+            pool.release(id: id1)
+            pool.release(id: id2)
+            pool.release(id: id3)
+            pool.release(id: id4)
+        }
+
+        #expect(pool.acquire(id: id1))
+        #expect(pool.acquire(id: id2))
+        #expect(pool.acquire(id: id3))
+
+        var promoted = false
+        #expect(
+            !pool.acquire(id: id4) {
+                promoted = true
+                _ = pool.acquire(id: id4)
+            })
+        #expect(!promoted)
+
+        pool.release(id: id1)
+        #expect(promoted)
+        #expect(pool.acquire(id: id4))
+    }
+
+    @Test @MainActor func floatingIdleAvatarDoesNotSetEllipticalShadowPath() {
+        let view = BotAvatarListIdleUIView(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
+        view.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
+        view.layer.shadowOpacity = 0.14
+        view.layoutSubviews()
+        #expect(view.layer.shadowPath == nil)
+    }
+
+    @Test @MainActor func headerMediaViewCancelsPendingDwellOnABATransitionAndTracksLoopMode() async throws {
+        let ctx = try #require(
+            CGContext(
+                data: nil, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let poster = try #require(ctx.makeImage())
+        let frame = BotAvatar.AnimatedFrame(image: poster, duration: 0.1)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+        window.isHidden = false
+
+        let view = BotAvatarHeaderMediaUIView(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
+        view.minimumDwellDuration = .milliseconds(80)
+        window.addSubview(view)
+        defer {
+            view.tearDown()
+            view.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        let clipA = BotAvatar.StateClip(media: .frames([frame]), loop: true, cacheKey: "clip-a")
+        let clipB = BotAvatar.StateClip(media: .frames([frame]), loop: true, cacheKey: "clip-b")
+        let clipANonLoop = BotAvatar.StateClip(media: .frames([frame]), loop: false, cacheKey: "clip-a")
+
+        view.configure(clip: clipA, posterImage: poster, shouldAnimate: true, floating: true) {}
+        #expect(view.currentClipCacheKeyForTesting == "clip-a")
+        #expect(view.currentClipLoopForTesting == true)
+        #expect(!view.hasPendingDwellForTesting)
+
+        // Rapid A -> B within minimumDwellDuration queues B.
+        view.configure(clip: clipB, posterImage: poster, shouldAnimate: true, floating: true) {}
+        #expect(view.currentClipCacheKeyForTesting == "clip-a")
+        #expect(view.hasPendingDwellForTesting)
+
+        // Returning B -> A before dwell expires must cancel the pending B transition.
+        view.configure(clip: clipA, posterImage: poster, shouldAnimate: true, floating: true) {}
+        #expect(view.currentClipCacheKeyForTesting == "clip-a")
+        #expect(!view.hasPendingDwellForTesting)
+
+        try await Task.sleep(for: .milliseconds(120))
+        #expect(view.currentClipCacheKeyForTesting == "clip-a")
+
+        // Same cacheKey with different loop mode must not be ignored as a no-op.
+        view.configure(clip: clipANonLoop, posterImage: poster, shouldAnimate: true, floating: true) {}
+        #expect(view.currentClipCacheKeyForTesting == "clip-a")
+        #expect(view.currentClipLoopForTesting == false)
+    }
+
+    @Test func multiState32FrameWebPPackStaysUnder16MiBBudget() throws {
+        let side = 512
+        let ctx = try #require(
+            CGContext(
+                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.setFillColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1.0)
+        ctx.fill(CGRect(x: 0, y: 0, width: side, height: side))
+        let cgImage = try #require(ctx.makeImage())
+
+        let posterData = NSMutableData()
+        let posterDest = try #require(
+            CGImageDestinationCreateWithData(posterData, UTType.png.identifier as CFString, 1, nil))
+        CGImageDestinationAddImage(posterDest, cgImage, nil)
+        #expect(CGImageDestinationFinalize(posterDest))
+
+        // Minimal 512x512 solid-color lossless VP8L bitstream (34 bytes) wrapped into a 32-frame animated WebP.
+        let vp8lPayload = try #require(Data(base64Encoded: "L//BfwAHUMDK1Lz/AYFAsr/3DEX0P+M///nPf/7zn//8Hw=="))
+        func appendLE24(_ value: Int, to data: inout Data) {
+            data.append(UInt8(value & 0xFF))
+            data.append(UInt8((value >> 8) & 0xFF))
+            data.append(UInt8((value >> 16) & 0xFF))
+        }
+        func appendLE32(_ value: UInt32, to data: inout Data) {
+            var le = value.littleEndian
+            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+        }
+        func makeAnimatedWebP(frameCount: Int) -> Data {
+            var body = Data("WEBP".utf8)
+            // VP8X: animation (0x02) + alpha (0x10), 512x512 canvas.
+            body.append(contentsOf: "VP8X".utf8)
+            appendLE32(10, to: &body)
+            body.append(contentsOf: [0x12, 0x00, 0x00, 0x00])
+            appendLE24(side - 1, to: &body)
+            appendLE24(side - 1, to: &body)
+            // ANIM: transparent background, infinite loop.
+            body.append(contentsOf: "ANIM".utf8)
+            appendLE32(6, to: &body)
+            body.append(contentsOf: [0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+
+            var vp8lChunk = Data("VP8L".utf8)
+            appendLE32(UInt32(vp8lPayload.count), to: &vp8lChunk)
+            vp8lChunk.append(vp8lPayload)
+            if vp8lPayload.count % 2 == 1 { vp8lChunk.append(0) }
+
+            var anmfPayload = Data()
+            appendLE24(0, to: &anmfPayload)
+            appendLE24(0, to: &anmfPayload)
+            appendLE24(side - 1, to: &anmfPayload)
+            appendLE24(side - 1, to: &anmfPayload)
+            appendLE24(50, to: &anmfPayload)
+            anmfPayload.append(0x02)
+            anmfPayload.append(vp8lChunk)
+
+            for _ in 0..<frameCount {
+                body.append(contentsOf: "ANMF".utf8)
+                appendLE32(UInt32(anmfPayload.count), to: &body)
+                body.append(anmfPayload)
+                if anmfPayload.count % 2 == 1 { body.append(0) }
+            }
+
+            var riff = Data("RIFF".utf8)
+            appendLE32(UInt32(body.count), to: &riff)
+            riff.append(body)
+            return riff
+        }
+
+        let idleWebP = makeAnimatedWebP(frameCount: BotAvatarManifest.maxStateFrames)
+        let thinkingWebP = makeAnimatedWebP(frameCount: BotAvatarManifest.maxStateFrames)
+        let manifestJSON = #"{"schema":1,"type":"bot-avatar","version":1}"#
+        let avatarJSON =
+            #"{"v":1,"rev":1,"poster":"poster.png","states":{"idle":{"file":"idle.webp","loop":true},"thinking":{"file":"thinking.webp","loop":true}}}"#
+
+        let zipData = StickerPackInstallTests.zip([
+            .init(name: "native.json", data: Data(manifestJSON.utf8)),
+            .init(name: "avatar.json", data: Data(avatarJSON.utf8)),
+            .init(name: "poster.png", data: posterData as Data),
+            .init(name: "idle.webp", data: idleWebP),
+            .init(name: "thinking.webp", data: thinkingWebP),
+        ])
+
+        let avatar = try #require(BotAvatarLoader.parse(archiveData: zipData, keyPrefix: "test-webp-budget"))
+        #expect(avatar.estimatedDecodedBytes <= 16 * 1024 * 1024)
+        if case .frames(let idleFrames) = avatar.states[.idle]?.media {
+            #expect(idleFrames.count == BotAvatarManifest.maxStateFrames)
+            #expect(idleFrames.allSatisfy { $0.image.width <= 224 && $0.image.height <= 224 })
+        } else {
+            Issue.record("Expected idle WebP frames")
+        }
+        if case .frames(let thinkingFrames) = avatar.states[.thinking]?.media {
+            #expect(thinkingFrames.count == BotAvatarManifest.maxStateFrames)
+        } else {
+            Issue.record("Expected thinking WebP frames")
+        }
+    }
+
+    private static func realtimeDataEvent(accountId: Int, msgId: Int, data: Data) throws -> CoreEvent {
+        let bytes = data.map(String.init).joined(separator: ",")
+        let json = """
+            {"contextId":\(accountId),"event":{"kind":"WebxdcRealtimeData","msgId":\(msgId),"data":[\(bytes)]}}
+            """
+        return try JSONDecoder().decode(CoreEvent.self, from: Data(json.utf8))
+    }
+}
+
+private final class BotAnchorRotationCore: CoreClient, @unchecked Sendable {
+    let anchorPath: String
+    private let lock = NSLock()
+    private var mediaIds: [Int] = [2]
+    private var advertisedIds: [Int] = []
+    private var leftIds: [Int] = []
+    private var waiters: [Int: [CheckedContinuation<Void, Never>]] = [:]
+
+    var leftAnchorIds: [Int] { lock.withLock { leftIds } }
+
+    init(anchorPath: String) {
+        self.anchorPath = anchorPath
+    }
+
+    func addAnchor(msgId: Int) {
+        lock.withLock { mediaIds.append(msgId) }
+    }
+
+    func waitForAdvertisement(msgId: Int) async {
+        let already = lock.withLock { advertisedIds.contains(msgId) }
+        if already { return }
+        await withCheckedContinuation { cont in
+            lock.withLock {
+                if advertisedIds.contains(msgId) {
+                    cont.resume()
+                } else {
+                    waiters[msgId, default: []].append(cont)
+                }
+            }
+        }
+    }
+
+    func request<R: Decodable & Sendable>(
+        _ method: String, _ params: [any Encodable & Sendable], as: R.Type
+    ) async throws -> R {
+        let json: String
+        switch method {
+        case "get_chat_contacts":
+            json = "[1,5]"
+        case "get_contact":
+            let id = params[1] as? Int ?? 5
+            json = """
+                {"id":\(id),"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE",
+                 "status":"","isBlocked":false,"isBot":\(id == 5),"lastSeen":0}
+                """
+        case "get_chat_media":
+            let ids = lock.withLock { mediaIds }
+            json = "[\(ids.map(String.init).joined(separator: ","))]"
+        case "get_messages":
+            let requested = params[1] as? [Int] ?? []
+            let entries = requested.map { id in
+                """
+                "\(id)":{"kind":"message","id":\(id),"chatId":10,"fromId":5,"text":"","state":10,
+                 "timestamp":\(id),"sortTimestamp":\(id),"receivedTimestamp":\(id),"downloadState":"Done",
+                 "file":"\(anchorPath)","fileName":"live.presence.xdc",
+                 "sender":{"id":5,"displayName":"Minai","address":"minai@example.org","color":"#5A8DEE"},
+                 "viewType":"Webxdc","dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """
+            }.joined(separator: ",")
+            json = "{\(entries)}"
+        case "send_webxdc_realtime_advertisement":
+            if let msgId = params[1] as? Int {
+                let toResume: [CheckedContinuation<Void, Never>] = lock.withLock {
+                    advertisedIds.append(msgId)
+                    return waiters.removeValue(forKey: msgId) ?? []
+                }
+                for cont in toResume { cont.resume() }
+            }
+            json = "null"
+        case "leave_webxdc_realtime":
+            if let msgId = params[1] as? Int {
+                lock.withLock { leftIds.append(msgId) }
+            }
+            json = "null"
+        default:
+            json = "null"
+        }
+        return try JSONDecoder().decode(R.self, from: Data(json.utf8))
     }
 }
 

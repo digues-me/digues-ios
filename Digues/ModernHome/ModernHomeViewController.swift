@@ -262,7 +262,9 @@ final class ModernHomeViewController: UIViewController {
             guard pagerState.selectedTab != target || pagerState.isSettling else { return }
             DiguesHaptics.tap()
             pagerState.select(target, tabs: tabs)
-            refreshData()
+            if observationTask == nil {
+                refreshData()
+            }
         }
         filterBar.menuProvider = { [weak self] id in
             self?.folderMenu(for: id)
@@ -602,6 +604,7 @@ final class ModernHomeViewController: UIViewController {
                     _ = folderStore.tabOrder
                     _ = folderStore.showFolderTags
                     _ = pagerState.selectedTab
+                    _ = pagerState.programmaticSelection
                     _ = model.profiles.profiles
                     _ = model.chatToOpen
                     _ = appearance.settings
@@ -627,10 +630,13 @@ final class ModernHomeViewController: UIViewController {
         refreshData()
     }
 
+    private func reconcileChatKeysIfNeeded() {
+        guard store.isLoaded, !folderStore.folders.isEmpty else { return }
+        folderStore.reconcileChatKeys(with: store.allChatsIncludingArchived)
+    }
+
     private func refreshData() {
-        if store.isLoaded, !folderStore.folders.isEmpty {
-            folderStore.reconcileChatKeys(with: store.allChatsIncludingArchived)
-        }
+        reconcileChatKeysIfNeeded()
         updateProfileBadge()
         updateActionButtons()
         updateStatusHeader()

@@ -135,10 +135,14 @@ final class ModernChatRowCell: UICollectionViewListCell {
         mediaTask = nil
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
-            botAvatarView.configure(posterImage: nil, videoURL: nil, floating: true)
+            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
         }
         botAvatarView.isHidden = true
         avatarContainer.isHidden = false
+    }
+
+    func setBotAvatarPlaybackSuspended(_ suspended: Bool) {
+        botAvatarView.isPlaybackSuspended = suspended
     }
 
     private func setupViews() {
@@ -561,6 +565,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
         if !model.isArchivedRow, !model.isRequestsRow, !model.isSelfTalk, !model.isDeviceTalk, !model.isContactRequest,
             let botAvatar = model.botAvatar,
             botAvatar.presentation == .floating || botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil
+                || botAvatar.idleLottieURL != nil
         {
             if loadedBotAvatar != botAvatar {
                 if let posterImage = UIImage.downsampled(contentsOfFile: botAvatar.posterURL.path, maxPixelSize: 300) {
@@ -569,10 +574,12 @@ final class ModernChatRowCell: UICollectionViewListCell {
                         posterImage: posterImage,
                         videoURL: botAvatar.idleVideoURL,
                         idleWebPURL: botAvatar.idleWebPURL,
+                        idleLottieURL: botAvatar.idleLottieURL,
                         floating: botAvatar.presentation == .floating)
                 } else {
                     loadedBotAvatar = nil
-                    botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
+                    botAvatarView.configure(
+                        posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
                 }
             }
             if loadedBotAvatar != nil {
@@ -585,7 +592,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
-            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, floating: true)
+            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
         }
         botAvatarView.isHidden = true
         avatarContainer.isHidden = false
