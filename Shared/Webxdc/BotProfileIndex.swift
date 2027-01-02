@@ -17,9 +17,11 @@ import Observation
     private var revokedSubbotChats: Set<PresenceStore.ChatKey> = []
     private(set) var revision = 0
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let appGroupDefaults: UserDefaults?
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, appGroupDefaults: UserDefaults? = nil) {
         self.defaults = defaults
+        self.appGroupDefaults = appGroupDefaults ?? (defaults === UserDefaults.standard ? AppGroup.defaults : nil)
         if let savedProfiles = defaults.array(forKey: Self.profilesDefaultsKey) as? [Int] {
             profilesWithBots = Set(savedProfiles)
         }
@@ -47,6 +49,7 @@ import Observation
                 }
             }
         }
+        syncSubbotChatsToAppGroupIfNeeded()
     }
 
     private static func parseKey(_ raw: String) -> PresenceStore.ChatKey? {
@@ -95,7 +98,11 @@ import Observation
         let insertedSubbot = subbotChats.insert(key).inserted
         let insertedChat = botChats.insert(key).inserted
         let insertedProfile = profilesWithBots.insert(accountId).inserted
-        if insertedSubbot { persistSubbotChats() }
+        if insertedSubbot {
+            persistSubbotChats()
+        } else {
+            syncSubbotChatsToAppGroupIfNeeded()
+        }
         if insertedChat { persistBotChats() }
         if insertedProfile { persistProfiles() }
         if insertedSubbot || insertedChat || insertedProfile { revision &+= 1 }
@@ -108,6 +115,9 @@ import Observation
         let insertedRevoked = revokedSubbotChats.insert(key).inserted
         if removedSubbot { persistSubbotChats() }
         if insertedRevoked { persistRevokedSubbotChats() }
+        if defaults === UserDefaults.standard {
+            BotAvatarStore.shared.revokeChat(accountId: accountId, chatId: chatId)
+        }
         if removedSubbot || insertedRevoked { revision &+= 1 }
     }
 
@@ -140,8 +150,15 @@ import Observation
     private func persistSubbotChats() {
         let encoded = subbotChats.map(\.storageKey).sorted()
         defaults.set(encoded, forKey: Self.subbotChatsDefaultsKey)
-        if defaults === UserDefaults.standard {
-            AppGroup.defaults?.set(encoded, forKey: Self.subbotChatsDefaultsKey)
+        appGroupDefaults?.set(encoded, forKey: Self.subbotChatsDefaultsKey)
+    }
+
+    private func syncSubbotChatsToAppGroupIfNeeded() {
+        guard let appGroupDefaults else { return }
+        let encoded = subbotChats.map(\.storageKey).sorted()
+        let existing = appGroupDefaults.stringArray(forKey: Self.subbotChatsDefaultsKey) ?? []
+        if existing != encoded {
+            appGroupDefaults.set(encoded, forKey: Self.subbotChatsDefaultsKey)
         }
     }
 

@@ -191,7 +191,8 @@ enum PushFetch {
             guard !Task.isCancelled else { return fallback(for: push) }
             let shown: UNNotificationContent
             if banner.showsPreview {
-                let photo = await MessageNotification.avatarData(for: banner.chat, sender: banner.sender)
+                let photo = await MessageNotification.avatarData(
+                    for: banner.chat, accountId: banner.accountId, sender: banner.sender)
                 let intents = MessageNotification.intents(
                     for: banner.content, accountId: banner.accountId, chat: banner.chat, sender: banner.sender,
                     profile: banner.profile, photo: photo)

@@ -344,6 +344,66 @@ struct MessageNotificationTests {
         #expect(content.body == "per variar")
     }
 
+    @Test func avatarDataPrefersBotNotificationAvatarForSubbotAndSingleChatOnly() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-notif-avatar-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let suiteName = "digues.tests.notif-subbots.\(UUID().uuidString)"
+        let subbotDefaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { subbotDefaults.removePersistentDomain(forName: suiteName) }
+        subbotDefaults.set(["2:11"], forKey: "digues.bots.subbotChats.v1")
+
+        let accountDir = tempDir.appendingPathComponent("2", isDirectory: true)
+        try FileManager.default.createDirectory(at: accountDir, withIntermediateDirectories: true)
+
+        // Create a distinct 16x16 PNG for the bot notification avatar mirror (accountId 2, chatId 11).
+        let botAvatarURL = accountDir.appendingPathComponent("11.png")
+        let botPNG = try #require(
+            NotificationAvatarRenderer.initialsPNG(id: 99, name: "CC", coreColor: "#2E8B57", pixelSize: 16))
+        try botPNG.write(to: botAvatarURL)
+
+        let subbotGroupJSON =
+            ##"{"id":11,"name":"Cabreta Comptable","color":"#876492","chatType":"Group","archived":false,"pinned":false,"isMuted":false,"isSelfTalk":false,"isDeviceChat":false,"isContactRequest":false,"freshMessageCounter":0,"contactIds":[],"canSend":true}"##
+        let subbotGroup = try JSONDecoder().decode(ChatInfo.self, from: Data(subbotGroupJSON.utf8))
+
+        // Known subbot notification (sender == nil) uses the mirrored bot notification avatar (16x16) instead of 240x240 initials.
+        let subbotAvatar = try #require(
+            await MessageNotification.avatarData(
+                for: subbotGroup, accountId: 2, sender: nil, botAvatarDirectory: tempDir,
+                subbotDefaults: subbotDefaults))
+        let subbotImage = try #require(
+            CGImageSourceCreateWithData(subbotAvatar as CFData, nil).flatMap {
+                CGImageSourceCreateImageAtIndex($0, 0, nil)
+            })
+        #expect(subbotImage.width == 16 && subbotImage.height == 16)
+
+        // Ordinary or revoked group (not in subbotDefaults, even with sender == nil) ignores any leftover mirror file.
+        subbotDefaults.set([], forKey: "digues.bots.subbotChats.v1")
+        let revokedAvatar = try #require(
+            await MessageNotification.avatarData(
+                for: subbotGroup, accountId: 2, sender: nil, botAvatarDirectory: tempDir,
+                subbotDefaults: subbotDefaults))
+        let revokedImage = try #require(
+            CGImageSourceCreateWithData(revokedAvatar as CFData, nil).flatMap {
+                CGImageSourceCreateImageAtIndex($0, 0, nil)
+            })
+        #expect(revokedImage.width == 240 && revokedImage.height == 240)
+
+        // Regular group notification (sender != nil) ignores the bot notification avatar and uses the sender's avatar.
+        subbotDefaults.set(["2:11"], forKey: "digues.bots.subbotChats.v1")
+        let sender = NotificationSender(id: 42, name: "Alice", color: "#4CAF50", profileImage: nil)
+        let groupAvatar = try #require(
+            await MessageNotification.avatarData(
+                for: subbotGroup, accountId: 2, sender: sender, botAvatarDirectory: tempDir,
+                subbotDefaults: subbotDefaults))
+        let groupImage = try #require(
+            CGImageSourceCreateWithData(groupAvatar as CFData, nil).flatMap {
+                CGImageSourceCreateImageAtIndex($0, 0, nil)
+            })
+        #expect(groupImage.width == 240 && groupImage.height == 240)
+    }
+
     @Test func stickerNotificationSummaryReplacesRawLottieFilenameAndSkipsPlainText() async {
         let core = StickerNotifyStubCore()
         let lottie = MessageNotificationInfo(chatName: "Anna", summaryPrefix: nil, summaryText: "📎 Duck__😂__000.tgs")

@@ -333,11 +333,52 @@ enum MessageNotification {
         }
     }
 
-    /// The sender's photo or initials for a group message, or the chat's photo or initials otherwise.
-    @concurrent static func avatarData(for chat: ChatInfo, sender: NotificationSender? = nil) async -> Data? {
+    nonisolated static var defaultBotNotificationAvatarDirectory: URL? {
+        AppGroup.containerURL?.appendingPathComponent("notification-avatars", isDirectory: true)
+    }
+
+    nonisolated static func botNotificationAvatarPath(
+        accountId: Int, chatId: Int, directory: URL? = defaultBotNotificationAvatarDirectory
+    ) -> String? {
+        guard
+            let url = directory?
+                .appendingPathComponent("\(accountId)", isDirectory: true)
+                .appendingPathComponent("\(chatId).png"),
+            FileManager.default.fileExists(atPath: url.path)
+        else { return nil }
+        return url.path
+    }
+
+    /// The sender's photo or initials for a group message, or the bot pack / chat photo / initials otherwise.
+    /// Group chats only consult the bot pack mirror when explicitly recorded as a subbot (never ordinary or revoked groups).
+    @concurrent static func avatarData(
+        for chat: ChatInfo,
+        accountId: Int? = nil,
+        sender: NotificationSender? = nil,
+        botAvatarDirectory: URL? = defaultBotNotificationAvatarDirectory,
+        subbotDefaults: UserDefaults? = AppGroup.defaults
+    ) async -> Data? {
         if chat.chatType != "Single", let sender {
             if let photo = await imageData(atPath: sender.profileImage) { return photo }
             return NotificationAvatarRenderer.initialsPNG(id: sender.id ?? chat.id, name: sender.name, coreColor: sender.color)
+        }
+        if let accountId {
+            let allowsBotAvatar: Bool =
+                if chat.chatType == "Single" {
+                    true
+                } else if chat.chatType == "Group" {
+                    (subbotDefaults?.stringArray(forKey: "digues.bots.subbotChats.v1") ?? [])
+                        .contains("\(accountId):\(chat.id)")
+                } else {
+                    false
+                }
+            if allowsBotAvatar,
+                let botPath = botNotificationAvatarPath(
+                    accountId: accountId, chatId: chat.id, directory: botAvatarDirectory),
+                let photo = await imageData(atPath: botPath)
+            {
+                return photo
+            }
         }
         if let photo = await imageData(atPath: chat.profileImage) { return photo }
         return NotificationAvatarRenderer.initialsPNG(for: chat)

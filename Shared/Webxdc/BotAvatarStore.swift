@@ -9,6 +9,7 @@ import Observation
         let rev: Int
         let presentation: BotAvatarManifest.Presentation
         let posterURL: URL
+        let flatURL: URL?
         let idleVideoURL: URL?
         let idleWebPURL: URL?
 
@@ -16,12 +17,14 @@ import Observation
             rev: Int,
             presentation: BotAvatarManifest.Presentation,
             posterURL: URL,
+            flatURL: URL? = nil,
             idleVideoURL: URL?,
             idleWebPURL: URL? = nil
         ) {
             self.rev = rev
             self.presentation = presentation
             self.posterURL = posterURL
+            self.flatURL = flatURL
             self.idleVideoURL = idleVideoURL
             self.idleWebPURL = idleWebPURL
         }
@@ -33,6 +36,7 @@ import Observation
     private static let maxTotalDecodedBytes = 32 * 1024 * 1024
 
     private let cacheRoot: URL
+    private let notificationAvatarRoot: URL?
     private(set) var revision = 0
     private var avatars: [PresenceStore.ChatKey: BotAvatar] = [:]
     private var persistedByChat: [PresenceStore.ChatKey: CachedChatListAvatar] = [:]
@@ -42,17 +46,22 @@ import Observation
     @ObservationIgnored private var inspectedMessages: Set<WebxdcStore.Key> = []
     @ObservationIgnored private var inFlight: [WebxdcStore.Key: Task<BotAvatar?, Never>] = [:]
     @ObservationIgnored private var chatIngestTail: [PresenceStore.ChatKey: Task<Void, Never>] = [:]
+    @ObservationIgnored private var mirrorTasks: [PresenceStore.ChatKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var accountGenerations: [Int: Int] = [:]
     @ObservationIgnored private var scannedChats: Set<PresenceStore.ChatKey> = []
 
-    init(cacheRoot: URL? = nil) {
+    init(cacheRoot: URL? = nil, notificationAvatarRoot: URL? = nil) {
         if let cacheRoot {
             self.cacheRoot = cacheRoot
+            self.notificationAvatarRoot = notificationAvatarRoot
         } else {
             let base =
                 FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
             self.cacheRoot = base.appendingPathComponent("bot-avatars", isDirectory: true)
+            self.notificationAvatarRoot =
+                notificationAvatarRoot
+                ?? MessageNotification.defaultBotNotificationAvatarDirectory
         }
     }
 
@@ -94,6 +103,9 @@ import Observation
             // Folder format: <chatId>-<messageId>-rev<rev>
             let parts = folder.lastPathComponent.split(separator: "-")
             guard parts.count >= 3, let chatId = Int(parts[0]), let folderMsgId = Int(parts[1]) else { continue }
+            if BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId) {
+                continue
+            }
             let posterURL = folder.appendingPathComponent("poster.png")
             let metaURL = folder.appendingPathComponent("meta.json")
             guard fm.fileExists(atPath: posterURL.path),
@@ -123,14 +135,20 @@ import Observation
                     continue
                 }
             }
+            let flatURL = folder.appendingPathComponent("flat.png")
+            let existingFlat = fm.fileExists(atPath: flatURL.path) ? flatURL : nil
             messageIdByChat[key] = folderMsgId
             persistedByChat[key] = CachedChatListAvatar(
                 rev: meta.rev,
                 presentation: meta.presentation,
                 posterURL: posterURL,
+                flatURL: existingFlat,
                 idleVideoURL: idleURL,
                 idleWebPURL: idleWebPURL
             )
+            mirrorNotificationAvatar(
+                accountId: accountId, chatId: chatId, flatURL: existingFlat, posterURL: posterURL,
+                overwriteExisting: false)
             hydratedAny = true
         }
         if hydratedAny {
@@ -152,9 +170,86 @@ import Observation
         inFlight = inFlight.filter { $0.key.accountId != accountId }
         for (key, task) in chatIngestTail where key.accountId == accountId { task.cancel() }
         chatIngestTail = chatIngestTail.filter { $0.key.accountId != accountId }
+        for (key, task) in mirrorTasks where key.accountId == accountId { task.cancel() }
+        mirrorTasks = mirrorTasks.filter { $0.key.accountId != accountId }
         revision &+= 1
         let accountDir = cacheRoot.appendingPathComponent("\(accountId)", isDirectory: true)
         try? FileManager.default.removeItem(at: accountDir)
+        if let notifDir = notificationAvatarRoot?.appendingPathComponent("\(accountId)", isDirectory: true) {
+            try? FileManager.default.removeItem(at: notifDir)
+        }
+    }
+
+    func revokeChat(accountId: Int, chatId: Int) {
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        chatIngestTail.removeValue(forKey: key)?.cancel()
+        mirrorTasks.removeValue(forKey: key)?.cancel()
+        avatars.removeValue(forKey: key)
+        persistedByChat.removeValue(forKey: key)
+        messageIdByChat.removeValue(forKey: key)
+        accessOrder.removeAll { $0 == key }
+        scannedChats.remove(key)
+        removeNotificationAvatar(accountId: accountId, chatId: chatId)
+        let accountDir = cacheRoot.appendingPathComponent("\(accountId)", isDirectory: true)
+        let prefix = "\(chatId)-"
+        if let folders = try? FileManager.default.contentsOfDirectory(
+            at: accountDir, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        {
+            for folder in folders where folder.lastPathComponent.hasPrefix(prefix) {
+                try? FileManager.default.removeItem(at: folder)
+            }
+        }
+        revision &+= 1
+    }
+
+    func removeNotificationAvatar(accountId: Int, chatId: Int) {
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        mirrorTasks.removeValue(forKey: key)?.cancel()
+        guard let url = notificationAvatarURL(accountId: accountId, chatId: chatId) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func notificationAvatarURL(accountId: Int, chatId: Int) -> URL? {
+        notificationAvatarRoot?
+            .appendingPathComponent("\(accountId)", isDirectory: true)
+            .appendingPathComponent("\(chatId).png")
+    }
+
+    private func mirrorNotificationAvatar(
+        accountId: Int, chatId: Int, flatURL: URL?, posterURL: URL?, overwriteExisting: Bool = true
+    ) {
+        guard !BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId),
+            let destination = notificationAvatarURL(accountId: accountId, chatId: chatId)
+        else { return }
+        let fm = FileManager.default
+        if !overwriteExisting, fm.fileExists(atPath: destination.path) { return }
+        let source =
+            (flatURL.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil })
+            ?? (posterURL.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil })
+        guard let source else { return }
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        mirrorTasks[key]?.cancel()
+        let startedGen = accountGenerations[accountId] ?? 0
+        let task = Task { @MainActor in
+            await Self.writeNotificationAvatar(from: source, to: destination, overwriteExisting: overwriteExisting)
+            if (self.accountGenerations[accountId] ?? 0) != startedGen
+                || BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId)
+            {
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
+        mirrorTasks[key] = task
+    }
+
+    @concurrent private nonisolated static func writeNotificationAvatar(
+        from source: URL, to destination: URL, overwriteExisting: Bool
+    ) async {
+        guard !Task.isCancelled else { return }
+        let fm = FileManager.default
+        if !overwriteExisting, fm.fileExists(atPath: destination.path) { return }
+        guard let data = try? Data(contentsOf: source), !Task.isCancelled else { return }
+        try? fm.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: destination, options: .atomic)
     }
 
     private func evictIfNeeded(keeping protectedKey: PresenceStore.ChatKey) {
@@ -285,7 +380,9 @@ import Observation
         if inFlight[msgKey] == task {
             inFlight.removeValue(forKey: msgKey)
         }
-        guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedAccountGen else {
+        guard !Task.isCancelled, (accountGenerations[accountId] ?? 0) == startedAccountGen,
+            !BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId)
+        else {
             if let orphanedDir = loaded?.posterURL?.deletingLastPathComponent() {
                 try? FileManager.default.removeItem(at: orphanedDir)
             }
@@ -330,6 +427,12 @@ import Observation
                     || fm.fileExists(atPath: finalDir.appendingPathComponent("idle.webp").path))
             if oldDir != finalDir {
                 if alreadyInstalled {
+                    if let stagedFlat = loaded.flatURL, fm.fileExists(atPath: stagedFlat.path) {
+                        let targetFlat = finalDir.appendingPathComponent("flat.png")
+                        if !fm.fileExists(atPath: targetFlat.path) {
+                            try? fm.copyItem(at: stagedFlat, to: targetFlat)
+                        }
+                    }
                     try? fm.removeItem(at: oldDir)
                 } else {
                     try? fm.removeItem(at: finalDir)
@@ -349,11 +452,13 @@ import Observation
                     let remappedWebP = loaded.idleWebPURL.map {
                         finalDir.appendingPathComponent($0.lastPathComponent)
                     }
+                    let candidateFlat = finalDir.appendingPathComponent("flat.png")
                     finalAvatar = BotAvatar(
                         rev: loaded.rev,
                         presentation: loaded.presentation,
                         posterImage: loaded.posterImage,
                         posterURL: finalDir.appendingPathComponent("poster.png"),
+                        flatURL: fm.fileExists(atPath: candidateFlat.path) ? candidateFlat : nil,
                         idleWebPURL: remappedWebP.flatMap { fm.fileExists(atPath: $0.path) ? $0 : nil },
                         states: remappedStates,
                         estimatedDecodedBytes: loaded.estimatedDecodedBytes
@@ -371,9 +476,12 @@ import Observation
                     rev: finalAvatar.rev,
                     presentation: finalAvatar.presentation,
                     posterURL: keptPoster,
+                    flatURL: finalAvatar.flatURL,
                     idleVideoURL: finalAvatar.idleVideoURL,
                     idleWebPURL: finalAvatar.idleWebPURL
                 )
+                mirrorNotificationAvatar(
+                    accountId: accountId, chatId: chatId, flatURL: finalAvatar.flatURL, posterURL: keptPoster)
             }
         }
 
@@ -396,8 +504,10 @@ import Observation
         let startedGen = accountGenerations[accountId] ?? 0
         let pending = knownBotChatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
-            let needsIdleUpgrade = persistedByChat[key].map { $0.idleVideoURL == nil && $0.idleWebPURL == nil } ?? true
-            return !scannedChats.contains(key) && avatars[key] == nil && needsIdleUpgrade
+            let needsUpgrade =
+                persistedByChat[key].map { ($0.idleVideoURL == nil && $0.idleWebPURL == nil) || $0.flatURL == nil }
+                ?? true
+            return !scannedChats.contains(key) && avatars[key] == nil && needsUpgrade
         }
         guard !pending.isEmpty else { return }
 
@@ -477,8 +587,10 @@ import Observation
         let startedGen = accountGenerations[accountId] ?? 0
         let pending = chatIds.filter { chatId in
             let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
-            let needsIdleUpgrade = persistedByChat[key].map { $0.idleVideoURL == nil && $0.idleWebPURL == nil } ?? true
-            return !scannedChats.contains(key) && avatars[key] == nil && needsIdleUpgrade
+            let needsUpgrade =
+                persistedByChat[key].map { ($0.idleVideoURL == nil && $0.idleWebPURL == nil) || $0.flatURL == nil }
+                ?? true
+            return !scannedChats.contains(key) && avatars[key] == nil && needsUpgrade
         }
         guard !pending.isEmpty else { return }
 

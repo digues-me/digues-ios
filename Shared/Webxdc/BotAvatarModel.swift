@@ -157,6 +157,7 @@ struct BotAvatar: Sendable {
     let presentation: BotAvatarManifest.Presentation
     let posterImage: CGImage
     let posterURL: URL?
+    let flatURL: URL?
     let idleWebPURL: URL?
     let states: [PresenceKind: StateClip]
     let estimatedDecodedBytes: Int
@@ -166,6 +167,7 @@ struct BotAvatar: Sendable {
         presentation: BotAvatarManifest.Presentation,
         posterImage: CGImage,
         posterURL: URL?,
+        flatURL: URL? = nil,
         idleWebPURL: URL? = nil,
         states: [PresenceKind: StateClip],
         estimatedDecodedBytes: Int
@@ -174,6 +176,7 @@ struct BotAvatar: Sendable {
         self.presentation = presentation
         self.posterImage = posterImage
         self.posterURL = posterURL
+        self.flatURL = flatURL
         self.idleWebPURL = idleWebPURL
         self.states = states
         self.estimatedDecodedBytes = estimatedDecodedBytes
@@ -254,6 +257,7 @@ enum BotAvatarLoader {
             guard let cacheDirectory else { return parsed }
             let persisted = persistNonVideoAssets(
                 posterImage: posterImage,
+                flatImage: prepared.flatImage,
                 archive: archive,
                 manifest: manifest,
                 destination: cacheDirectory
@@ -263,6 +267,7 @@ enum BotAvatarLoader {
                 presentation: parsed.presentation,
                 posterImage: parsed.posterImage,
                 posterURL: persisted.posterURL,
+                flatURL: persisted.flatURL,
                 idleWebPURL: persisted.idleWebPURL,
                 states: parsed.states,
                 estimatedDecodedBytes: parsed.estimatedDecodedBytes
@@ -295,6 +300,12 @@ enum BotAvatarLoader {
         // Write downsampled 180px transparent poster.png for instant frame-0 chat list hydration.
         let stagedPosterURL = stagingDir.appendingPathComponent("poster.png")
         guard writePNG(posterImage, to: stagedPosterURL, maxSide: 180) else { return nil }
+        let wroteFlat: Bool
+        if let flatImage = prepared.flatImage {
+            wroteFlat = writePNG(flatImage, to: stagingDir.appendingPathComponent("flat.png"), maxSide: 240)
+        } else {
+            wroteFlat = false
+        }
 
         // Deduplicate video validation per filename.
         var validatedMovFiles: Set<String> = []
@@ -401,6 +412,7 @@ enum BotAvatarLoader {
             presentation: manifest.presentation,
             posterImage: posterImage,
             posterURL: finalDir.appendingPathComponent("poster.png"),
+            flatURL: wroteFlat ? finalDir.appendingPathComponent("flat.png") : nil,
             states: clips,
             estimatedDecodedBytes: decodedBytes
         )
@@ -455,6 +467,7 @@ enum BotAvatarLoader {
         let archive: StickerPackArchive
         let manifest: BotAvatarManifest
         let posterImage: CGImage
+        let flatImage: CGImage?
     }
 
     private nonisolated static func prepareArchive(_ archiveData: Data) -> PreparedArchive? {
@@ -484,13 +497,17 @@ enum BotAvatarLoader {
         else { return nil }
 
         // Validate optional `flat` image under the same trust and size rules as `poster`.
+        let flatImage: CGImage?
         if let flat = manifest.flat {
             guard let flatData = archive.read(flat, limit: BotAvatarManifest.maxPosterBytes),
-                decodeValidPosterImage(flatData) != nil
+                let decodedFlat = decodeValidPosterImage(flatData)
             else { return nil }
+            flatImage = decodedFlat
+        } else {
+            flatImage = nil
         }
 
-        return PreparedArchive(archive: archive, manifest: manifest, posterImage: posterImage)
+        return PreparedArchive(archive: archive, manifest: manifest, posterImage: posterImage, flatImage: flatImage)
     }
 
     private nonisolated static func parseNonVideoStates(
@@ -553,10 +570,11 @@ enum BotAvatarLoader {
 
     private nonisolated static func persistNonVideoAssets(
         posterImage: CGImage,
+        flatImage: CGImage?,
         archive: StickerPackArchive,
         manifest: BotAvatarManifest,
         destination: URL
-    ) -> (posterURL: URL?, idleWebPURL: URL?) {
+    ) -> (posterURL: URL?, flatURL: URL?, idleWebPURL: URL?) {
         let fm = FileManager.default
         let staging = destination.deletingLastPathComponent()
             .appendingPathComponent(".staging-\(UUID().uuidString)", isDirectory: true)
@@ -565,7 +583,11 @@ enum BotAvatarLoader {
             let stagedPoster = staging.appendingPathComponent("poster.png")
             guard writePNG(posterImage, to: stagedPoster, maxSide: 180) else {
                 try? fm.removeItem(at: staging)
-                return (nil, nil)
+                return (nil, nil, nil)
+            }
+            var hasFlat = false
+            if let flatImage {
+                hasFlat = writePNG(flatImage, to: staging.appendingPathComponent("flat.png"), maxSide: 240)
             }
             var idleWebPFile: String? = nil
             if let idleSpec = manifest.states[.idle],
@@ -593,11 +615,12 @@ enum BotAvatarLoader {
             try fm.moveItem(at: staging, to: destination)
             return (
                 destination.appendingPathComponent("poster.png"),
+                hasFlat ? destination.appendingPathComponent("flat.png") : nil,
                 idleWebPFile.map { destination.appendingPathComponent($0) }
             )
         } catch {
             try? fm.removeItem(at: staging)
-            return (nil, nil)
+            return (nil, nil, nil)
         }
     }
 

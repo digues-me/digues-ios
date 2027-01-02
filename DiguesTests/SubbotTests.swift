@@ -36,6 +36,30 @@ struct SubbotTests {
         #expect(afterRestart.isRevokedSubbotChat(accountId: 1, chatId: 42))
     }
 
+    @Test("BotProfileIndex mirrors pre-existing subbot chats to App Group defaults on init")
+    @MainActor func subbotIndexMirrorsExistingSubbotsToAppGroup() throws {
+        let stdSuite = "digues.tests.subbot.std.\(UUID().uuidString)"
+        let groupSuite = "digues.tests.subbot.group.\(UUID().uuidString)"
+        let std = try #require(UserDefaults(suiteName: stdSuite))
+        let group = try #require(UserDefaults(suiteName: groupSuite))
+        defer {
+            std.removePersistentDomain(forName: stdSuite)
+            group.removePersistentDomain(forName: groupSuite)
+        }
+
+        // Simulate an install where standard defaults already had a subbot before App Group mirroring existed.
+        std.set(["1:11"], forKey: "digues.bots.subbotChats.v1")
+        #expect(group.stringArray(forKey: "digues.bots.subbotChats.v1") == nil)
+
+        let index = BotProfileIndex(defaults: std, appGroupDefaults: group)
+        #expect(index.isKnownSubbotChat(accountId: 1, chatId: 11))
+        #expect(group.stringArray(forKey: "digues.bots.subbotChats.v1") == ["1:11"])
+
+        // Revoking removes the entry from App Group defaults too.
+        index.revokeSubbotChat(accountId: 1, chatId: 11)
+        #expect(group.stringArray(forKey: "digues.bots.subbotChats.v1") == [])
+    }
+
     @Test("BotConfigReducer parses explicit subbot flag")
     func parsesSubbotFlagInBotConfig() throws {
         let base: [String: Any] = [

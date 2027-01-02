@@ -64,6 +64,7 @@ extension AppModel {
                 Task { try? await INInteraction.delete(with: group) }
                 NotificationPreferences.setSilent(false, accountId: event.contextId, chatId: chatId)
                 ChatLockPreferences.setLocked(false, accountId: event.contextId, chatId: chatId)
+                BotAvatarStore.shared.removeNotificationAvatar(accountId: event.contextId, chatId: chatId)
             }
             // After the posts before it, so a banner still being built when its message went is withdrawn too.
             enqueue(.withdrawDeleted(accountId: event.contextId))
@@ -266,7 +267,7 @@ extension AppModel {
         for content: UNNotificationContent, accountId: Int, chat: ChatInfo, sender: NotificationSender? = nil,
         profile: String?
     ) async -> (donated: INSendMessageIntent, displayed: INSendMessageIntent) {
-        let photo = await MessageNotification.avatarData(for: chat, sender: sender)
+        let photo = await MessageNotification.avatarData(for: chat, accountId: accountId, sender: sender)
         return MessageNotification.intents(
             for: content, accountId: accountId, chat: chat, sender: sender, profile: profile, photo: photo)
     }
