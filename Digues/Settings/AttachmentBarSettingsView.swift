@@ -2,7 +2,7 @@ import Chatmail
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings → Personalization → Attachment Bar: the apps beside Gallery and File in the attachment sheet.
+/// Settings → Personalization → Interface → Attachment Bar: the apps beside Gallery and File in the attachment sheet.
 struct AttachmentBarSettingsView: View {
     let client: RPCClient
     let accountId: Int
@@ -54,14 +54,6 @@ struct AttachmentBarSettingsView: View {
                     Text("Up to 3 apps")
                 }
                 Section {
-                    TabNavigationLink {
-                        AppCatalogSettingsView(client: client, accountId: accountId)
-                    } label: {
-                        SettingsRow(
-                            title: "App Catalog", icon: "square.grid.2x2.fill", color: .indigo, detail: appCatalogValue)
-                    }
-                }
-                Section {
                     Button("Reset to Default") { bar.reset() }
                         .font(DiguesTypography.listRowTitle)
                         .disabled(bar.isDefault)
@@ -79,14 +71,6 @@ struct AttachmentBarSettingsView: View {
         }
         .environment(\.editMode, $editMode)
         .onChange(of: bar.entries.isEmpty) { _, isEmpty in if isEmpty { editMode = .inactive } }
-    }
-
-    private var appCatalogValue: String {
-        switch AppCatalogue.shared.source {
-        case .digues: "Digues"
-        case .store: "miniapps.chat"
-        case .custom: String(localized: "Custom")
-        }
     }
 }
 

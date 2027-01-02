@@ -15,11 +15,15 @@ enum SettingsSearchIcon: Hashable, Sendable {
     case offlineMode
     case notifications
     case privacy
+    case blockedContacts
     case dataStorage
+    case storage
     case chatFolders
     case appearance
+    case interface
     case stickers
     case attachmentBar
+    case appCatalog
     case chatListButtons
     case chatHeader
     case messageBar
@@ -44,11 +48,15 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .offlineMode: "airplane"
         case .notifications: "bell.badge.fill"
         case .privacy: "hand.raised.fill"
+        case .blockedContacts: "hand.raised.slash.fill"
         case .dataStorage: "chart.pie.fill"
+        case .storage: "internaldrive.fill"
         case .chatFolders: "folder.fill"
         case .appearance: "paintbrush.fill"
+        case .interface: "slider.horizontal.3"
         case .stickers: "face.smiling.inverse"
         case .attachmentBar: "paperclip"
+        case .appCatalog: "square.grid.2x2.fill"
         case .chatListButtons: "square.grid.2x2.fill"
         case .chatHeader: "rectangle.topthird.inset.filled"
         case .messageBar: "ellipsis.message.fill"
@@ -75,11 +83,15 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .offlineMode: .orange
         case .notifications: .red
         case .privacy: .blue
+        case .blockedContacts: .red
         case .dataStorage: .green
+        case .storage: .blue
         case .chatFolders: .blue
         case .appearance: .cyan
+        case .interface: .blue
         case .stickers: .indigo
         case .attachmentBar: .orange
+        case .appCatalog: .indigo
         case .chatListButtons: .purple
         case .chatHeader: .blue
         case .messageBar: .green
@@ -168,6 +180,7 @@ enum SettingsSearchAction: Hashable, Sendable {
     case storageUsage
     case chatFolders
     case appearance
+    case interface
     case accentColor
     case chatWallpaper
     case textSize
@@ -285,7 +298,27 @@ nonisolated enum SettingsSearchEngine {
         return result
     }
 
-    static func catalog(hasAvatar: Bool, canLinkDevice: Bool, hasMultipleProfiles: Bool = false) -> [SettingsSearchItem] {
+    /// Shows a result's category icon when either the icon or the breadcrumb trail changes from the row above.
+    static func iconVisibility(for items: [SettingsSearchItem]) -> [Bool] {
+        var visibility: [Bool] = []
+        visibility.reserveCapacity(items.count)
+        var previousIcon: SettingsSearchIcon?
+        var previousBreadcrumbs: [String]?
+        for item in items {
+            let show = previousIcon != item.icon || previousBreadcrumbs != item.breadcrumbs
+            visibility.append(show)
+            previousIcon = item.icon
+            previousBreadcrumbs = item.breadcrumbs
+        }
+        return visibility
+    }
+
+    static func catalog(
+        hasAvatar: Bool,
+        canLinkDevice: Bool,
+        hasMultipleProfiles: Bool = false,
+        hasCustomTranscriptionServer: Bool = false
+    ) -> [SettingsSearchItem] {
         var items: [SettingsSearchItem] = []
 
         // Profile & Account
@@ -310,8 +343,8 @@ nonisolated enum SettingsSearchEngine {
         items.append(
             SettingsSearchItem(
                 id: "profile/qr",
-                title: String(localized: "Add Contact"),
-                alternate: ["qr", "scan", "invite", "link", "code"],
+                title: String(localized: "Invite Someone"),
+                alternate: ["add contact", "qr", "scan", "invite", "link", "code"],
                 icon: .profile,
                 action: .addContactQR
             )
@@ -439,6 +472,16 @@ nonisolated enum SettingsSearchEngine {
                 action: .notifications
             )
         )
+        items.append(
+            SettingsSearchItem(
+                id: "notifications/muted-group-mentions",
+                title: String(localized: "Replies and Mentions in Muted Groups"),
+                alternate: ["muted", "groups", "mentions", "replies", "alerts"],
+                icon: .notifications,
+                breadcrumbs: [notificationsTitle],
+                action: .notifications
+            )
+        )
 
         // Privacy and Security
         let privacyTitle = String(localized: "Privacy and Security")
@@ -456,9 +499,19 @@ nonisolated enum SettingsSearchEngine {
                 id: "privacy/blocked",
                 title: String(localized: "Blocked Contacts"),
                 alternate: ["block", "spam", "unblock"],
-                icon: .privacy,
+                icon: .blockedContacts,
                 breadcrumbs: [privacyTitle],
                 action: .blockedContacts
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "privacy/who-can-add-to-groups",
+                title: String(localized: "Who Can Add You to Groups"),
+                alternate: ["groups", "invites", "contacts", "add"],
+                icon: .privacy,
+                breadcrumbs: [privacyTitle],
+                action: .privacy
             )
         )
         items.append(
@@ -523,6 +576,16 @@ nonisolated enum SettingsSearchEngine {
         )
         items.append(
             SettingsSearchItem(
+                id: "privacy/load-missing-previews",
+                title: String(localized: "Load Missing Previews"),
+                alternate: ["link previews", "url", "website", "preview"],
+                icon: .privacy,
+                breadcrumbs: [privacyTitle],
+                action: .privacy
+            )
+        )
+        items.append(
+            SettingsSearchItem(
                 id: "privacy/remove-tracking",
                 title: String(localized: "Remove Tracking"),
                 alternate: ["utm", "clean links", "filter list", "tracker"],
@@ -535,7 +598,17 @@ nonisolated enum SettingsSearchEngine {
             SettingsSearchItem(
                 id: "privacy/in-app-browser",
                 title: String(localized: "In-App Browser"),
-                alternate: ["safari", "links", "open in apps", "browser"],
+                alternate: ["safari", "links", "browser"],
+                icon: .privacy,
+                breadcrumbs: [privacyTitle],
+                action: .privacy
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "privacy/open-in-apps",
+                title: String(localized: "Open in Apps"),
+                alternate: ["links", "browser", "safari", "universal links"],
                 icon: .privacy,
                 breadcrumbs: [privacyTitle],
                 action: .privacy
@@ -544,6 +617,7 @@ nonisolated enum SettingsSearchEngine {
 
         // Data and Storage
         let dataTitle = String(localized: "Data and Storage")
+        let storageTitle = String(localized: "Storage")
         items.append(
             SettingsSearchItem(
                 id: "data",
@@ -556,9 +630,9 @@ nonisolated enum SettingsSearchEngine {
         items.append(
             SettingsSearchItem(
                 id: "data/storage",
-                title: String(localized: "Storage"),
+                title: storageTitle,
                 alternate: ["disk", "space", "clear cache", "usage", "delete"],
-                icon: .dataStorage,
+                icon: .storage,
                 breadcrumbs: [dataTitle],
                 action: .storageUsage
             )
@@ -568,8 +642,8 @@ nonisolated enum SettingsSearchEngine {
                 id: "data/delete-old-messages",
                 title: String(localized: "Delete Old Messages"),
                 alternate: ["auto-delete", "cleanup", "expire", "storage"],
-                icon: .dataStorage,
-                breadcrumbs: [dataTitle],
+                icon: .storage,
+                breadcrumbs: [dataTitle, storageTitle],
                 action: .storageUsage
             )
         )
@@ -578,6 +652,26 @@ nonisolated enum SettingsSearchEngine {
                 id: "data/auto-download",
                 title: String(localized: "Auto-Download"),
                 alternate: ["media", "cellular", "wifi", "photos", "videos"],
+                icon: .dataStorage,
+                breadcrumbs: [dataTitle],
+                action: .dataStorage
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "data/auto-download-open-chats",
+                title: String(localized: "Auto-download in open chats"),
+                alternate: ["media", "prefetch", "photos", "videos", "download"],
+                icon: .dataStorage,
+                breadcrumbs: [dataTitle],
+                action: .dataStorage
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "data/media-quality",
+                title: String(localized: "Media Quality"),
+                alternate: ["photos", "videos", "compression", "balanced", "hd"],
                 icon: .dataStorage,
                 breadcrumbs: [dataTitle],
                 action: .dataStorage
@@ -657,14 +751,24 @@ nonisolated enum SettingsSearchEngine {
             )
         )
 
-        // Personalization (Interface lives inside Appearance)
+        // Personalization
+        let interfaceTitle = String(localized: "Interface")
+        items.append(
+            SettingsSearchItem(
+                id: "interface",
+                title: interfaceTitle,
+                alternate: ["layout", "bars", "controls", "chrome", "navigation"],
+                icon: .interface,
+                action: .interface
+            )
+        )
         items.append(
             SettingsSearchItem(
                 id: "chat-list-buttons",
                 title: String(localized: "Chat List Buttons"),
                 alternate: ["buttons", "toolbar", "compose", "new message", "qr", "shortcut", "search bar", "settings"],
                 icon: .chatListButtons,
-                breadcrumbs: [appearanceTitle],
+                breadcrumbs: [interfaceTitle],
                 action: .chatListButtons
             )
         )
@@ -676,7 +780,7 @@ nonisolated enum SettingsSearchEngine {
                     "header", "title bar", "avatar", "centered", "classic", "capsule", "call", "video", "mute", "search",
                 ],
                 icon: .chatHeader,
-                breadcrumbs: [appearanceTitle],
+                breadcrumbs: [interfaceTitle],
                 action: .chatHeader
             )
         )
@@ -686,28 +790,26 @@ nonisolated enum SettingsSearchEngine {
                 title: String(localized: "Message Bar"),
                 alternate: ["composer", "stickers", "camera", "microphone", "voice message", "dictation", "buttons"],
                 icon: .messageBar,
-                breadcrumbs: [appearanceTitle],
+                breadcrumbs: [interfaceTitle],
                 action: .messageBar
             )
         )
-        let attachmentBarTitle = String(localized: "Attachment Bar")
         items.append(
             SettingsSearchItem(
                 id: "attachment-bar",
-                title: attachmentBarTitle,
+                title: String(localized: "Attachment Bar"),
                 alternate: ["webxdc", "mini apps", "apps", "composer"],
                 icon: .attachmentBar,
-                breadcrumbs: [appearanceTitle],
+                breadcrumbs: [interfaceTitle],
                 action: .attachmentBar
             )
         )
         items.append(
             SettingsSearchItem(
-                id: "attachment-bar/catalog",
+                id: "app-catalog",
                 title: String(localized: "App Catalog"),
                 alternate: ["webxdc", "store", "apps"],
-                icon: .attachmentBar,
-                breadcrumbs: [appearanceTitle, attachmentBarTitle],
+                icon: .appCatalog,
                 action: .appCatalog
             )
         )
@@ -723,12 +825,42 @@ nonisolated enum SettingsSearchEngine {
         )
         items.append(
             SettingsSearchItem(
+                id: "stickers/large-emoji",
+                title: String(localized: "Large Emoji"),
+                alternate: ["emoji", "big", "messages"],
+                icon: .stickers,
+                breadcrumbs: [stickersTitle],
+                action: .stickers
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "stickers/animated-emoji",
+                title: String(localized: "Animated Emoji"),
+                alternate: ["emoji", "animations", "packs"],
+                icon: .stickers,
+                breadcrumbs: [stickersTitle],
+                action: .stickers
+            )
+        )
+        items.append(
+            SettingsSearchItem(
                 id: "stickers/quick-reaction",
                 title: String(localized: "Quick Reaction"),
                 alternate: ["double tap", "like", "emoji", "reaction"],
                 icon: .stickers,
                 breadcrumbs: [stickersTitle],
                 action: .quickReaction
+            )
+        )
+        items.append(
+            SettingsSearchItem(
+                id: "stickers/gif-search",
+                title: String(localized: "GIF Search"),
+                alternate: ["giphy", "klipy", "gif", "provider", "search"],
+                icon: .stickers,
+                breadcrumbs: [stickersTitle],
+                action: .stickers
             )
         )
 
@@ -795,12 +927,35 @@ nonisolated enum SettingsSearchEngine {
         }
 
         // Voice & Transcription
+        let voiceTitle = String(localized: "Voice & Transcription")
         items.append(
             SettingsSearchItem(
                 id: "voice-transcription",
-                title: String(localized: "Voice & Transcription"),
+                title: voiceTitle,
                 alternate: ["whisper", "speech", "audio", "transcribe", "voice notes", "dictation", "read aloud"],
                 icon: .voiceTranscription,
+                action: .voiceTranscription
+            )
+        )
+        if hasCustomTranscriptionServer {
+            items.append(
+                SettingsSearchItem(
+                    id: "voice-transcription/read-aloud",
+                    title: String(localized: "Read Messages on Server"),
+                    alternate: ["read aloud", "tts", "speech", "server", "audio"],
+                    icon: .voiceTranscription,
+                    breadcrumbs: [voiceTitle],
+                    action: .voiceTranscription
+                )
+            )
+        }
+        items.append(
+            SettingsSearchItem(
+                id: "voice-transcription/dictation",
+                title: String(localized: "Voice Dictation"),
+                alternate: ["dictation", "speech", "microphone", "message bar"],
+                icon: .voiceTranscription,
+                breadcrumbs: [voiceTitle],
                 action: .voiceTranscription
             )
         )

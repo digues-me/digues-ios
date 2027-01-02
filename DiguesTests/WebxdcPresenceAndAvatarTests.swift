@@ -288,6 +288,35 @@ struct WebxdcPresenceAndAvatarTests {
         #expect(!FileManager.default.fileExists(atPath: tempRoot.appendingPathComponent("7").path))
     }
 
+    @Test @MainActor func botAvatarStoreInvalidatesStalePersistedEntryOnlyForMatchingPosterURL() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-bot-avatar-invalidate-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let folder = tempRoot.appendingPathComponent("9/42-100-rev2", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let posterURL = folder.appendingPathComponent("poster.png")
+        try Data([0x89, 0x50, 0x4E, 0x47]).write(to: posterURL)
+        let meta = PersistedBotAvatarMeta(rev: 2, presentation: .floating, idleVideoFile: nil)
+        try JSONEncoder().encode(meta).write(to: folder.appendingPathComponent("meta.json"))
+
+        let store = BotAvatarStore(cacheRoot: tempRoot)
+        store.hydrateFromDisk(accountId: 9)
+        let hydratedRev = store.revision
+        #expect(store.chatListAvatar(accountId: 9, chatId: 42)?.posterURL == posterURL)
+
+        // A stale read failure for an older URL must not clear a newer entry.
+        store.invalidatePersistedAvatar(
+            accountId: 9, chatId: 42, posterURL: tempRoot.appendingPathComponent("9/42-99-rev1/poster.png"))
+        #expect(store.revision == hydratedRev)
+        #expect(store.chatListAvatar(accountId: 9, chatId: 42) != nil)
+
+        // Invalidating the matching URL clears the stale entry and bumps revision.
+        store.invalidatePersistedAvatar(accountId: 9, chatId: 42, posterURL: posterURL)
+        #expect(store.revision > hydratedRev)
+        #expect(store.chatListAvatar(accountId: 9, chatId: 42) == nil)
+    }
+
     @Test @MainActor func botAvatarScanSkipsContactRequests() async {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("digues-bot-avatar-request-test-\(UUID().uuidString)", isDirectory: true)

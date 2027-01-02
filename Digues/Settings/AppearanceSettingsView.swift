@@ -4,8 +4,6 @@ import SwiftUI
 
 struct AppearanceSettingsView: View {
     let profile: SettingsProfile
-    let client: RPCClient
-    let accountId: Int
     @Environment(AppearanceStore.self) private var appearance
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.diguesTheme) private var theme
@@ -33,11 +31,6 @@ struct AppearanceSettingsView: View {
 
     private var activeWallpaperPalette: DiguesTheme.WallpaperPalette {
         appearance.chatTheme(isDark: colorScheme == .dark).wallpaper
-    }
-
-    private var attachmentBarValue: String {
-        AttachmentBar.shared.entries.map(\.displayName)
-            .formatted(.list(type: .and, width: .narrow))
     }
 
     var body: some View {
@@ -117,32 +110,6 @@ struct AppearanceSettingsView: View {
                     }
                 } header: {
                     Text("Messages")
-                }
-
-                Section {
-                    TabNavigationLink {
-                        HomeButtonsSettingsView()
-                    } label: {
-                        SettingsRow(title: "Chat List Buttons", icon: "square.grid.2x2.fill", color: .purple)
-                    }
-                    TabNavigationLink {
-                        ChatHeaderSettingsView()
-                    } label: {
-                        SettingsRow(title: "Chat Header", icon: "rectangle.topthird.inset.filled", color: .blue)
-                    }
-                    TabNavigationLink {
-                        ComposerSettingsView()
-                    } label: {
-                        SettingsRow(title: "Message Bar", icon: "ellipsis.message.fill", color: .green)
-                    }
-                    TabNavigationLink {
-                        AttachmentBarSettingsView(client: client, accountId: accountId)
-                    } label: {
-                        SettingsRow(
-                            title: "Attachment Bar", icon: "paperclip", color: .orange, detail: attachmentBarValue)
-                    }
-                } header: {
-                    Text("Interface")
                 }
 
                 AppearanceExtrasSections()

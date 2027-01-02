@@ -89,6 +89,27 @@ import Observation
         return persistedByChat[key]
     }
 
+    /// Drops a stale cached chat-list entry when its poster can no longer be read from disk,
+    /// keeping filesystem checks out of the hot `chatListAvatar` lookup path.
+    func invalidatePersistedAvatar(accountId: Int, chatId: Int, posterURL: URL) {
+        let key = PresenceStore.ChatKey(accountId: accountId, chatId: chatId)
+        var changed = false
+        if persistedByChat[key]?.posterURL == posterURL {
+            persistedByChat.removeValue(forKey: key)
+            messageIdByChat.removeValue(forKey: key)
+            changed = true
+        }
+        if avatars[key]?.posterURL == posterURL {
+            avatars.removeValue(forKey: key)
+            accessOrder.removeAll { $0 == key }
+            changed = true
+        }
+        if changed {
+            scannedChats.remove(key)
+            revision &+= 1
+        }
+    }
+
     /// Reads `Caches/bot-avatars/<accountId>/` synchronously on startup so the first chat-list frame has transparent posters.
     func hydrateFromDisk(accountId: Int) {
         guard !hydratedAccounts.contains(accountId) else { return }

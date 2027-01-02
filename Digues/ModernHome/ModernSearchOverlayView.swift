@@ -102,6 +102,7 @@ final class ModernSearchOverlayView: UIView, UICollectionViewDelegate, UITextFie
                     cell.configure(
                         ModernChatRowCell.Model(
                             id: "recent-\(chat.id)",
+                            accountId: store?.accountId,
                             chatId: chat.id,
                             title: chat.displayName,
                             preview: subtitle,

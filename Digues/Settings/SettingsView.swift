@@ -13,6 +13,7 @@ struct SettingsView: View {
     let folderStore: ChatFolderStore
     @Environment(\.diguesTheme) private var theme
     @Environment(AppModel.self) private var model
+    @Environment(AppearanceStore.self) private var appearance
     @Environment(\.tabRouter) private var router
     @Environment(\.openURL) private var openURL
     @Binding var profile: SettingsProfile
@@ -170,6 +171,7 @@ struct SettingsView: View {
             _ = model.ensureChatLockSync(accountId: accountId)
         }
         .onDisappear {
+            searching = false
             pushRelayRefreshTask?.cancel()
             removalCheckTask?.cancel()
             highlightResetTask?.cancel()
@@ -371,6 +373,26 @@ struct SettingsView: View {
             } label: {
                 SettingsRow(title: "Appearance", icon: "paintbrush.fill", color: .cyan)
             }
+            Button {
+                router?.push(interfaceDestination())
+            } label: {
+                HStack {
+                    SettingsRow(title: "Interface", icon: "slider.horizontal.3", color: .blue)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            TabNavigationLink {
+                AppCatalogSettingsView(client: client, accountId: accountId)
+            } label: {
+                SettingsRow(
+                    title: "App Catalog", icon: "square.grid.2x2.fill", color: .indigo, detail: appCatalogValue)
+            }
             TabNavigationLink {
                 StickerSettingsView()
             } label: {
@@ -553,14 +575,27 @@ struct SettingsView: View {
     }
 
     private var appearanceDestination: some View {
-        AppearanceSettingsView(profile: profile, client: client, accountId: accountId)
+        AppearanceSettingsView(profile: profile)
+    }
+
+    private func interfaceDestination() -> UIViewController {
+        InterfaceSettingsViewController(client: client, accountId: accountId, model: model, appearance: appearance)
+    }
+
+    private var appCatalogValue: String {
+        switch AppCatalogue.shared.source {
+        case .digues: "Digues"
+        case .store: "miniapps.chat"
+        case .custom: String(localized: "Custom")
+        }
     }
 
     private var searchItems: [SettingsSearchItem] {
         SettingsSearchEngine.catalog(
             hasAvatar: profile.avatar != nil,
             canLinkDevice: model.calls.call?.accountId != accountId,
-            hasMultipleProfiles: model.profiles.profiles.count > 1
+            hasMultipleProfiles: model.profiles.profiles.count > 1,
+            hasCustomTranscriptionServer: TranscriptionSettings.shared.engine == .customServer
         )
     }
 
@@ -577,17 +612,15 @@ struct SettingsView: View {
     }
 
     private func handleSearchSelection(_ item: SettingsSearchItem) {
+        searching = false
         switch item.action {
         case .editProfile:
-            searching = false
             beginEditing()
         case .changeProfilePhoto:
-            searching = false
             pickingPhoto = true
         case .addContactQR:
             router?.push(AddContactView(client: client, accountId: accountId))
         case .addProfile:
-            searching = false
             model.addProfile = AddProfileRequest()
         case .linkDevice:
             router?.push(AddSecondDeviceView(client: client, accountId: accountId, events: events))
@@ -619,6 +652,8 @@ struct SettingsView: View {
             router?.push(ChatFoldersSettingsView(folderStore: folderStore, chatListStore: chatListStore))
         case .appearance:
             router?.push(appearanceDestination)
+        case .interface:
+            router?.push(interfaceDestination())
         case .accentColor:
             router?.push(AccentColorPickerView(author: profile.name))
         case .chatWallpaper:
@@ -651,19 +686,14 @@ struct SettingsView: View {
         case .voiceTranscription:
             router?.push(VoiceTranscriptionSettingsView())
         case .reportProblem:
-            searching = false
             if let url = Self.bugReportURL { openURL(url) }
         case .privacyPolicy:
-            searching = false
             openURL(Self.privacyPolicyURL)
         case .starOnGitHub:
-            searching = false
             openURL(Self.repositoryURL)
         case .rateApp:
-            searching = false
             openURL(Self.reviewURL)
         case .shareDigues:
-            searching = false
             guard let presenter = UIApplication.shared.topViewController else { return }
             let sheet = UIActivityViewController(activityItems: [Self.websiteURL], applicationActivities: nil)
             if let popover = sheet.popoverPresentationController {

@@ -27,6 +27,7 @@ private final class GradientAvatarView: UIView {
 final class ModernChatRowCell: UICollectionViewListCell {
     struct Model: Equatable {
         let id: String
+        var accountId: Int? = nil
         let chatId: Int?
         let title: String
         let preview: String
@@ -603,6 +604,10 @@ final class ModernChatRowCell: UICollectionViewListCell {
                         floating: botAvatar.presentation == .floating,
                         isPlaybackSuspended: isBotAvatarPlaybackSuspended)
                 } else {
+                    if let accountId = model.accountId, let chatId = model.chatId {
+                        BotAvatarStore.shared.invalidatePersistedAvatar(
+                            accountId: accountId, chatId: chatId, posterURL: botAvatar.posterURL)
+                    }
                     loadedBotAvatar = nil
                     botAvatarView.configure(
                         posterImage: nil,
@@ -907,6 +912,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
                 }
             return Model(
                 id: row.id,
+                accountId: accountId,
                 chatId: item.id,
                 title: item.displayName,
                 preview: preview,

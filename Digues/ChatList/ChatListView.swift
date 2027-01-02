@@ -958,51 +958,62 @@ struct ChatListAvatar: View {
         } else if let accountId, !item.isContactRequest,
             let cached = BotAvatarStore.shared.chatListAvatar(accountId: accountId, chatId: item.id),
             cached.presentation == .floating
-                || (animateIdle && (cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil)),
-            let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300)
+                || (animateIdle && (cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil))
         {
-            let isFloating = cached.presentation == .floating
-            Group {
-                if animateIdle, cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil {
-                    BotAvatarListIdleView(
-                        posterImage: posterImage,
-                        videoURL: cached.idleVideoURL,
-                        idleWebPURL: cached.idleWebPURL,
-                        idleLottieURL: cached.idleLottieURL,
-                        floating: isFloating
-                    )
-                } else if isFloating {
-                    Image(uiImage: posterImage)
-                        .resizable()
-                        .scaledToFit()
-                        .scaleEffect(1.16)
-                } else {
-                    Image(uiImage: posterImage)
-                        .resizable()
-                        .scaledToFill()
+            if let posterImage = UIImage.downsampled(contentsOfFile: cached.posterURL.path, maxPixelSize: 300) {
+                let isFloating = cached.presentation == .floating
+                Group {
+                    if animateIdle, cached.idleVideoURL != nil || cached.idleWebPURL != nil || cached.idleLottieURL != nil {
+                        BotAvatarListIdleView(
+                            posterImage: posterImage,
+                            videoURL: cached.idleVideoURL,
+                            idleWebPURL: cached.idleWebPURL,
+                            idleLottieURL: cached.idleLottieURL,
+                            floating: isFloating
+                        )
+                    } else if isFloating {
+                        Image(uiImage: posterImage)
+                            .resizable()
+                            .scaledToFit()
+                            .scaleEffect(1.16)
+                    } else {
+                        Image(uiImage: posterImage)
+                            .resizable()
+                            .scaledToFill()
+                    }
                 }
-            }
-            .frame(width: size, height: size)
-            .mask {
-                if isFloating {
-                    Rectangle().frame(width: size * 1.4, height: size * 1.4)
-                } else {
-                    Circle()
+                .frame(width: size, height: size)
+                .mask {
+                    if isFloating {
+                        Rectangle().frame(width: size * 1.4, height: size * 1.4)
+                    } else {
+                        Circle()
+                    }
                 }
+                .shadow(
+                    color: isFloating ? .black.opacity(colorScheme == .dark ? 0.08 : 0.14) : .clear,
+                    radius: isFloating ? 3 : 0,
+                    x: 0,
+                    y: isFloating ? 1.5 : 0
+                )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(item.name)
+            } else {
+                fallbackAvatar
+                    .task(id: cached.posterURL) {
+                        BotAvatarStore.shared.invalidatePersistedAvatar(
+                            accountId: accountId, chatId: item.id, posterURL: cached.posterURL)
+                    }
             }
-            .shadow(
-                color: isFloating ? .black.opacity(colorScheme == .dark ? 0.08 : 0.14) : .clear,
-                radius: isFloating ? 3 : 0,
-                x: 0,
-                y: isFloating ? 1.5 : 0
-            )
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(item.name)
         } else {
-            AvatarView(
-                id: item.id, name: item.name, coreColor: item.avatarContactColor,
-                image: item.avatarPath.flatMap { UIImage.downsampled(contentsOfFile: $0, maxPixelSize: 300) }, size: size)
+            fallbackAvatar
         }
+    }
+
+    private var fallbackAvatar: some View {
+        AvatarView(
+            id: item.id, name: item.name, coreColor: item.avatarContactColor,
+            image: item.avatarPath.flatMap { UIImage.downsampled(contentsOfFile: $0, maxPixelSize: 300) }, size: size)
     }
 }
 

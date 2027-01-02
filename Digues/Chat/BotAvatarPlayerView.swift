@@ -1332,12 +1332,12 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                 self.currentLottieURL == targetURL,
                 !self.isPlaybackSuspended,
                 self.window != nil,
-                BotAvatarPlaybackPolicy.allowsVideoPlayback,
-                self.acquirePlaybackSlot()
+                BotAvatarPlaybackPolicy.allowsVideoPlayback
             else {
                 self.playbackPool.release(id: self.poolId)
                 return
             }
+            guard self.acquirePlaybackSlot() else { return }
             self.isLottieStarted = true
             self.updateShadowOpacity()
             self.lottiePlayer.setPaused(false)
@@ -1441,22 +1441,22 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                 frames = decoded
             }
 
-            guard let self, self.webpGeneration == generation,
-                frames.count > 1,
+            guard let self, self.webpGeneration == generation else { return }
+            self.webpTask = nil
+            guard frames.count > 1,
                 self.currentWebPURL == targetURL,
                 !self.isPlaybackSuspended,
                 self.window != nil,
-                BotAvatarPlaybackPolicy.allowsVideoPlayback,
-                self.acquirePlaybackSlot()
+                BotAvatarPlaybackPolicy.allowsVideoPlayback
             else {
-                if let self, self.webpGeneration == generation {
-                    self.webpTask = nil
-                    self.playbackPool.release(id: self.poolId)
-                    self.onWebPLoadCompletedForTesting?()
-                }
+                self.playbackPool.release(id: self.poolId)
+                self.onWebPLoadCompletedForTesting?()
                 return
             }
-            self.webpTask = nil
+            guard self.acquirePlaybackSlot() else {
+                self.onWebPLoadCompletedForTesting?()
+                return
+            }
             self.webpLayer.contentsGravity = self.isFloating ? .resizeAspect : .resizeAspectFill
             self.webpAnimator.start(frames: frames, loop: true)
             self.updateShadowOpacity()
