@@ -67,8 +67,6 @@ import SwiftUI
     var jumpToQuote: (MessageQuote) -> Void = { _ in }
     /// Scrolls to a specific message id in the current chat.
     var jumpToMessage: (Int) -> Void = { _ in }
-    /// Current status caption for the bottom typing bubble, frozen across the post-idle hold.
-    var typingStatusText: () -> String? = { nil }
     /// True when a reply quote's thumbnail belongs to a spoiler message (or could not be verified safe).
     var isQuoteSpoiler: (MessageQuote) -> Bool = { _ in false }
     /// Clean localized summary for a quoted native WebXDC card (replaces core's `"📱 <app>"` in quote boxes).

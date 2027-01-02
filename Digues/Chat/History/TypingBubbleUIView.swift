@@ -8,7 +8,6 @@ import UIKit
     nonisolated static let postIdleHoldMs = 4_000
 
     private(set) var isVisible = false
-    private(set) var statusText: String?
     private(set) var baselineIncomingId: Int?
     @ObservationIgnored private let showHysteresisMs: Int
     @ObservationIgnored private let postIdleHoldMs: Int
@@ -63,7 +62,6 @@ import UIKit
                 pendingTask?.cancel()
                 pendingTask = nil
                 isVisible = false
-                statusText = nil
                 suppressedPresenceAt = presence?.receivedAt
                 return
             }
@@ -86,7 +84,6 @@ import UIKit
                 return
             }
             suppressedPresenceAt = nil
-            statusText = presence?.kind == .typing ? nil : presence?.displayText
             if isVisible {
                 pendingTask?.cancel()
                 pendingTask = nil
@@ -111,7 +108,6 @@ import UIKit
             if !isVisible {
                 pendingTask?.cancel()
                 pendingTask = nil
-                statusText = nil
                 return
             }
             pendingTask?.cancel()
@@ -127,7 +123,6 @@ import UIKit
                 guard let self, !Task.isCancelled, self.generation == capturedGeneration else { return }
                 self.pendingTask = nil
                 self.isVisible = false
-                self.statusText = nil
             }
         }
     }
@@ -137,7 +132,6 @@ import UIKit
         pendingTask?.cancel()
         pendingTask = nil
         isVisible = false
-        statusText = nil
         initialized = false
         baselineIncomingId = nil
         suppressedPresenceAt = nil
@@ -292,15 +286,11 @@ final class TypingBubbleUIView: UIView {
 
     private let bubbleView = UIView()
     private let dotsView: TypingBubbleDotsUIView
-    private let statusLabel = UILabel()
     private var bubbleLeadingConstraint: NSLayoutConstraint?
-    private var compactTrailingConstraint: NSLayoutConstraint?
-    private var expandedConstraints: [NSLayoutConstraint] = []
     private var currentStroke: UIColor?
     private var onTap: (() -> Void)?
 
     var bubbleFrame: CGRect { bubbleView.frame }
-    var statusTextForTesting: String? { statusLabel.isHidden ? nil : statusLabel.text }
 
     override init(frame: CGRect) {
         self.dotsView = TypingBubbleDotsUIView(color: .secondaryLabel)
@@ -313,7 +303,6 @@ final class TypingBubbleUIView: UIView {
         bubbleView.layer.cornerRadius = 19
         bubbleView.layer.cornerCurve = .continuous
         bubbleView.layer.borderWidth = 0.5
-        bubbleView.clipsToBounds = true
         bubbleView.translatesAutoresizingMaskIntoConstraints = false
         bubbleView.isUserInteractionEnabled = true
         addSubview(bubbleView)
@@ -324,43 +313,22 @@ final class TypingBubbleUIView: UIView {
         dotsView.translatesAutoresizingMaskIntoConstraints = false
         bubbleView.addSubview(dotsView)
 
-        statusLabel.font = UIFont.preferredFont(forTextStyle: .footnote)
-        statusLabel.adjustsFontForContentSizeCategory = true
-        statusLabel.maximumContentSizeCategory = .extraLarge
-        statusLabel.numberOfLines = 1
-        statusLabel.lineBreakMode = .byTruncatingTail
-        statusLabel.isHidden = true
-        statusLabel.translatesAutoresizingMaskIntoConstraints = false
-        statusLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        statusLabel.setContentHuggingPriority(.required, for: .horizontal)
-        bubbleView.addSubview(statusLabel)
-
         let leadingConstraint = bubbleView.leadingAnchor.constraint(
             equalTo: leadingAnchor,
             constant: DiguesMetrics.Bubble.incomingLeadingInset(reservesAvatarColumn: false))
         bubbleLeadingConstraint = leadingConstraint
 
-        let compactTrailing = dotsView.trailingAnchor.constraint(equalTo: bubbleView.trailingAnchor, constant: -12)
-        compactTrailingConstraint = compactTrailing
-
-        expandedConstraints = [
-            statusLabel.leadingAnchor.constraint(equalTo: dotsView.trailingAnchor, constant: 6),
-            statusLabel.trailingAnchor.constraint(equalTo: bubbleView.trailingAnchor, constant: -14),
-            statusLabel.centerYAnchor.constraint(equalTo: bubbleView.centerYAnchor),
-        ]
-
         NSLayoutConstraint.activate([
             leadingConstraint,
-            bubbleView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -24),
             bubbleView.topAnchor.constraint(equalTo: topAnchor, constant: Self.verticalPadding),
             bubbleView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.verticalPadding),
             bubbleView.heightAnchor.constraint(equalToConstant: Self.bubbleHeight),
+            bubbleView.widthAnchor.constraint(equalToConstant: 68),
 
-            dotsView.leadingAnchor.constraint(equalTo: bubbleView.leadingAnchor, constant: 12),
+            dotsView.centerXAnchor.constraint(equalTo: bubbleView.centerXAnchor),
             dotsView.centerYAnchor.constraint(equalTo: bubbleView.centerYAnchor),
             dotsView.widthAnchor.constraint(equalToConstant: TypingBubbleDotsUIView.dotsSize.width),
             dotsView.heightAnchor.constraint(equalToConstant: TypingBubbleDotsUIView.dotsSize.height),
-            compactTrailing,
         ])
 
         registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TypingBubbleUIView, _) in
@@ -376,57 +344,15 @@ final class TypingBubbleUIView: UIView {
         stroke: UIColor?,
         dotColor: UIColor,
         reservesAvatarColumn: Bool = false,
-        statusText: String? = nil,
         onTap: (() -> Void)? = nil
     ) {
         bubbleView.backgroundColor = fill
         currentStroke = stroke
         refreshBorderColor()
         dotsView.dotColor = dotColor
-        statusLabel.textColor = dotColor
         bubbleLeadingConstraint?.constant = DiguesMetrics.Bubble.incomingLeadingInset(
             reservesAvatarColumn: reservesAvatarColumn)
-
-        let trimmed = statusText?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedText = (trimmed?.isEmpty == false) ? trimmed : nil
-        let showsStatus = resolvedText != nil
-        let layoutChanged: Bool
-
-        if showsStatus {
-            let textChanged = statusLabel.text != resolvedText
-            statusLabel.text = resolvedText
-            if statusLabel.isHidden {
-                statusLabel.isHidden = false
-                compactTrailingConstraint?.isActive = false
-                NSLayoutConstraint.activate(expandedConstraints)
-                layoutChanged = true
-            } else {
-                layoutChanged = textChanged
-            }
-        } else if !statusLabel.isHidden {
-            statusLabel.text = nil
-            statusLabel.isHidden = true
-            NSLayoutConstraint.deactivate(expandedConstraints)
-            compactTrailingConstraint?.isActive = true
-            layoutChanged = true
-        } else {
-            layoutChanged = false
-        }
-
-        if layoutChanged {
-            setNeedsLayout()
-            if window != nil && !UIAccessibility.isReduceMotionEnabled {
-                UIView.animate(
-                    withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.9, initialSpringVelocity: 0,
-                    options: [.beginFromCurrentState, .allowUserInteraction]
-                ) {
-                    self.layoutIfNeeded()
-                }
-            }
-        }
-
         self.onTap = onTap
-        accessibilityLabel = resolvedText ?? String(localized: "Typing")
         accessibilityTraits = onTap != nil ? .button : []
     }
 
@@ -459,9 +385,8 @@ struct TypingBubbleRow: View {
     static let rowHeight = TypingBubbleUIView.rowHeight
 
     var body: some View {
-        let statusText = actions.typingStatusText()
         let activeTaskMessageId: Int? =
-            statusText != nil && actions.accountId > 0 && actions.chatId > 0
+            actions.accountId > 0 && actions.chatId > 0
             ? AssistantTaskStore.shared.newestActiveMessageId(accountId: actions.accountId, chatId: actions.chatId)
             : nil
 
@@ -470,7 +395,6 @@ struct TypingBubbleRow: View {
             stroke: theme.bubbles.incomingStroke.map { UIColor($0) },
             dotColor: UIColor(theme.bubbles.incomingSecondaryText),
             reservesAvatarColumn: reservesAvatarColumn,
-            statusText: statusText,
             onTap: activeTaskMessageId.map { id in { actions.jumpToMessage(id) } }
         )
         .frame(maxWidth: .infinity)
@@ -483,20 +407,17 @@ private struct TypingBubbleRepresentable: UIViewRepresentable {
     let stroke: UIColor?
     let dotColor: UIColor
     let reservesAvatarColumn: Bool
-    let statusText: String?
     let onTap: (() -> Void)?
 
     func makeUIView(context: Context) -> TypingBubbleUIView {
         let view = TypingBubbleUIView()
         view.apply(
-            fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn,
-            statusText: statusText, onTap: onTap)
+            fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn, onTap: onTap)
         return view
     }
 
     func updateUIView(_ uiView: TypingBubbleUIView, context: Context) {
         uiView.apply(
-            fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn,
-            statusText: statusText, onTap: onTap)
+            fill: fill, stroke: stroke, dotColor: dotColor, reservesAvatarColumn: reservesAvatarColumn, onTap: onTap)
     }
 }

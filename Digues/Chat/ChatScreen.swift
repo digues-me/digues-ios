@@ -1675,7 +1675,6 @@ private struct ChatScreenContent: View {
         }
         actions.accountId = store.accountId
         actions.chatId = store.chatId
-        actions.typingStatusText = { [weak typingBubble] in typingBubble?.statusText }
         actions.selfName = { [profiles = model.profiles, accountId = store.accountId] in profiles.name(of: accountId) }
         if let session = model.session, let client = model.client {
             WebxdcStore.shared.attach(client: client, events: session.events)

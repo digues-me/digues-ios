@@ -218,10 +218,9 @@ struct TypingBubbleTests {
         let expectedLeading = DiguesMetrics.Bubble.incomingLeadingInset(reservesAvatarColumn: reservesAvatarColumn)
         #expect(view.bubbleFrame.minX == expectedLeading)
         #expect(view.bubbleFrame.width == 68)
-        #expect(view.statusTextForTesting == nil)
     }
 
-    @Test func typingBubbleShowsStatusCaptionAndFiresTapHandler() {
+    @Test func typingBubbleStaysCompactAndFiresTapHandlerWhenTappable() {
         let view = TypingBubbleUIView(frame: CGRect(x: 0, y: 0, width: 390, height: TypingBubbleUIView.rowHeight))
         var tapped = false
 
@@ -229,16 +228,12 @@ struct TypingBubbleTests {
             fill: .secondarySystemBackground,
             stroke: nil,
             dotColor: .secondaryLabel,
-            statusText: "Aprovant moviments a YNAB...",
             onTap: { tapped = true })
         view.layoutIfNeeded()
 
-        #expect(view.statusTextForTesting == "Aprovant moviments a YNAB...")
-        #expect(view.bubbleFrame.width > 68)
-        #expect(view.bubbleFrame.maxX <= 390 - 24)
+        #expect(view.bubbleFrame.width == 68)
         #expect(view.bubbleFrame.height == TypingBubbleUIView.bubbleHeight)
         #expect(view.accessibilityTraits.contains(.button))
-        #expect(view.accessibilityLabel == "Aprovant moviments a YNAB...")
 
         view.simulateTapForTesting()
         #expect(tapped)
@@ -247,55 +242,12 @@ struct TypingBubbleTests {
         #expect(view.accessibilityActivate())
         #expect(tapped)
 
-        // Very long status truncates within the trailing margin instead of overflowing the row.
         view.apply(
             fill: .secondarySystemBackground,
             stroke: nil,
             dotColor: .secondaryLabel,
-            statusText: String(repeating: "Aprovant moviments a YNAB ", count: 6),
             onTap: nil)
-        view.layoutIfNeeded()
-        #expect(view.bubbleFrame.maxX <= 390 - 24)
-        #expect(!view.accessibilityActivate())
-
-        // Clearing statusText returns to the compact 68pt 3-dot pill.
-        view.apply(
-            fill: .secondarySystemBackground,
-            stroke: nil,
-            dotColor: .secondaryLabel,
-            statusText: nil,
-            onTap: nil)
-        view.layoutIfNeeded()
-
-        #expect(view.statusTextForTesting == nil)
-        #expect(view.bubbleFrame.width == 68)
         #expect(!view.accessibilityTraits.contains(.button))
-    }
-
-    @Test func statusTextFreezesThroughPostIdleHoldAndClearsOnHide() async {
-        let gate = SleepGate()
-        let controller = TypingBubbleController(sleep: { try await gate.sleep($0) })
-        let working = PresenceStore.ActivePresence(
-            kind: .working, label: "Aprovant moviments...", actor: nil, ttlMs: 15_000, receivedAt: .now)
-        let waiting = PresenceStore.ActivePresence(
-            kind: .waitingForUser, label: "Esperant resposta", actor: nil, ttlMs: 15_000, receivedAt: .now)
-
-        controller.update(presence: working, latestIncomingMessageId: 10, isHistoryLoaded: true)
-        await gate.waitUntilScheduled()
-        _ = gate.fireNext()
-        await controller.awaitPendingTaskForTesting()
-        #expect(controller.isVisible)
-        #expect(controller.statusText == "Aprovant moviments...")
-
-        // Switching to waitingForUser starts the post-idle hold without overwriting the caption.
-        controller.update(presence: waiting, latestIncomingMessageId: 10, isHistoryLoaded: true)
-        await gate.waitUntilScheduled()
-        #expect(controller.isVisible)
-        #expect(controller.statusText == "Aprovant moviments...")
-
-        _ = gate.fireNext()
-        await controller.awaitPendingTaskForTesting()
-        #expect(!controller.isVisible)
-        #expect(controller.statusText == nil)
+        #expect(!view.accessibilityActivate())
     }
 }
