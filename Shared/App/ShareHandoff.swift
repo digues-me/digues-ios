@@ -92,22 +92,29 @@ enum ShareHandoff {
         }
         guard !Task.isCancelled else { return false }
         var startedIO = false
-        do {
-            try await client.startIOForAllAccounts()
-            startedIO = true
-        } catch is CancellationError {
-            // Cancelled right around `start_io_for_all_accounts`: stop IO uncancelled so core never runs without the lock.
-            startedIO = true
-        } catch {
-            return false
+        let startOutcome = await CoreTimeout.run(timeout: .seconds(8)) {
+            do {
+                _ = try await client.request("start_io", [accountId], as: CoreIO.Ignored.self)
+                return true
+            } catch is CancellationError {
+                return true
+            } catch {
+                return false
+            }
         }
+        startedIO = startOutcome ?? true
         var finished = false
         if startedIO {
             let started = ContinuousClock.now
             let deadline = started + sendTimeout
             while ContinuousClock.now < deadline {
                 if Task.isCancelled { break }
-                if (try? await client.request("is_sending_finished", [], as: Bool.self)) == true {
+                let pollBudget = min(.seconds(3), max(.milliseconds(200), deadline - .now))
+                let done =
+                    await CoreTimeout.run(timeout: pollBudget) {
+                        (try? await client.request("is_sending_finished", [], as: Bool.self)) == true
+                    } == true
+                if done {
                     onProgress(1.0)
                     finished = true
                     break
@@ -115,7 +122,10 @@ enum ShareHandoff {
                 let elapsed = ContinuousClock.now - started
                 let elapsedSeconds = Double(elapsed.components.seconds) + Double(elapsed.components.attoseconds) / 1e18
                 var fraction = 0.85 * (1.0 - exp(-elapsedSeconds / 4.0))
-                if !messageIds.isEmpty, let messages = try? await client.getMessages(accountId: accountId, messageIds: messageIds)
+                if !messageIds.isEmpty,
+                    let messages = await CoreTimeout.run(
+                        timeout: .seconds(2),
+                        { try? await client.getMessages(accountId: accountId, messageIds: messageIds) }) ?? nil
                 {
                     let deliveredCount = messageIds.filter { id in
                         // 26: DC_STATE_OUT_DELIVERED
@@ -127,8 +137,10 @@ enum ShareHandoff {
                 onProgress(min(0.95, fraction))
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { break }
             }
-            // Run uncancelled: `RPCClient.request` checks cancellation at entry and would skip stopping IO on cancel.
-            await Task { try? await client.stopIOForAllAccounts() }.value
+            // Run uncancelled and bounded so `RPCClient.request` never skips stopping IO on cancel and never hangs the lock.
+            _ = await CoreTimeout.run(timeout: .seconds(8)) {
+                await Task { _ = try? await client.request("stop_io", [accountId], as: CoreIO.Ignored.self) }.value
+            }
         }
         return finished
     }

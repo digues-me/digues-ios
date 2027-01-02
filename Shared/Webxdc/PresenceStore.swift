@@ -73,6 +73,7 @@ import Observation
     @ObservationIgnored private var idleHysteresisTasks: [PeerSessionKey: Task<Void, Never>] = [:]
     @ObservationIgnored private var syncCoalescers: [ChatKey: Coalescer] = [:]
     @ObservationIgnored private var activeChatIds: Set<ChatKey> = []
+    @ObservationIgnored private var visitGenerationByChat: [ChatKey: Int] = [:]
     @ObservationIgnored private var joinedHumanChats: Set<ChatKey> = []
     @ObservationIgnored private var bindingsByMessage: [WebxdcStore.Key: ChannelBinding] = [:]
     @ObservationIgnored private var anchorMsgIdByChat: [ChatKey: Int] = [:]
@@ -589,25 +590,23 @@ import Observation
         }
     }
 
-    /// Suspends every joined human channel and waits up to `timeout` for queued `away` + `leave` ops before `stop_io`.
+    /// Suspends every joined human channel and waits up to `timeout` for queued `away` + `leave` ops and any
+    /// in-flight WebXDC realtime RPCs across `PresenceStore` and `AssistantTaskStore` before `stop_io`.
     func suspendAllAndWait(timeout: Duration = .seconds(5)) async {
+        let deadline = ContinuousClock.now + timeout
         if !joinedHumanChats.isEmpty {
             suspendAll()
         }
         let pendingOps = Array(opsByChat.values)
-        guard !pendingOps.isEmpty else { return }
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask {
+        if !pendingOps.isEmpty {
+            _ = await CoreTimeout.run(timeout: timeout) {
                 for op in pendingOps {
                     await op.value
                 }
             }
-            group.addTask {
-                try? await Task.sleep(for: timeout)
-            }
-            await group.next()
-            group.cancelAll()
         }
+        let remaining = max(.zero, deadline - .now)
+        await WebxdcRealtimeGate.shared.drain(accounts: nil, timeout: max(remaining, .milliseconds(500)))
     }
 
     /// Triggers bounded, session-deduped downloads for pending `webxdc-native` pre-messages in a 1:1 bot chat.
@@ -659,6 +658,7 @@ import Observation
     /// Leaves active `webxdc_realtime` channels for a chat when leaving the conversation.
     func leave(accountId: Int, chatId: Int) {
         let chatKey = ChatKey(accountId: accountId, chatId: chatId)
+        visitGenerationByChat[chatKey, default: 0] &+= 1
         activeChatIds.remove(chatKey)
         let wasJoinedHuman = joinedHumanChats.remove(chatKey) != nil
         heartbeatTasks.removeValue(forKey: chatKey)?.cancel()
@@ -801,6 +801,7 @@ import Observation
     /// On iOS foreground / IO restart, core destroyed Iroh and generated a new Node ID; clear cached advertisements
     /// and immediately rejoin every currently visible chat.
     private func handleNetworkRestarted() {
+        WebxdcRealtimeGate.shared.endShutdown()
         advertisedAtByMessage.removeAll()
         for task in secondAdvertiseTasks.values { task.cancel() }
         secondAdvertiseTasks.removeAll()
@@ -1025,12 +1026,15 @@ import Observation
         chatKey: ChatKey, messageId: Int, isBot: Bool, isGroup: Bool, force: Bool
     ) async {
         guard let client, activeChatIds.contains(chatKey) else { return }
+        let visitGen = visitGenerationByChat[chatKey, default: 0]
         if let oldId = anchorMsgIdByChat[chatKey], oldId != messageId {
             let oldKey = WebxdcStore.Key(accountId: chatKey.accountId, messageId: oldId)
             bindingsByMessage.removeValue(forKey: oldKey)
             advertisedAtByMessage.removeValue(forKey: oldKey)
             secondAdvertiseTasks.removeValue(forKey: oldKey)?.cancel()
-            _ = try? await client.request("leave_webxdc_realtime", [chatKey.accountId, oldId], as: CoreNull.self)
+            _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId, allowDuringShutdown: true) {
+                try await client.request("leave_webxdc_realtime", [chatKey.accountId, oldId], as: CoreNull.self)
+            }
             guard activeChatIds.contains(chatKey) else { return }
         }
 
@@ -1044,9 +1048,15 @@ import Observation
         }
 
         do {
-            _ = try await client.request(
-                "send_webxdc_realtime_advertisement", [chatKey.accountId, messageId], as: CoreNull.self)
-            guard activeChatIds.contains(chatKey), anchorMsgIdByChat[chatKey] == messageId else { return }
+            let sent = try await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId) {
+                _ = try await client.request(
+                    "send_webxdc_realtime_advertisement", [chatKey.accountId, messageId], as: CoreNull.self)
+                return true
+            }
+            guard sent == true, activeChatIds.contains(chatKey),
+                visitGenerationByChat[chatKey, default: 0] == visitGen,
+                anchorMsgIdByChat[chatKey] == messageId
+            else { return }
             advertisedAtByMessage[msgKey] = now()
             if isBot && !isGroup {
                 enqueueCapabilities(chatKey: chatKey, anchorId: messageId)
@@ -1068,9 +1078,12 @@ import Observation
             if !isBot && !self.joinedHumanChats.contains(chatKey) { return }
             if let lastFrame = self.lastFrameAtByChat[chatKey], lastFrame >= advertisedAt { return }
             do {
-                _ = try await client.request(
-                    "send_webxdc_realtime_advertisement", [chatKey.accountId, messageId], as: CoreNull.self)
-                guard !Task.isCancelled, self.activeChatIds.contains(chatKey),
+                let sent = try await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId) {
+                    _ = try await client.request(
+                        "send_webxdc_realtime_advertisement", [chatKey.accountId, messageId], as: CoreNull.self)
+                    return true
+                }
+                guard sent == true, !Task.isCancelled, self.activeChatIds.contains(chatKey),
                     self.anchorMsgIdByChat[chatKey] == messageId
                 else { return }
                 self.advertisedAtByMessage[msgKey] = self.now()
@@ -1143,7 +1156,9 @@ import Observation
             }
             if self.joinedHumanChats.contains(chatKey) { return }
             if requireInactive, self.activeChatIds.contains(chatKey) { return }
-            _ = try? await client.request("leave_webxdc_realtime", [chatKey.accountId, anchorId], as: CoreNull.self)
+            _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId, allowDuringShutdown: true) {
+                try await client.request("leave_webxdc_realtime", [chatKey.accountId, anchorId], as: CoreNull.self)
+            }
         }
     }
 
@@ -1157,8 +1172,10 @@ import Observation
         guard let body = LivePresence.encodeOnlinePayload(isActive: isActive, from: selfTag),
             let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
         else { return }
-        _ = try? await client.request(
-            "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId, allowDuringShutdown: !isActive) {
+            try await client.request(
+                "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        }
     }
 
     private func sendFrameNow(
@@ -1171,8 +1188,10 @@ import Observation
         guard let body = LivePresence.encodePayload(kind: kind, ttlMs: ttlMs, from: selfTag),
             let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
         else { return }
-        _ = try? await client.request(
-            "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId, allowDuringShutdown: kind == .idle) {
+            try await client.request(
+                "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        }
     }
 
     /// Enqueues a `capabilities` v1 control frame on the chat's serial op queue so sequence numbers stay ordered.
@@ -1225,8 +1244,10 @@ import Observation
         guard let body = try? JSONEncoder().encode(payload),
             let frame = WebxdcRealtimeFrame.encodeControl(sidHex: sid, seq: seq, body: body)
         else { return }
-        _ = try? await client.request(
-            "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        _ = try? await WebxdcRealtimeGate.shared.perform(accountId: chatKey.accountId) {
+            try await client.request(
+                "send_webxdc_realtime_data", [chatKey.accountId, anchorId, Array(frame)], as: CoreNull.self)
+        }
     }
 
     private nonisolated static func randomSidHex() -> String {
@@ -1264,8 +1285,10 @@ import Observation
                 Task { [weak self] in
                     guard let self, let client = self.client, self.activeChatIds.contains(binding.chatKey) else { return }
                     if !binding.isBot && !self.joinedHumanChats.contains(binding.chatKey) { return }
-                    _ = try? await client.request(
-                        "send_webxdc_realtime_advertisement", [event.contextId, messageId], as: CoreNull.self)
+                    _ = try? await WebxdcRealtimeGate.shared.perform(accountId: event.contextId) {
+                        try await client.request(
+                            "send_webxdc_realtime_advertisement", [event.contextId, messageId], as: CoreNull.self)
+                    }
                 }
             }
             // Iroh does not replay broadcasts; immediately re-publish online + active local human activity,

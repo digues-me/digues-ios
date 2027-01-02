@@ -28,8 +28,14 @@ final class AppModel {
     private(set) var session: CoreSession?
     /// nil until a scene reports it.
     private(set) var scenePhase: ScenePhase?
-    /// Whether core's network was last started; the share extension leaves its sending to it (ShareHandoff).
-    private(set) var isIORunning = false
+    /// Lifecycle of core's network IO; extensions only hand off to the app when IO is actively `.running`.
+    enum IOState: Equatable { case stopped, starting, running, stopping }
+
+    private(set) var ioState: IOState = .stopped
+    /// Whether core's network has been started and has not yet finished stopping.
+    var isIORunning: Bool { ioState == .running || ioState == .stopping }
+    /// Whether extensions (Share / NSE) may hand off network work to this process.
+    var canAcceptExtensionHandoff: Bool { ioState == .running }
     /// Incremented when the network starts, once no extension is still writing to the profiles: its messages bring no
     /// events here, so the chat lists read every chat again.
     private(set) var ioStarts = 0
@@ -622,6 +628,8 @@ final class AppModel {
         }
         do {
             await beforeAccountRemoval(client, accountId)
+            await WebxdcRealtimeGate.shared.beginAccountShutdown(accountId)
+            defer { WebxdcRealtimeGate.shared.endAccountShutdown(accountId) }
             try await withAccountRemoval(accountId) {
                 try await CoreIOLock.holding { try await client.removeAccount(accountId: accountId) }
             }
@@ -764,66 +772,97 @@ final class AppModel {
                 return
             }
             if runsIO {
-                // From here an extension that asks leaves its fetch or sending to this process.
-                let wasRunning = isIORunning
-                isIORunning = true
+                if ioState == .running {
+                    let ids = reconnecting
+                    guard !ids.isEmpty else { return }
+                    reconnecting = []
+                    for id in ids {
+                        _ = await CoreTimeout.run(timeout: .seconds(15)) {
+                            _ = try? await client.request("stop_io", [id], as: CoreNull.self)
+                            _ = try? await client.request("start_io", [id], as: CoreNull.self)
+                        }
+                    }
+                    return
+                }
+                ioState = .starting
                 #if os(iOS)
                     guard await CoreIOLock.waitUntilFree(within: .seconds(25)) else {
                         // An extension still runs core's network; never both at once, so this tries again.
-                        isIORunning = false
+                        ioState = .stopped
+                        reconcileIO()
+                        return
+                    }
+                    let stillSharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
+                    guard
+                        Self.runsIO(
+                            in: scenePhase, inCall: calls.call != nil, sharingLocation: stillSharing,
+                            paused: SyncPause.shared.isOn) == true
+                    else {
+                        ioState = .stopped
                         reconcileIO()
                         return
                     }
                 #endif
-                if !wasRunning { ioStarts += 1 }
                 // Stopped here, inside the serialized start, so the restart never races a stop or an extension.
                 let ids = reconnecting
                 reconnecting = []
-                for id in ids { _ = try? await client.request("stop_io", [id], as: CoreNull.self) }
-                if !wasRunning { NotificationCenter.default.post(name: Self.networkStarted, object: session?.events) }
-                try? await client.startIOForAllAccounts()
+                for id in ids {
+                    _ = await CoreTimeout.run(timeout: .seconds(15)) {
+                        _ = try? await client.request("stop_io", [id], as: CoreNull.self)
+                    }
+                }
+                WebxdcRealtimeGate.shared.endShutdown()
+                _ = await CoreIO.startAll(client, timeout: .seconds(20))
+                ioState = .running
+                ioStarts += 1
+                NotificationCenter.default.post(name: Self.networkStarted, object: session?.events)
                 if !showsWelcome { requestNotificationPermission() }
             } else {
                 // The next start connects through the new proxy anyway.
                 reconnecting = []
-                if isIORunning {
-                    #if os(iOS)
-                        let drainHandle = takeOrBeginBackgroundSendDrainTask()
-                        defer { drainHandle.end() }
-                    #endif
-                    // Share one budget across presence suspension and SMTP drain so `stop_io` finishes before iOS expiry.
-                    let drainDeadline = ContinuousClock.now + .seconds(18)
-                    await PresenceStore.shared.suspendAllAndWait()
-                    let remaining = max(.zero, drainDeadline - .now)
-                    let shouldStop = await Self.drainOutgoingBeforeStop(
-                        client: client,
-                        shouldKeepRunning: {
-                            let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
-                            return Self.runsIO(
-                                in: self.scenePhase, inCall: self.calls.call != nil, sharingLocation: sharing,
-                                paused: SyncPause.shared.isOn) == true
-                        },
-                        shouldSkipDrain: { SyncPause.shared.isOn },
-                        isExpired: {
-                            #if os(iOS)
-                                drainHandle.isExpired
-                            #else
-                                false
-                            #endif
-                        },
-                        timeout: remaining)
-                    guard shouldStop else { return }
-                    // Run uncancelled: `RPCClient.request` checks cancellation at entry and would skip `stop_io`.
-                    await Task { try? await client.stopIOForAllAccounts() }.value
-                    isIORunning = false
-                } else {
+                guard ioState != .stopped else {
                     #if os(iOS)
                         endPendingBackgroundSendDrainTask()
                     #endif
-                    await PresenceStore.shared.suspendAllAndWait()
-                    try? await client.stopIOForAllAccounts()
-                    isIORunning = false
+                    return
                 }
+                ioState = .stopping
+                #if os(iOS)
+                    let drainHandle = takeOrBeginBackgroundSendDrainTask()
+                    defer { drainHandle.end() }
+                #endif
+                // Share one budget across presence suspension and SMTP drain so `stop_io` finishes before iOS expiry.
+                let drainDeadline = ContinuousClock.now + .seconds(18)
+                await PresenceStore.shared.suspendAllAndWait()
+                let remaining = max(.zero, drainDeadline - .now)
+                let shouldStop = await Self.drainOutgoingBeforeStop(
+                    client: client,
+                    shouldKeepRunning: {
+                        let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
+                        return Self.runsIO(
+                            in: self.scenePhase, inCall: self.calls.call != nil, sharingLocation: sharing,
+                            paused: SyncPause.shared.isOn) == true
+                    },
+                    shouldSkipDrain: { SyncPause.shared.isOn },
+                    isExpired: {
+                        #if os(iOS)
+                            drainHandle.isExpired
+                        #else
+                            false
+                        #endif
+                    },
+                    timeout: remaining)
+                guard shouldStop else {
+                    WebxdcRealtimeGate.shared.endShutdown()
+                    ioState = .running
+                    return
+                }
+                await WebxdcRealtimeGate.shared.beginShutdown(timeout: .seconds(3))
+                let timedOut = await CoreIO.stopAll(
+                    client, timeout: .seconds(35),
+                    onLateFinish: { WebxdcRealtimeGate.shared.clearStopStalled($0) })
+                for id in timedOut { WebxdcRealtimeGate.shared.markStopStalled(id) }
+                ioState = .stopped
             }
         }
     }
@@ -847,7 +886,11 @@ final class AppModel {
         while ContinuousClock.now < deadline {
             if shouldKeepRunning() { return false }
             if shouldSkipDrain() || isExpired() || Task.isCancelled { return true }
-            let finished = (try? await client.request("is_sending_finished", [], as: Bool.self)) == true
+            let rpcBudget = min(.seconds(3), max(.milliseconds(200), deadline - .now))
+            let finished =
+                await CoreTimeout.run(timeout: rpcBudget) {
+                    (try? await client.request("is_sending_finished", [], as: Bool.self)) == true
+                } == true
             if shouldKeepRunning() { return false }
             if shouldSkipDrain() || isExpired() || Task.isCancelled { return true }
             if finished {

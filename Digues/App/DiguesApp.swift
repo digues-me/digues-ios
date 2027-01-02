@@ -15,7 +15,7 @@ struct DiguesApp: App {
                 .task {
                     model.screens.appearance = appearance
                     ShareHandoff.answer { [model] in
-                        guard model.isIORunning, let client = model.client else { return false }
+                        guard model.canAcceptExtensionHandoff, let client = model.client else { return false }
                         // Core's sending loop doesn't see rows another process queued until it is woken.
                         Task { try? await client.maybeNetwork() }
                         return true

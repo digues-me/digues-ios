@@ -758,6 +758,10 @@ final class ChatStore {
     }
 
     func retryRead() {
+        if isLoading {
+            reloader.cancel()
+            isLoading = false
+        }
         if let failedEdge { extend(failedEdge) } else { reload() }
     }
 
@@ -1591,6 +1595,16 @@ final class ChatStore {
         return entries[chatId]?.textDraftId
     }
 
+    private func readDraftWithTimeout(_ timeout: Duration) async {
+        let completed = await CoreTimeout.run(timeout: timeout) {
+            await self.readDraft()
+            return true
+        }
+        if completed == nil, !hasReadDraft {
+            draftReadError = CoreTimeout.TimedOut().localizedDescription
+        }
+    }
+
     private func readDraft() async {
         do {
             let saved = try await client.getDraft(accountId: accountId, chatId: chatId)
@@ -1781,10 +1795,19 @@ final class ChatStore {
         let startedSnapshotGen = snapshotCache?.generation(accountId: accountId, chatId: chatId)
         let shouldReadDraft = !hasReadDraft || recoveredDraft != nil
         do {
-            async let chatTask = client.getFullChatById(accountId: accountId, chatId: chatId)
-            async let orderedIdsTask = client.getMessageIds(accountId: accountId, chatId: chatId)
-            async let pinnedIdsTask = client.request("get_pinned_messages", [accountId, chatId], as: [Int].self)
-            async let draftRead: Void = { if shouldReadDraft { await readDraft() } }()
+            let loadTimeout: Duration = .seconds(15)
+            async let chatTask = CoreTimeout.runThrowing(timeout: loadTimeout) {
+                try await self.client.getFullChatById(accountId: self.accountId, chatId: self.chatId)
+            }
+            async let orderedIdsTask = CoreTimeout.runThrowing(timeout: loadTimeout) {
+                try await self.client.getMessageIds(accountId: self.accountId, chatId: self.chatId)
+            }
+            async let pinnedIdsTask = CoreTimeout.runThrowing(timeout: loadTimeout) {
+                try await self.client.request("get_pinned_messages", [self.accountId, self.chatId], as: [Int].self)
+            }
+            async let draftRead: Void = {
+                if shouldReadDraft { await readDraftWithTimeout(loadTimeout) }
+            }()
 
             let chat = try await chatTask
             self.chat = chat

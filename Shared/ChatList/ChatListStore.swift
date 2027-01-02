@@ -267,8 +267,14 @@ final class ChatListStore {
         guard !archived else { return }
         connectivityTask?.cancel()
         connectivityTask = Task {
-            let value: Int
-            do { value = try await client.getConnectivity(accountId: accountId) } catch { return }
+            let fetched = await CoreTimeout.run(timeout: .seconds(10)) {
+                try? await self.client.getConnectivity(accountId: self.accountId)
+            }
+            guard !Task.isCancelled else { return }
+            guard let value = fetched ?? nil else {
+                if connection == .updating { connection = .connecting }
+                return
+            }
             let next = Connection(connectivity: value)
             let wait = Self.headerDelay(from: connection, to: next, shownFor: connectionShownAt.map { .now - $0 })
             if wait > .zero {

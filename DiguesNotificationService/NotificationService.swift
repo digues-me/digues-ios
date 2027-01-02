@@ -11,9 +11,10 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
         let handler: (UNNotificationContent) -> Void
     }
 
-    /// Thread-safe holder so `serviceExtensionTimeWillExpire` can release `CoreIOLock` before iOS suspends the process.
+    /// Thread-safe holder so `serviceExtensionTimeWillExpire` can stop background fetch and release `CoreIOLock`
+    /// before iOS suspends the process.
     final class LockHolder: Sendable {
-        private let state = Mutex<(fd: Int32?, released: Bool)>((nil, false))
+        private let state = Mutex<(fd: Int32?, session: EphemeralCoreSession?, released: Bool)>((nil, nil, false))
 
         func hold(_ fd: Int32) {
             let releaseImmediately = state.withLock { state -> Bool in
@@ -24,15 +25,40 @@ final class NotificationService: UNNotificationServiceExtension, @unchecked Send
             if releaseImmediately { CoreIOLock.release(fd) }
         }
 
+        func holdSession(_ session: EphemeralCoreSession) {
+            let stopImmediately = state.withLock { state -> Bool in
+                if state.released { return true }
+                state.session = session
+                return false
+            }
+            if stopImmediately {
+                Task {
+                    _ = try? await session.client.request("stop_background_fetch", [], as: CoreNull.self)
+                    await session.close()
+                }
+            }
+        }
+
+        func clearSession() {
+            state.withLock { $0.session = nil }
+        }
+
         func release() {
-            guard
-                let fd = state.withLock({ state -> Int32? in
-                    state.released = true
-                    defer { state.fd = nil }
-                    return state.fd
-                })
-            else { return }
-            CoreIOLock.release(fd)
+            let (fd, session) = state.withLock { state -> (Int32?, EphemeralCoreSession?) in
+                state.released = true
+                defer {
+                    state.fd = nil
+                    state.session = nil
+                }
+                return (state.fd, state.session)
+            }
+            if let session {
+                Task {
+                    _ = try? await session.client.request("stop_background_fetch", [], as: CoreNull.self)
+                    await session.close()
+                }
+            }
+            if let fd { CoreIOLock.release(fd) }
         }
     }
 
@@ -114,6 +140,7 @@ enum PushFetch {
         let session: EphemeralCoreSession
         do {
             session = try await openCore()
+            lockHolder.holdSession(session)
         } catch {
             // The message stays on the relay; the app fetches it later, the generic banner tells the user meanwhile.
             return fallback(for: push)
@@ -150,6 +177,7 @@ enum PushFetch {
         let banners = await MessageNotification.banners(
             for: messages, client: session.client, preview: preview, sound: NotificationPreferences.playsSound())
         // Close SQLite handles and release the App Group flock before avatar/intent work and before iOS suspends us.
+        lockHolder.clearSession()
         await session.close()
         lockHolder.release()
         func isStillAllowed(_ banner: PushBanner) -> Bool {
@@ -229,7 +257,13 @@ enum PushFetch {
             throw error
         }
         var collected: [IncomingMessage] = []
-        while !Task.isCancelled, let events = try await session.nextEventBatch() {
+        let drainDeadline = ContinuousClock.now + .seconds(4)
+        while !Task.isCancelled, ContinuousClock.now < drainDeadline {
+            let remaining = max(.milliseconds(200), drainDeadline - .now)
+            let batchResult = await CoreTimeout.run(timeout: remaining) {
+                try? await session.nextEventBatch()
+            }
+            guard let events = batchResult ?? nil else { break }
             for event in events {
                 switch event.kind {
                 case .incomingMsg, .incomingCall:

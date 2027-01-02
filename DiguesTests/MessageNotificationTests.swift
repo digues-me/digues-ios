@@ -551,7 +551,7 @@ struct MessageNotificationTests {
         let lockFile = FileManager.default.temporaryDirectory.appending(path: "share-cancel-\(UUID()).lock")
         defer { try? FileManager.default.removeItem(at: lockFile) }
 
-        // Cancellation mid-poll: `stop_io_for_all_accounts` must still run uncancelled before releasing CoreIOLock.
+        // Cancellation mid-poll: `stop_io` must still run uncancelled before releasing CoreIOLock.
         let cancelCore = ReplyStubCore()
         cancelCore.sendingFinished = false
         var cancelTask: Task<Bool, Never>?
@@ -562,7 +562,7 @@ struct MessageNotificationTests {
         }
         let deliveredOnCancel = await cancelTask?.value
         #expect(deliveredOnCancel == false)
-        #expect(cancelCore.ioCalls == ["start_io_for_all_accounts", "stop_io_for_all_accounts"])
+        #expect(cancelCore.ioCalls == ["start_io:1", "stop_io:1"])
         let afterCancel = try #require(await CoreIOLock.acquire(within: .zero, file: lockFile))
         CoreIOLock.release(afterCancel)
 
@@ -571,7 +571,7 @@ struct MessageNotificationTests {
         let delivered = await ShareHandoff.deliver(
             okCore, accountId: 1, messageIds: [], lockFile: lockFile, appIsSending: { false }, onProgress: { _ in })
         #expect(delivered == true)
-        #expect(okCore.ioCalls == ["start_io_for_all_accounts", "stop_io_for_all_accounts"])
+        #expect(okCore.ioCalls == ["start_io:1", "stop_io:1"])
         let afterOk = try #require(await CoreIOLock.acquire(within: .zero, file: lockFile))
         CoreIOLock.release(afterOk)
     }

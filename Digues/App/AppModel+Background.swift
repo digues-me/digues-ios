@@ -77,6 +77,8 @@ extension AppModel {
         }
         // Queue in SQLite immediately so a quick second reply never loses text if its background task expires while waiting.
         guard let client = await sendNotificationReply(accountId: accountId, chatId: chatId, text: text) else { return }
+        // Don't start network delivery if the background task already expired while queueing the reply.
+        guard backgroundId != .invalid else { return }
         let previous = replyDeliveryTask
         let delivery = Task { @MainActor [weak self] in
             await previous?.value
@@ -131,27 +133,35 @@ extension AppModel {
             }
         }
         guard !isIORunning(), !paused(), !Task.isCancelled else { return }
-        var started = false
-        do {
-            _ = try await client.request("start_io", [accountId], as: CoreNull.self)
-            started = true
-        } catch is CancellationError {
-            // Cancelled right around `start_io`: stop IO in an uncancelled task so core never stays running without the lock.
-            started = true
-        } catch {
-            return
+        let startOutcome = await CoreTimeout.run(timeout: .seconds(8)) {
+            do {
+                _ = try await client.request("start_io", [accountId], as: CoreNull.self)
+                return true
+            } catch is CancellationError {
+                return true
+            } catch {
+                return false
+            }
         }
+        let started = startOutcome ?? true
         if started {
             let deadline = ContinuousClock.now + sendTimeout
             while ContinuousClock.now < deadline {
                 if isIORunning() || Task.isCancelled { break }
-                if (try? await client.request("is_sending_finished", [], as: Bool.self)) == true { break }
+                let pollBudget = min(.seconds(3), max(.milliseconds(200), deadline - .now))
+                let done =
+                    await CoreTimeout.run(timeout: pollBudget) {
+                        (try? await client.request("is_sending_finished", [], as: Bool.self)) == true
+                    } == true
+                if done { break }
                 do { try await Task.sleep(for: .milliseconds(300)) } catch { break }
             }
             // If the user opened the app mid-send, the foreground reconciler owns IO; leave it running.
             if !isIORunning() {
-                // Run uncancelled: `RPCClient.request` checks cancellation at entry and would skip `stop_io` on expiry.
-                await Task { _ = try? await client.request("stop_io", [accountId], as: CoreNull.self) }.value
+                // Run uncancelled and bounded so `RPCClient.request` never skips `stop_io` on expiry and never hangs the lock.
+                _ = await CoreTimeout.run(timeout: .seconds(8)) {
+                    await Task { _ = try? await client.request("stop_io", [accountId], as: CoreNull.self) }.value
+                }
             }
         }
         if !released {

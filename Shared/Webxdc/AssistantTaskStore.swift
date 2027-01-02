@@ -28,6 +28,7 @@ import Observation
     @ObservationIgnored private var client: (any CoreClient)?
     @ObservationIgnored private var events: EventDispatcher?
     @ObservationIgnored private var token: UUID?
+    @ObservationIgnored private var networkObserver: NSObjectProtocol?
 
     init() {}
 
@@ -38,6 +39,10 @@ import Observation
     func attach(client: any CoreClient, events: EventDispatcher) {
         guard self.events !== events else { return }
         if let token { self.events?.unregister(token) }
+        if let networkObserver {
+            NotificationCenter.default.removeObserver(networkObserver)
+            self.networkObserver = nil
+        }
         attachGeneration &+= 1
         for task in stopResetTasks.values { task.cancel() }
         for task in advertiseTasks.values { task.cancel() }
@@ -61,6 +66,13 @@ import Observation
         self.client = client
         self.events = events
         token = events.register { [weak self] in self?.handle($0) }
+        networkObserver = NotificationCenter.default.addObserver(
+            forName: AppModel.networkStarted, object: events, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in
+                self?.refreshAllTrackedAccounts()
+            }
+        }
     }
 
     func forget(accountId: Int) {
@@ -302,8 +314,16 @@ import Observation
                         self.states[key]?.snapshot?.state.isActive == true
                     else { return }
                     do {
-                        _ = try await client.request(
-                            "send_webxdc_realtime_advertisement", [accountId, messageId], as: CoreNull.self)
+                        let sent = try await WebxdcRealtimeGate.shared.perform(accountId: accountId) {
+                            _ = try await client.request(
+                                "send_webxdc_realtime_advertisement", [accountId, messageId], as: CoreNull.self)
+                            return true
+                        }
+                        if sent != true, self.attachGeneration == startAttach,
+                            (self.accountGenerations[accountId] ?? 0) == startAcct
+                        {
+                            self.advertisedKeys.remove(key)
+                        }
                     } catch {
                         if self.attachGeneration == startAttach,
                             (self.accountGenerations[accountId] ?? 0) == startAcct
@@ -371,6 +391,13 @@ import Observation
         if updated != current {
             states[key] = updated
             bumpRevision(accountId: key.accountId, chatId: chatByKey[key])
+        }
+    }
+
+    /// Reloads every tracked task card across all accounts (e.g. after NSE wrote updates while backgrounded).
+    func refreshAllTrackedAccounts() {
+        for accountId in Set(chatByKey.keys.map(\.accountId)) {
+            refreshAccount(accountId)
         }
     }
 

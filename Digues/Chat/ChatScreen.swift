@@ -943,6 +943,13 @@ private struct ChatScreenContent: View {
                         }
                     }
                 }
+                .onReceive(
+                    NotificationCenter.default.publisher(for: AppModel.networkStarted, object: model.session?.events)
+                ) { _ in
+                    guard appeared(), model.scenePhase == .active else { return }
+                    store.reload()
+                    onUpdateBotCommands()
+                }
                 .onChange(of: store.members, initial: true) { onSyncMembers() }
                 .onChange(of: store.messages.last?.id) { onUpdateBotCommands() }
                 .onChange(of: store.pendingWebxdcIds) { onUpdateBotCommands() }
