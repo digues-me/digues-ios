@@ -326,7 +326,7 @@ struct SettingsView: View {
             TabNavigationLink {
                 ProxySettingsView(client: client, accountId: accountId)
             } label: {
-                SettingsRow(title: "Proxy", icon: "network", color: .gray)
+                SettingsRow(title: "Proxy", icon: "network", color: .slate)
             }
         } header: {
             Text("Connection")
@@ -352,7 +352,7 @@ struct SettingsView: View {
             TabNavigationLink {
                 PrivacySettingsView(client: client, accountId: accountId)
             } label: {
-                SettingsRow(title: "Privacy and Security", icon: "hand.raised.fill", color: .blue)
+                SettingsRow(title: "Privacy and Security", icon: "hand.raised.fill", color: .indigo)
             }
             TabNavigationLink {
                 DataStorageView(client: client, accountId: accountId)
@@ -362,7 +362,7 @@ struct SettingsView: View {
             TabNavigationLink {
                 ChatFoldersSettingsView(folderStore: folderStore, chatListStore: chatListStore)
             } label: {
-                SettingsRow(title: "Chat Folders", icon: "folder.fill", color: .blue)
+                SettingsRow(title: "Chat Folders", icon: "folder.fill", color: .sand)
             }
         } header: {
             Text("Chats")
@@ -371,13 +371,13 @@ struct SettingsView: View {
             TabNavigationLink {
                 appearanceDestination
             } label: {
-                SettingsRow(title: "Appearance", icon: "paintbrush.fill", color: .cyan)
+                SettingsRow(title: "Appearance", icon: "paintbrush.fill", color: .sky)
             }
             Button {
                 router?.push(interfaceDestination())
             } label: {
                 HStack {
-                    SettingsRow(title: "Interface", icon: "slider.horizontal.3", color: .blue)
+                    SettingsRow(title: "Interface", icon: "slider.horizontal.3", color: .purple)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))
@@ -391,12 +391,12 @@ struct SettingsView: View {
                 AppCatalogSettingsView(client: client, accountId: accountId)
             } label: {
                 SettingsRow(
-                    title: "App Catalog", icon: "square.grid.2x2.fill", color: .indigo, detail: appCatalogValue)
+                    title: "App Catalog", icon: "square.grid.2x2.fill", color: .teal, detail: appCatalogValue)
             }
             TabNavigationLink {
                 StickerSettingsView()
             } label: {
-                SettingsRow(title: "Stickers and GIFs", icon: "face.smiling.inverse", color: .indigo)
+                SettingsRow(title: "Stickers and GIFs", icon: "face.smiling.inverse", color: .amber)
             }
             // Scanned before the screen opens, so its first frame has the packs.
             .onAppear { StickerLibrary.shared.reload() }
@@ -408,7 +408,7 @@ struct SettingsView: View {
                 Label {
                     Text("Haptic Feedback").font(DiguesTypography.listRowTitle).foregroundStyle(theme.list.primaryText)
                 } icon: {
-                    SettingsIconBadge(systemName: "hand.tap.fill", color: .custom(Color(hex: 0xFF2D55)))
+                    SettingsIconBadge(systemName: "hand.tap.fill", color: .rose)
                 }
             }
             .tint(theme.list.switchOn)
@@ -418,13 +418,13 @@ struct SettingsView: View {
             TabNavigationLink {
                 PowerSavingView()
             } label: {
-                SettingsRow(title: "Power Saving", icon: "bolt.fill", color: .red, detail: powerSavingValue)
+                SettingsRow(title: "Power Saving", icon: "bolt.fill", color: .green, detail: powerSavingValue)
             }
             TabNavigationLink {
                 LanguageSettingsView()
             } label: {
                 SettingsRow(
-                    title: "Language", icon: "globe", color: .purple,
+                    title: "Language", icon: "globe", color: .blue,
                     detail: AppLanguage.all.first { $0.code == language }?.name
                         ?? String(localized: "System", comment: "Language choice: follow the iPhone's language"))
             }
@@ -434,7 +434,7 @@ struct SettingsView: View {
                 VoiceTranscriptionSettingsView()
             } label: {
                 SettingsRow(
-                    title: "Voice & Transcription", icon: "waveform", color: .indigo,
+                    title: "Voice & Transcription", icon: "waveform", color: .purple,
                     detail: TranscriptionSettings.shared.summaryDetail)
             }
         } header: {
@@ -447,14 +447,14 @@ struct SettingsView: View {
             SettingsExternalLinkRow(title: "Privacy Policy", icon: "hand.raised.fill", color: .gray) {
                 openURL(Self.privacyPolicyURL)
             }
-            SettingsExternalLinkRow(title: "Star on GitHub", icon: "star.fill", color: .orange) {
+            SettingsExternalLinkRow(title: "Star on GitHub", icon: "star.fill", color: .amber) {
                 openURL(Self.repositoryURL)
             }
             SettingsExternalLinkRow(title: "Rate on the App Store", icon: "star.bubble.fill", color: .indigo) {
                 openURL(Self.reviewURL)
             }
             ShareLink(item: Self.websiteURL) {
-                SettingsRow(title: "Share Digues", icon: "square.and.arrow.up", color: .blue)
+                SettingsRow(title: "Share Digues", icon: "square.and.arrow.up", color: .sky)
             }
             .buttonStyle(.plain)
         } header: {
@@ -943,7 +943,7 @@ private struct BackupRow: View {
     var body: some View {
         HStack(spacing: 6) {
             SettingsRow(
-                title: "Backup and Sync", icon: "externaldrive.fill", color: .orange, detail: hasError ? nil : detail)
+                title: "Backup and Sync", icon: "externaldrive.fill", color: .sky, detail: hasError ? nil : detail)
             if hasError {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

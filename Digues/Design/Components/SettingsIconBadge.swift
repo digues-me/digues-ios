@@ -3,28 +3,34 @@ import SwiftUI
 /// Semantic color palette for `30x30pt` squircle Settings icons (spec §6.2).
 public enum SettingsIconColor: Sendable, Hashable {
     case red
-    case gray
-    case green
-    case cyan
-    case blue
+    case rose
     case orange
-    case purple
-    case indigo
+    case amber
+    case sand
+    case green
     case teal
-    case custom(Color)
+    case sky
+    case blue
+    case indigo
+    case purple
+    case slate
+    case gray
 
     public var color: Color {
         switch self {
-        case .red: Color(hex: 0xFF453A)
-        case .gray: Color(hex: 0x8E8E93)
-        case .green: Color(hex: 0x34C759)
-        case .cyan: Color(hex: 0x32ADE6)
-        case .blue: Color(hex: 0x0A84FF)
-        case .orange: Color(hex: 0xFF9F0A)
-        case .purple: Color(hex: 0xAF52DE)
-        case .indigo: Color(hex: 0x5E5CE6)
-        case .teal: Color(hex: 0x00C7BE)
-        case .custom(let color): color
+        case .red: Color(hex: 0xE83A3A)
+        case .rose: Color(hex: 0xE42968)
+        case .orange: Color(hex: 0xDD6300)
+        case .amber: Color(hex: 0xC57A00)
+        case .sand: Color(hex: 0xA48352)
+        case .green: Color(hex: 0x24A047)
+        case .teal: Color(hex: 0x009B92)
+        case .sky: Color(hex: 0x0095BE)
+        case .blue: Color(hex: 0x007CEF)
+        case .indigo: Color(hex: 0x5C62E5)
+        case .purple: Color(hex: 0x9C56D8)
+        case .slate: Color(hex: 0x6C7E90)
+        case .gray: Color(hex: 0x7C7F84)
         }
     }
 }
@@ -92,12 +98,12 @@ private struct SettingsIconBadgePreviewContent: View {
 
     private let items: [(String, String, SettingsIconColor)] = [
         ("bell.badge.fill", "Notifications", .red),
-        ("lock.fill", "Privacy & Security", .gray),
+        ("hand.raised.fill", "Privacy & Security", .indigo),
         ("checkmark.shield.fill", "Encryption", .green),
-        ("paintbrush.fill", "Appearance", .cyan),
-        ("folder.fill", "Chat Folders", .blue),
+        ("paintbrush.fill", "Appearance", .sky),
+        ("folder.fill", "Chat Folders", .sand),
         ("laptopcomputer.and.iphone", "Devices", .orange),
-        ("globe", "Language", .purple),
+        ("globe", "Language", .blue),
         ("bookmark.fill", "Saved Messages", .teal),
     ]
 

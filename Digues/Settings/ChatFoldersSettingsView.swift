@@ -176,7 +176,7 @@ struct ChatFoldersSettingsView: View {
                             SettingsIconBadge(
                                 systemName: "folder.fill",
                                 background: folder.color.map { $0.color(isDark: theme.isDark) }
-                                    ?? SettingsIconColor.cyan.color)
+                                    ?? SettingsIconColor.sky.color)
                         }
                         .labelStyle(.settingsRow)
                         Spacer(minLength: 8)

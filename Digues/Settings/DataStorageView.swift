@@ -171,7 +171,7 @@ struct DataStorageView: View {
                         StorageView(settings: settings)
                     } label: {
                         SettingsRow(
-                            title: "Storage", icon: "internaldrive.fill", color: .blue,
+                            title: "Storage", icon: "internaldrive.fill", color: .slate,
                             detail: settings.usage.map { $0.total.formatted(.byteCount(style: .file, spellsOutZero: false)) }
                                 ?? ""
                         )
@@ -198,7 +198,7 @@ struct DataStorageView: View {
                                 .font(DiguesTypography.listRowTitle)
                                 .foregroundStyle(theme.list.primaryText)
                         } icon: {
-                            SettingsIconBadge(systemName: "arrow.down.doc.fill", color: .cyan)
+                            SettingsIconBadge(systemName: "arrow.down.doc.fill", color: .sky)
                         }
                         .labelStyle(.settingsRow)
                     }

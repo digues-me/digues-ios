@@ -57,7 +57,7 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .stickers: "face.smiling.inverse"
         case .attachmentBar: "paperclip"
         case .appCatalog: "square.grid.2x2.fill"
-        case .chatListButtons: "square.grid.2x2.fill"
+        case .chatListButtons: "list.bullet.rectangle.portrait.fill"
         case .chatHeader: "rectangle.topthird.inset.filled"
         case .messageBar: "ellipsis.message.fill"
         case .haptics: "hand.tap.fill"
@@ -77,33 +77,33 @@ enum SettingsSearchIcon: Hashable, Sendable {
         case .profile: .blue
         case .addProfile: .blue
         case .devices: .green
-        case .backup: .orange
+        case .backup: .sky
         case .relays: .teal
-        case .proxy: .gray
+        case .proxy: .slate
         case .offlineMode: .orange
         case .notifications: .red
-        case .privacy: .blue
+        case .privacy: .indigo
         case .blockedContacts: .red
         case .dataStorage: .green
-        case .storage: .blue
-        case .chatFolders: .blue
-        case .appearance: .cyan
-        case .interface: .blue
-        case .stickers: .indigo
+        case .storage: .slate
+        case .chatFolders: .sand
+        case .appearance: .sky
+        case .interface: .purple
+        case .stickers: .amber
         case .attachmentBar: .orange
-        case .appCatalog: .indigo
+        case .appCatalog: .teal
         case .chatListButtons: .purple
-        case .chatHeader: .blue
+        case .chatHeader: .sky
         case .messageBar: .green
-        case .haptics: .custom(Color(hex: 0xFF2D55))
-        case .powerSaving: .red
-        case .language: .purple
-        case .voiceTranscription: .indigo
+        case .haptics: .rose
+        case .powerSaving: .green
+        case .language: .blue
+        case .voiceTranscription: .purple
         case .bugReport: .red
         case .privacyPolicy: .gray
-        case .github: .orange
+        case .github: .amber
         case .rate: .indigo
-        case .share: .blue
+        case .share: .sky
         }
     }
 }

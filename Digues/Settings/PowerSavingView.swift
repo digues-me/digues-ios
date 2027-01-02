@@ -73,7 +73,7 @@ struct PowerSavingView: View {
                     icon: "face.smiling.inverse", color: .green)
                 row(
                     .interfaceEffects, "Interface Effects", detail: "Spoilers, message menus and composer effects",
-                    icon: "sparkles", color: .cyan)
+                    icon: "sparkles", color: .sky)
                 row(
                     .preloadMedia, "Preload Media", detail: "Link previews and nearby videos", icon: "photo.fill", color: .blue)
             } header: {

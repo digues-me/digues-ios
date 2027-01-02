@@ -527,7 +527,7 @@ private struct WallpaperValueRow: View {
                     .font(DiguesTypography.listRowTitle)
                     .foregroundStyle(theme.list.primaryText)
             } icon: {
-                SettingsIconBadge(systemName: "photo.fill", color: .cyan)
+                SettingsIconBadge(systemName: "photo.fill", color: .sky)
             }
             .labelStyle(.settingsRow)
             Spacer(minLength: 8)

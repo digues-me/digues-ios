@@ -110,12 +110,12 @@ struct SettingsSearchTests {
         let appCatalog = try #require(byId["app-catalog"])
         #expect(appCatalog.icon == .appCatalog)
         #expect(appCatalog.icon.symbolName == "square.grid.2x2.fill")
-        #expect(appCatalog.icon.badgeColor == .indigo)
+        #expect(appCatalog.icon.badgeColor == .teal)
 
         let interface = try #require(byId["interface"])
         #expect(interface.icon == .interface)
         #expect(interface.icon.symbolName == "slider.horizontal.3")
-        #expect(interface.icon.badgeColor == .blue)
+        #expect(interface.icon.badgeColor == .purple)
 
         let blocked = try #require(byId["privacy/blocked"])
         #expect(blocked.icon == .blockedContacts)
@@ -125,7 +125,7 @@ struct SettingsSearchTests {
         let storage = try #require(byId["data/storage"])
         #expect(storage.icon == .storage)
         #expect(storage.icon.symbolName == "internaldrive.fill")
-        #expect(storage.icon.badgeColor == .blue)
+        #expect(storage.icon.badgeColor == .slate)
 
         let sample = [
             SettingsSearchItem(id: "parent", title: "Privacy", icon: .privacy, breadcrumbs: [], action: .privacy),
@@ -137,6 +137,49 @@ struct SettingsSearchTests {
                 id: "subscreen", title: "Nested", icon: .privacy, breadcrumbs: ["Privacy", "Other"], action: .privacy),
         ]
         #expect(SettingsSearchEngine.iconVisibility(for: sample) == [true, true, false, true])
+    }
+
+    @Test func settingsBadgePaletteAndSymbolsStayInSync() throws {
+        let items = SettingsSearchEngine.catalog(hasAvatar: true, canLinkDevice: true)
+        let byId = Dictionary(uniqueKeysWithValues: items.map { ($0.id, $0) })
+
+        let expected: [(id: String, symbol: String, color: SettingsIconColor)] = [
+            ("account/add-profile", "plus", .blue),
+            ("account/link-device", "laptopcomputer.and.iphone", .green),
+            ("account/backup", "externaldrive.fill", .sky),
+            ("connection/offline-mode", "airplane", .orange),
+            ("connection/relays", "server.rack", .teal),
+            ("connection/proxy", "network", .slate),
+            ("notifications", "bell.badge.fill", .red),
+            ("privacy", "hand.raised.fill", .indigo),
+            ("privacy/blocked", "hand.raised.slash.fill", .red),
+            ("data", "chart.pie.fill", .green),
+            ("data/storage", "internaldrive.fill", .slate),
+            ("chat-folders", "folder.fill", .sand),
+            ("appearance", "paintbrush.fill", .sky),
+            ("interface", "slider.horizontal.3", .purple),
+            ("chat-list-buttons", "list.bullet.rectangle.portrait.fill", .purple),
+            ("chat-header", "rectangle.topthird.inset.filled", .sky),
+            ("message-bar", "ellipsis.message.fill", .green),
+            ("attachment-bar", "paperclip", .orange),
+            ("app-catalog", "square.grid.2x2.fill", .teal),
+            ("stickers", "face.smiling.inverse", .amber),
+            ("general/haptics", "hand.tap.fill", .rose),
+            ("general/power-saving", "bolt.fill", .green),
+            ("language", "globe", .blue),
+            ("voice-transcription", "waveform", .purple),
+            ("about/report-problem", "ladybug.fill", .red),
+            ("about/privacy-policy", "hand.raised.fill", .gray),
+            ("about/github", "star.fill", .amber),
+            ("about/rate", "star.bubble.fill", .indigo),
+            ("about/share", "square.and.arrow.up", .sky),
+        ]
+
+        for entry in expected {
+            let item = try #require(byId[entry.id])
+            #expect(item.icon.symbolName == entry.symbol)
+            #expect(item.icon.badgeColor == entry.color)
+        }
     }
 
     @Test func interfaceBarsAppCatalogDeleteOldMessagesAndInviteBreadcrumbsAndTitles() throws {
