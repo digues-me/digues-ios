@@ -34,7 +34,7 @@ struct HomeButtonsStoreTests {
 
         let store = HomeButtonsStore(defaults: defaults)
         #expect(store.top == .qrMenu)
-        #expect(store.bottom == .settings)
+        #expect(store.bottom == .newMessage)
     }
 
     @Test func pickingOtherSlotsActionSwapsBothSlots() {
@@ -42,13 +42,13 @@ struct HomeButtonsStoreTests {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let store = HomeButtonsStore(defaults: defaults)
-        store.setTop(.settings)
-        #expect(store.top == .settings)
+        store.setTop(.newMessage)
+        #expect(store.top == .newMessage)
         #expect(store.bottom == .qrMenu)
 
-        store.setBottom(.settings)
+        store.setBottom(.newMessage)
         #expect(store.top == .qrMenu)
-        #expect(store.bottom == .settings)
+        #expect(store.bottom == .newMessage)
     }
 
     @Test func pickingOtherSlotsActionWhenCurrentSlotIsNoneSwapsNoneToOtherSlot() {
@@ -58,10 +58,10 @@ struct HomeButtonsStoreTests {
         let store = HomeButtonsStore(defaults: defaults)
         store.setTop(.none)
         #expect(store.top == .none)
-        #expect(store.bottom == .settings)
+        #expect(store.bottom == .newMessage)
 
-        store.setTop(.settings)
-        #expect(store.top == .settings)
+        store.setTop(.newMessage)
+        #expect(store.top == .newMessage)
         #expect(store.bottom == .none)
     }
 
@@ -86,11 +86,16 @@ struct HomeButtonsStoreTests {
         store.setBottom(.scanQR)
         store.reset()
         #expect(store.top == .qrMenu)
-        #expect(store.bottom == .settings)
+        #expect(store.bottom == .newMessage)
         #expect(store.isDefault)
     }
 
     @Test func profileMenuOmitsActionsAlreadyOnHomeButtonsAndKeepsOrder() {
+        #expect(
+            HomeButtonsStore.profileMenuItems(
+                top: HomeButtonsStore.defaultTop, bottom: HomeButtonsStore.defaultBottom) == [
+                    .contacts, .settings, .selectChats, .offlineMode,
+                ])
         #expect(
             HomeButtonsStore.profileMenuItems(top: .qrMenu, bottom: .settings) == [
                 .contacts, .newMessage, .selectChats, .offlineMode,
