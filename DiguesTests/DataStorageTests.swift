@@ -135,6 +135,24 @@ struct DataStorageTests {
         #expect(!settings.writing)
     }
 
+    @Test func settingDownloadLimitUpdatesPerAccountCacheOnlyOnSuccess() async {
+        let accountId = 9201
+        let cache = DownloadLimitCache()
+
+        let okSettings = DataStorageSettings(
+            client: ConfigCore(["download_limit": "0"]), accountId: accountId, downloadLimitCache: cache)
+        await okSettings.load()
+        await okSettings.setDownloadLimit(655_360)
+        #expect(cache.limit(for: accountId) == 655_360)
+
+        let failingSettings = DataStorageSettings(
+            client: ConfigCore(["download_limit": "655360"], failWrites: true), accountId: accountId,
+            downloadLimitCache: cache)
+        await failingSettings.load()
+        await failingSettings.setDownloadLimit(0)
+        #expect(cache.limit(for: accountId) == 655_360)
+    }
+
     @Test(arguments: [(0, 3600, true), (604_800, 3600, true), (3600, 604_800, false), (3600, 0, false), (0, 0, false)])
     func warnsOnlyWhenMessagesGoAtOnce(current: Int, new: Int, warns: Bool) {
         #expect(DataStorageSettings.needsWarning(from: current, to: new) == warns)

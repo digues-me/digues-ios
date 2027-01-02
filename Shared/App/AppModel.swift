@@ -671,6 +671,7 @@ final class AppModel {
         await ChatStore.forgetDrafts(accountId: accountId, in: defaults)
         ViewOnceReaper.shared.clearAccount(accountId: accountId)
         DisappearedMarkerStore.shared.clearAccount(accountId: accountId)
+        DownloadLimitCache.shared.forget(accountId: accountId)
         LinkPreviewStore.forget(accountId: accountId, in: defaults)
         // A duplicate of another profile on this device, restored from a backup, takes no key with it.
         if let backupProfile, await !RecoveryKey.inUse(backupProfile, client: client) {

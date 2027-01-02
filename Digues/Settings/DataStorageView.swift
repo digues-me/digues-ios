@@ -23,11 +23,16 @@ import UniformTypeIdentifiers
     private(set) var writing = false
     @ObservationIgnored private let measuring = Coalescer()
     @ObservationIgnored let cacheDirectory: URL
+    @ObservationIgnored private let downloadLimitCache: DownloadLimitCache
 
-    init(client: any CoreClient, accountId: Int, cacheDirectory: URL = StorageUsage.cacheDirectory) {
+    init(
+        client: any CoreClient, accountId: Int, cacheDirectory: URL = StorageUsage.cacheDirectory,
+        downloadLimitCache: DownloadLimitCache = .shared
+    ) {
         self.client = client
         self.accountId = accountId
         self.cacheDirectory = cacheDirectory
+        self.downloadLimitCache = downloadLimitCache
     }
 
     /// Runs again each time the screen comes back; it only fills values not read yet, never clears one.
@@ -76,7 +81,11 @@ import UniformTypeIdentifiers
         }
     }
 
-    func setDownloadLimit(_ value: Int) async { await set(\.downloadLimit, "download_limit", to: value) }
+    func setDownloadLimit(_ value: Int) async {
+        if await set(\.downloadLimit, "download_limit", to: value) {
+            downloadLimitCache.set(value, for: accountId)
+        }
+    }
     func setMediaQuality(_ value: Int) async { await set(\.mediaQuality, "media_quality", to: value) }
     /// Core deletes at once, so the sizes are measured again after it.
     func setDeleteAfter(_ value: Int) async {

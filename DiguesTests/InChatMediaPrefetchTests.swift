@@ -69,7 +69,8 @@ struct InChatMediaPrefetchTests {
             message,
             network: InChatNetworkState(kind: networkKind, isConstrained: false),
             isEnabled: true,
-            powerSavingAllows: true)
+            powerSavingAllows: true,
+            downloadLimit: 64 * 1024)
         #expect(allowed == expected)
     }
 
@@ -77,12 +78,14 @@ struct InChatMediaPrefetchTests {
         let photo = try Self.makeMessage(id: 1, viewType: "Image", fileBytes: 500_000)
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
-                photo, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: false))
+                photo, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: false,
+                downloadLimit: 64 * 1024))
 
         let unknownSize = try Self.makeMessage(id: 2, viewType: "Image", fileBytes: nil)
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
-                unknownSize, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: true))
+                unknownSize, network: .wifi, isEnabled: true, powerSavingAllows: true, isAcceptedChat: true,
+                downloadLimit: 64 * 1024))
     }
 
     @Test func constrainedOrDisabledBlocksPrefetch() throws {
@@ -90,17 +93,38 @@ struct InChatMediaPrefetchTests {
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
                 photo, network: InChatNetworkState(kind: .wifi, isConstrained: true), isEnabled: true,
-                powerSavingAllows: true))
+                powerSavingAllows: true, downloadLimit: 64 * 1024))
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
-                photo, network: .wifi, isEnabled: false, powerSavingAllows: true))
+                photo, network: .wifi, isEnabled: false, powerSavingAllows: true, downloadLimit: 64 * 1024))
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
-                photo, network: .wifi, isEnabled: true, powerSavingAllows: false))
+                photo, network: .wifi, isEnabled: true, powerSavingAllows: false, downloadLimit: 64 * 1024))
         #expect(
             !InChatMediaPrefetch.shouldPrefetch(
                 photo, network: InChatNetworkState(kind: .unavailable, isConstrained: false), isEnabled: true,
-                powerSavingAllows: true))
+                powerSavingAllows: true, downloadLimit: 64 * 1024))
+    }
+
+    @Test(
+        arguments: [
+            (200_000, nil, false, false),
+            (200_000, 0, true, false),
+            (200_000, 300_000, true, false),
+            (200_001, 300_000, false, true),
+            (500_000, 160 * 1024, false, true),
+        ] as [(Int, Int?, Bool, Bool)])
+    func downloadLimitCoordinatesPrefetchWithCoreAutoDownload(
+        fileBytes: Int, downloadLimit: Int?, coreAutoDownloads: Bool, shouldPrefetch: Bool
+    ) throws {
+        #expect(
+            InChatMediaPrefetch.coreWillAutoDownload(fileBytes: Int64(fileBytes), downloadLimit: downloadLimit)
+                == coreAutoDownloads)
+        let photo = try Self.makeMessage(id: 1, viewType: "Image", fileBytes: fileBytes)
+        #expect(
+            InChatMediaPrefetch.shouldPrefetch(
+                photo, network: .wifi, isEnabled: true, powerSavingAllows: true, downloadLimit: downloadLimit)
+                == shouldPrefetch)
     }
 
     @Test func windowPicksVisiblePlusNextThreeInScrollDirection() throws {
@@ -109,13 +133,45 @@ struct InChatMediaPrefetchTests {
 
         let older = InChatMediaPrefetch.candidates(
             items: items, visibleIndices: [1], scrollingToOlder: true,
-            network: .wifi, isEnabled: true, powerSavingAllows: true)
+            network: .wifi, isEnabled: true, powerSavingAllows: true, downloadLimit: 64 * 1024)
         #expect(older.map(\.id) == [101, 102, 103, 104])
 
         let newer = InChatMediaPrefetch.candidates(
             items: items, visibleIndices: [5], scrollingToOlder: false,
-            network: .wifi, isEnabled: true, powerSavingAllows: true)
+            network: .wifi, isEnabled: true, powerSavingAllows: true, downloadLimit: 64 * 1024)
         #expect(newer.map(\.id) == [105, 104, 103, 102])
+
+        #expect(
+            InChatMediaPrefetch.candidates(
+                items: items, visibleIndices: [1], scrollingToOlder: true,
+                network: .wifi, isEnabled: true, powerSavingAllows: true, downloadLimit: 0
+            ).isEmpty)
+        #expect(
+            InChatMediaPrefetch.candidates(
+                items: items, visibleIndices: [1], scrollingToOlder: true,
+                network: .wifi, isEnabled: true, powerSavingAllows: true, downloadLimit: nil
+            ).isEmpty)
+    }
+
+    @Test func downloadLimitCacheRejectsStaleReadsAfterSetOrForget() {
+        let cache = DownloadLimitCache()
+        let accountId = 42
+
+        let gen0 = cache.generation(for: accountId)
+        #expect(cache.set(655_360, for: accountId))
+        #expect(cache.generation(for: accountId) != gen0)
+        #expect(!cache.setIfCurrent(0, for: accountId, generation: gen0))
+        #expect(cache.limit(for: accountId) == 655_360)
+
+        let gen1 = cache.generation(for: accountId)
+        cache.forget(accountId: accountId)
+        #expect(cache.limit(for: accountId) == nil)
+        #expect(!cache.setIfCurrent(0, for: accountId, generation: gen1))
+        #expect(cache.limit(for: accountId) == nil)
+
+        let gen2 = cache.generation(for: accountId)
+        #expect(cache.setIfCurrent(0, for: accountId, generation: gen2))
+        #expect(cache.limit(for: accountId) == 0)
     }
 
     @Test func darkThemesUseNonBlackMediaPlaceholders() {

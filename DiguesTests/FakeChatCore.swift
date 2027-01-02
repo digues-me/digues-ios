@@ -38,6 +38,7 @@ final class FakeChatCore: CoreClient {
         var forwards: [String] = []
         var setup: [String] = []
         var configs: [String: String] = [:]
+        var failingConfigs: Set<String> = []
         var chatPhotos: [String] = []
         var failingChatPhoto = false
         /// The base64 body `get_http_response` returns.
@@ -100,6 +101,7 @@ final class FakeChatCore: CoreClient {
     var downloadedIds: [Int] { state.withLock { $0.downloadedIds } }
     func setHTTPBlob(_ blob: String) { state.withLock { $0.httpBlob = blob } }
     func setConfig(_ key: String, _ value: String) { state.withLock { $0.configs[key] = value } }
+    func failConfig(_ key: String) { state.withLock { _ = $0.failingConfigs.insert(key) } }
     func setSummary(_ id: Int, _ text: String) { state.withLock { $0.summaries[id] = text } }
     func setMissingSender(_ on: Bool) { state.withLock { $0.missingSender = on } }
     func setMalformed(_ ids: Set<Int>) { state.withLock { $0.malformedIds = ids } }
@@ -332,6 +334,9 @@ final class FakeChatCore: CoreClient {
             json = "null"
         case "get_config":
             let key = params[1] as? String ?? ""
+            if state.withLock({ $0.failingConfigs.contains(key) }) {
+                throw CoreError.rpc(code: -1, message: "config read failed")
+            }
             if let value = state.withLock({ $0.configs[key] }) {
                 json = Self.jsonString(value)
             } else {

@@ -17,6 +17,7 @@ final class ChatStore {
         didSet {
             historyItemsRevision += 1
             syncPendingNativeGraceTimers()
+            syncPendingAttachmentGraceTimers()
         }
     }
     private(set) var hasLoadedHistory = false
@@ -213,7 +214,7 @@ final class ChatStore {
     @ObservationIgnored private var cachedHistoryItems:
         (
             revision: Int, isBotChat: Bool, nativeRevision: Int, botCardsRevision: Int,
-            disappearedRevision: Int, items: [HistoryItem]
+            disappearedRevision: Int, downloadLimit: Int?, items: [HistoryItem]
         )?
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
@@ -225,6 +226,17 @@ final class ChatStore {
     @ObservationIgnored private var pendingNativeGraceExpired: Set<Int> = []
     @ObservationIgnored private var pendingNativeGraceTask: Task<Void, Never>?
     @ObservationIgnored private var pendingNativeGraceGeneration: UInt64 = 0
+    /// Grace window after a fresh incoming Pre-Message arrives (with `download_limit == 0`) so core's automatic
+    /// Post-Message download can land before we surface the Pre-Message row.
+    static let pendingAttachmentGraceSeconds: TimeInterval = 120
+    @ObservationIgnored private let pendingAttachmentGraceWindow: TimeInterval
+    @ObservationIgnored private var pendingAttachmentGraceDeadlines: [Int: ContinuousClock.Instant] = [:]
+    @ObservationIgnored private var pendingAttachmentGraceExpired: Set<Int> = []
+    @ObservationIgnored private var pendingAttachmentGraceTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingAttachmentGraceGeneration: UInt64 = 0
+    @ObservationIgnored private let downloadLimitCache: DownloadLimitCache
+    @ObservationIgnored private var downloadLimitObserverToken: UUID?
+    @ObservationIgnored private let now: () -> Date
 
     var historyItems: [HistoryItem] {
         let revision = historyItemsRevision
@@ -234,15 +246,16 @@ final class ChatStore {
         let botCardsRevision =
             isBotChat ? BotRuntimeRegistry.shared.cardsRevision(accountId: accountId, chatId: chatId) : 0
         let disappearedRevision = DisappearedMarkerStore.shared.revision
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
         if let cached = cachedHistoryItems, cached.revision == revision, cached.isBotChat == isBotChat,
             cached.nativeRevision == nativeRevision, cached.botCardsRevision == botCardsRevision,
-            cached.disappearedRevision == disappearedRevision
+            cached.disappearedRevision == disappearedRevision, cached.downloadLimit == downloadLimit
         {
             return cached.items
         }
         let items = buildHistoryItems()
         cachedHistoryItems = (
-            revision, isBotChat, nativeRevision, botCardsRevision, disappearedRevision, items
+            revision, isBotChat, nativeRevision, botCardsRevision, disappearedRevision, downloadLimit, items
         )
         return items
     }
@@ -393,11 +406,109 @@ final class ChatStore {
             message, accountId: accountId, isSingle: true, isPeerBot: false)
     }
 
+    private func isHiddenPendingAutoDownload(
+        _ message: ChatMessage, downloadLimit: Int?, now currentDate: Date? = nil
+    ) -> Bool {
+        guard downloadLimit == 0 else { return false }
+        guard !message.isOutgoing else { return false }
+        guard message.file?.isEmpty ?? true else { return false }
+        guard let bytes = message.fileBytes, bytes > 0 else { return false }
+        guard message.downloadState == "Available" || message.downloadState == "InProgress" else { return false }
+        guard !pendingAttachmentGraceExpired.contains(message.id) else { return false }
+        let arrivedAt = message.receivedTimestamp > 0 ? message.receivedTimestamp : message.timestamp
+        guard arrivedAt > 0 else { return false }
+        let nowDate = currentDate ?? now()
+        let age = nowDate.timeIntervalSince1970 - TimeInterval(arrivedAt)
+        return age < pendingAttachmentGraceWindow
+    }
+
+    private func syncPendingAttachmentGraceTimers() {
+        if !pendingAttachmentGraceExpired.isEmpty {
+            pendingAttachmentGraceExpired.formIntersection(Set(messages.map(\.id)))
+        }
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
+        guard downloadLimit == 0 else {
+            let hadPending = !pendingAttachmentGraceDeadlines.isEmpty
+            pendingAttachmentGraceGeneration &+= 1
+            pendingAttachmentGraceTask?.cancel()
+            pendingAttachmentGraceTask = nil
+            pendingAttachmentGraceDeadlines.removeAll()
+            if hadPending { historyItemsRevision += 1 }
+            return
+        }
+        var activePendingIds: Set<Int> = []
+        let currentDate = now()
+        let clockNow = ContinuousClock.now
+        for message in messages {
+            guard isHiddenPendingAutoDownload(message, downloadLimit: downloadLimit, now: currentDate) else {
+                continue
+            }
+            activePendingIds.insert(message.id)
+            if pendingAttachmentGraceDeadlines[message.id] == nil {
+                let arrivedAt = message.receivedTimestamp > 0 ? message.receivedTimestamp : message.timestamp
+                // Clamp negative elapsed (future clock skew) to 0 so grace never exceeds the window.
+                let elapsed = arrivedAt > 0 ? max(0, currentDate.timeIntervalSince1970 - TimeInterval(arrivedAt)) : 0
+                let remaining = min(
+                    pendingAttachmentGraceWindow, max(0.05, pendingAttachmentGraceWindow - elapsed))
+                pendingAttachmentGraceDeadlines[message.id] = clockNow + .seconds(remaining)
+            }
+        }
+        let droppedIds = Set(pendingAttachmentGraceDeadlines.keys).subtracting(activePendingIds)
+        pendingAttachmentGraceDeadlines = pendingAttachmentGraceDeadlines.filter { activePendingIds.contains($0.key) }
+        if !droppedIds.isEmpty {
+            historyItemsRevision += 1
+        }
+        scheduleNextPendingAttachmentGraceDeadline()
+    }
+
+    private func scheduleNextPendingAttachmentGraceDeadline() {
+        pendingAttachmentGraceGeneration &+= 1
+        pendingAttachmentGraceTask?.cancel()
+        pendingAttachmentGraceTask = nil
+        guard let earliest = pendingAttachmentGraceDeadlines.values.min() else { return }
+        let gen = pendingAttachmentGraceGeneration
+        pendingAttachmentGraceTask = Task { [weak self] in
+            let remaining = earliest - ContinuousClock.now
+            if remaining > .zero {
+                do {
+                    try await Task.sleep(for: remaining, clock: .continuous)
+                } catch {
+                    return
+                }
+            }
+            guard let self, !Task.isCancelled, self.pendingAttachmentGraceGeneration == gen else { return }
+            self.expirePendingAttachmentGraceDeadlines()
+        }
+    }
+
+    private func expirePendingAttachmentGraceDeadlines() {
+        let clockNow = ContinuousClock.now
+        var didExpire = false
+        for (id, deadline) in pendingAttachmentGraceDeadlines where deadline <= clockNow {
+            pendingAttachmentGraceExpired.insert(id)
+            pendingAttachmentGraceDeadlines.removeValue(forKey: id)
+            didExpire = true
+        }
+        if didExpire {
+            historyItemsRevision += 1
+            if isVisible {
+                markRead()
+            }
+        }
+        scheduleNextPendingAttachmentGraceDeadline()
+    }
+
+    private var hasHiddenPendingAutoDownload: Bool {
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
+        return messages.contains { isHiddenPendingAutoDownload($0, downloadLimit: downloadLimit) }
+    }
+
     private func buildHistoryItems() -> [HistoryItem] {
         let group = chat?.chatType == "Group" && !isSubbotChat
         let isSingle = chat?.chatType == "Single"
         let isPeerBot = peer?.isBot == true
         let pendingNativeIds = pendingWebxdcIds
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
         var hiddenNativeParentIds: Set<Int> = []
         var liveStatusAnchorIds: Set<Int> = []
         if isOneToOneBotChat {
@@ -442,6 +553,7 @@ final class ChatStore {
                 || Self.isPendingNativeInteractiveCard(
                     message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
                     graceExpired: pendingNativeGraceExpired.contains(message.id))
+                || isHiddenPendingAutoDownload(message, downloadLimit: downloadLimit)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
             } else if !hidden, seenUnreadBoundary, effectiveUnreadBoundary == nil {
@@ -687,7 +799,10 @@ final class ChatStore {
         client: any CoreClient, accountId: Int, chatId: Int, including messageId: Int? = nil,
         prepareMedia: (@MainActor (ArraySlice<ChatMessage>) async -> Void)? = nil,
         linkPreviewDefaults: UserDefaults = .standard, draftDirectory: URL = ChatStore.pendingDraftDirectory,
-        seedSnapshot: Snapshot? = nil, snapshotCache: ChatSnapshotCache? = nil
+        seedSnapshot: Snapshot? = nil, snapshotCache: ChatSnapshotCache? = nil,
+        downloadLimitCache: DownloadLimitCache = .shared,
+        now: @escaping () -> Date = Date.init,
+        pendingAttachmentGraceWindow: TimeInterval = ChatStore.pendingAttachmentGraceSeconds
     ) {
         customPrepare = prepareMedia
         self.linkPreviewDefaults = linkPreviewDefaults
@@ -697,6 +812,12 @@ final class ChatStore {
         self.chatId = chatId
         self.includedId = messageId
         self.snapshotCache = snapshotCache
+        self.downloadLimitCache = downloadLimitCache
+        self.now = now
+        self.pendingAttachmentGraceWindow = pendingAttachmentGraceWindow
+        downloadLimitObserverToken = downloadLimitCache.addObserver(for: accountId) { [weak self] in
+            self?.syncPendingAttachmentGraceTimers()
+        }
         if let seed = seedSnapshot, messageId == nil, seed.accountId == accountId, seed.chatId == chatId {
             chat = seed.chat
             peer = seed.peer
@@ -722,6 +843,16 @@ final class ChatStore {
             draftFragment = seed.draftFragment
             hasLoadedHistory = true
         }
+    }
+
+    isolated deinit {
+        if let downloadLimitObserverToken {
+            downloadLimitCache.removeObserver(downloadLimitObserverToken, for: accountId)
+        }
+        pendingNativeGraceTask?.cancel()
+        pendingAttachmentGraceTask?.cancel()
+        prefetchMediaTask?.cancel()
+        extraWebxdcTask?.cancel()
     }
 
     private func prepare(_ messages: ArraySlice<ChatMessage>, firstPaintOnly: Bool = false) async {
@@ -785,14 +916,19 @@ final class ChatStore {
         let awaitingUnreadBoundary = opensAtFirstUnread && !readUnreadBoundary && (chat?.freshMessageCounter ?? 0) > 0
         guard isVisible, hasLoadedHistory, !awaitingUnreadBoundary else { return nil }
         let unseen = captureUnseenIds()
-        guard !unseen.isEmpty || (chat?.freshMessageCounter ?? 0) > 0 else { return nil }
+        let canMarkNoticed = (chat?.freshMessageCounter ?? 0) > 0 && !hasHiddenPendingAutoDownload
+        guard !unseen.isEmpty || canMarkNoticed else { return nil }
         // A failure leaves the badge; the next reload marks it again.
         return Task { try? await markSeen(unseen: unseen) }
     }
 
     private func captureUnseenIds() -> [Int] {
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
         // 16: DC_STATE_IN_SEEN
-        let unseen = messages.filter { !$0.isOutgoing && $0.state < 16 && !markingSeenIds.contains($0.id) }.map(\.id)
+        let unseen = messages.filter {
+            !$0.isOutgoing && $0.state < 16 && !markingSeenIds.contains($0.id)
+                && !isHiddenPendingAutoDownload($0, downloadLimit: downloadLimit)
+        }.map(\.id)
         markingSeenIds.formUnion(unseen)
         return unseen
     }
@@ -802,8 +938,9 @@ final class ChatStore {
         guard !GroupRequestPreferences.isPending(accountId: accountId, chatId: chatId) else { return }
         // Noticed only clears the badge; seen sends the read receipt and syncs the read state to other devices.
         if !unseen.isEmpty { try await client.markseenMsgs(accountId: accountId, messageIds: unseen) }
-        // Recheck visibility after awaiting receipts so a late chat-wide notice never clears a message that arrived after Back.
-        guard isVisible else { return }
+        // Recheck visibility and pending auto-downloads after awaiting receipts so a late chat-wide notice never
+        // clears a message that arrived after Back or a hidden Pre-Message whose Post-Message hasn't arrived yet.
+        guard isVisible, !hasHiddenPendingAutoDownload else { return }
         try await client.marknoticedChat(accountId: accountId, chatId: chatId)
     }
 
@@ -1473,6 +1610,7 @@ final class ChatStore {
     /// Requests full downloads for visible/upcoming `Available` media at most once per message while this chat is open.
     func prefetchMedia(_ messages: [ChatMessage]) {
         guard let chat, !chat.isContactRequest else { return }
+        guard let cachedLimit = downloadLimitCache.limit(for: accountId), cachedLimit > 0 else { return }
         var added = false
         for message in messages where message.downloadState == "Available" {
             guard prefetchMediaQueue.count < InChatMediaPrefetch.maxQueueSize else { break }
@@ -1496,7 +1634,8 @@ final class ChatStore {
                         network: InChatNetworkMonitor.shared.current,
                         isEnabled: InChatMediaPrefetch.isEnabled(),
                         powerSavingAllows: PowerSaving.shared.allows(.preloadMedia),
-                        isAcceptedChat: isAccepted)
+                        isAcceptedChat: isAccepted,
+                        downloadLimit: self.downloadLimitCache.limit(for: self.accountId))
                 else { continue }
                 guard self.prefetchedMediaIds.insert(message.id).inserted else { continue }
                 guard self.downloadingMediaIds.insert(message.id).inserted else { continue }
@@ -1808,6 +1947,20 @@ final class ChatStore {
             async let draftRead: Void = {
                 if shouldReadDraft { await readDraftWithTimeout(loadTimeout) }
             }()
+            let limitGeneration = downloadLimitCache.generation(for: accountId)
+            let needsDownloadLimit = downloadLimitCache.limit(for: accountId) == nil
+            async let downloadLimitTask: Int? = {
+                guard needsDownloadLimit else { return nil }
+                do {
+                    let raw = try await CoreTimeout.runThrowing(timeout: loadTimeout) {
+                        try await self.client.getConfig(accountId: self.accountId, key: "download_limit")
+                    }
+                    return DownloadLimitCache.parse(raw)
+                } catch {
+                    // Failed read is not an empty value: leave uncached so Pre-Messages aren't hidden blindly.
+                    return nil
+                }
+            }()
 
             let chat = try await chatTask
             self.chat = chat
@@ -1984,6 +2137,15 @@ final class ChatStore {
                 if memberIds.isEmpty {
                     if !members.isEmpty { members = [] }
                     resolvedMemberIds = []
+                }
+            }
+
+            // Populate cached download_limit before first paint so auto-downloading Pre-Messages never flash.
+            if let limit = await downloadLimitTask,
+                downloadLimitCache.setIfCurrent(limit, for: accountId, generation: limitGeneration)
+            {
+                if messages.contains(where: { isHiddenPendingAutoDownload($0, downloadLimit: limit) }) {
+                    historyItemsRevision += 1
                 }
             }
 
@@ -2182,7 +2344,11 @@ final class ChatStore {
             // Publish pinned and messages together so the pinned bar never shifts the history after frame 0.
             if let resolvedPins, pinned != resolvedPins { pinned = resolvedPins }
             let nextMessages = loaded + sending
-            if messages != nextMessages { messages = nextMessages }
+            if messages != nextMessages {
+                messages = nextMessages
+            } else {
+                syncPendingAttachmentGraceTimers()
+            }
             hasLoadedHistory = true
             hasCompletedLoad = true
             rebuildGroupAvatarPalette()

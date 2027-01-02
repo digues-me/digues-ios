@@ -1787,7 +1787,8 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
             scrollingToOlder: scrollingToOlder,
             network: InChatNetworkMonitor.shared.current,
             isEnabled: InChatMediaPrefetch.isEnabled(),
-            powerSavingAllows: PowerSaving.shared.allows(.preloadMedia)
+            powerSavingAllows: PowerSaving.shared.allows(.preloadMedia),
+            downloadLimit: DownloadLimitCache.shared.limit(for: actions.accountId)
         )
         if !candidates.isEmpty { actions.prefetchMedia(candidates) }
     }

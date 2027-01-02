@@ -1008,7 +1008,11 @@ struct ChatStoreTests {
     }
 
     @Test func pendingMiniAppPreMessageStaysVisibleInNonBotChat() async {
+        let accountId = 9001
+        let cache = DownloadLimitCache()
+
         let core = FakeChatCore(singleContactId: 5, isBotPeer: false)
+        core.setConfig("download_limit", "\(160 * 1024)")
         core.setIds([1, 2])
         core.setIncoming([1, 2])
         core.setText(2, " [Mini App – 247 KiB]", summary: " [Mini App – 247 KiB]")
@@ -1016,7 +1020,9 @@ struct ChatStoreTests {
         core.setFileBytes(2, 253_000)
         core.setFileName(2, "Bot Avatar")
 
-        let store = ChatStore(client: core, accountId: 1, chatId: 10)
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 50) })
         await store.loadNow()
 
         let visibleIds = store.historyItems.compactMap { item -> Int? in
@@ -1024,6 +1030,298 @@ struct ChatStoreTests {
             return nil
         }
         #expect(visibleIds == [1, 2])
+    }
+
+    @Test(arguments: ["Available", "InProgress"])
+    func incomingAutoDownloadingPreMessageWithCaptionIsHiddenUntilDoneAndProtectsUnreadState(
+        pendingState: String
+    ) async throws {
+        let accountId = pendingState == "Available" ? 9101 : 9102
+        let cache = DownloadLimitCache()
+
+        let core = FakeChatCore()
+        core.setConfig("download_limit", "0")
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        core.setText(2, "Sunset photo [Image – 1.10 MiB]", summary: "Sunset photo [Image – 1.10 MiB]")
+        core.setDownloadState(2, pendingState)
+        core.setFileBytes(2, 1_150_000)
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 50) })
+        store.isVisible = true
+        await store.loadNow()
+
+        // Message 2 (including its caption) is completely hidden; only message 1 is visible and marked seen.
+        let visibleBefore = store.historyItems.compactMap { item -> ChatMessage? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m }
+            return nil
+        }
+        #expect(visibleBefore.map(\.id) == [1])
+        #expect(core.seen == [1])
+        #expect(core.calls("marknoticed_chat") == 0)
+        #expect(core.calls("get_config") == 1)
+
+        // Once the Post-Message arrives (downloadState == "Done" with file), both media and caption appear together.
+        core.setDownloadState(2, "Done")
+        core.setViewType(2, "Image")
+        core.setApp(2, file: "/blobs/sunset.jpg")
+        core.setText(2, "Sunset photo", summary: "Sunset photo")
+        await store.loadNow()
+
+        let visibleAfter = store.historyItems.compactMap { item -> ChatMessage? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m }
+            return nil
+        }
+        #expect(visibleAfter.map(\.id) == [1, 2])
+        let delivered = try #require(visibleAfter.last)
+        #expect(delivered.text == "Sunset photo")
+        #expect(delivered.file == "/blobs/sunset.jpg")
+        #expect(core.seen.contains(2))
+        #expect(core.calls("marknoticed_chat") == 1)
+        // Cached download_limit is reused with zero extra RPCs.
+        #expect(core.calls("get_config") == 1)
+    }
+
+    @Test(arguments: ["Failure", "Undecipherable"])
+    func failedOrUndecipherablePreMessagesRemainVisible(state: String) async {
+        let accountId = state == "Failure" ? 9103 : 9104
+        let cache = DownloadLimitCache()
+
+        let core = FakeChatCore()
+        core.setConfig("download_limit", "0")
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setText(2, "Caption [Image – 1.10 MiB]", summary: "Caption [Image – 1.10 MiB]")
+        core.setDownloadState(2, state)
+        core.setFileBytes(2, 1_150_000)
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 50) })
+        await store.loadNow()
+
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1, 2])
+    }
+
+    @Test func positiveDownloadLimitKeepsPendingPreMessagesVisible() async {
+        let accountId = 9105
+        let cache = DownloadLimitCache()
+
+        let core = FakeChatCore()
+        core.setConfig("download_limit", "300000")
+        core.setIds([1, 2, 3])
+        // Positive download_limit > 0 never hides pending Pre-Messages (no MIME overhead guessing).
+        core.setIncoming([1, 2])
+        for id in [1, 2, 3] {
+            core.setDownloadState(id, "Available")
+            core.setText(id, "Caption \(id) [Image – 200 KiB]", summary: "Caption \(id) [Image – 200 KiB]")
+        }
+        core.setFileBytes(1, 200_000)
+        core.setFileBytes(2, 200_001)
+        core.setFileBytes(3, 100_000)
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 50) })
+        await store.loadNow()
+
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1, 2, 3])
+    }
+
+    @Test func failedDownloadLimitReadDoesNotCacheZeroOrHidePreMessages() async {
+        let accountId = 9106
+        let cache = DownloadLimitCache()
+
+        let core = FakeChatCore()
+        core.failConfig("download_limit")
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 500_000)
+        core.setText(2, "Caption [Image – 500 KiB]", summary: "Caption [Image – 500 KiB]")
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 50) })
+        await store.loadNow()
+
+        #expect(cache.limit(for: accountId) == nil)
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1, 2])
+    }
+
+    @Test func staleDownloadLimitReadIsRejectedAfterSettingsWriteOrForget() async throws {
+        let accountId = 9107
+        let cache = DownloadLimitCache()
+
+        // Case 1: Settings writes a new limit while ChatStore.load()'s get_config is in flight.
+        let core1 = FakeChatCore()
+        core1.setConfig("download_limit", "0")
+        core1.hold("get_config#1")
+        let store1 = ChatStore(client: core1, accountId: accountId, chatId: 10, downloadLimitCache: cache)
+        let load1 = Task { await store1.loadNow() }
+        try await core1.waitUntilHeld("get_config#1")
+        cache.set(655_360, for: accountId)
+        core1.release("get_config#1")
+        await load1.value
+        #expect(cache.limit(for: accountId) == 655_360)
+
+        // Case 2: Account is forgotten while ChatStore.load()'s get_config is in flight.
+        cache.forget(accountId: accountId)
+        let core2 = FakeChatCore()
+        core2.setConfig("download_limit", "0")
+        core2.hold("get_config#1")
+        let store2 = ChatStore(client: core2, accountId: accountId, chatId: 10, downloadLimitCache: cache)
+        let load2 = Task { await store2.loadNow() }
+        try await core2.waitUntilHeld("get_config#1")
+        cache.forget(accountId: accountId)
+        core2.release("get_config#1")
+        await load2.value
+        #expect(cache.limit(for: accountId) == nil)
+    }
+
+    @Test func pendingPreMessageSurfacesAfterTwoMinuteGraceAndAllowsMarkNoticed() async {
+        let accountId = 9108
+        let cache = DownloadLimitCache()
+        var currentNow = Date(timeIntervalSince1970: 50)
+
+        let core = FakeChatCore()
+        core.setConfig("download_limit", "0")
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        core.setText(2, "Clip [Video – 2.00 MiB]", summary: "Clip [Video – 2.00 MiB]")
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 2_000_000)
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache, now: { currentNow })
+        store.isVisible = true
+        await store.loadNow()
+
+        let hiddenIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(hiddenIds == [1])
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        // Advance past 120s from message 2's receivedTimestamp (2 + 120 = 122).
+        currentNow = Date(timeIntervalSince1970: 122)
+        await store.loadNow()
+
+        let surfacedIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(surfacedIds == [1, 2])
+        #expect(core.seen.contains(2))
+        #expect(core.calls("marknoticed_chat") == 1)
+    }
+
+    @Test func pendingPreMessageGraceTimerSurfacesAutomaticallyAndMarksRead() async throws {
+        let accountId = 9109
+        let cache = DownloadLimitCache()
+
+        let core = FakeChatCore()
+        core.setConfig("download_limit", "0")
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        core.setText(2, "Photo [Image – 1.00 MiB]", summary: "Photo [Image – 1.00 MiB]")
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 1_000_000)
+        core.hold("marknoticed_chat#1")
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 2) }, pendingAttachmentGraceWindow: 0.05)
+        store.isVisible = true
+        await store.loadNow()
+
+        let hiddenIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(hiddenIds == [1])
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        // Wait for the grace timer to fire and trigger markRead() -> marknoticed_chat.
+        try await core.waitUntilHeld("marknoticed_chat#1")
+        core.release("marknoticed_chat#1")
+
+        let surfacedIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(surfacedIds == [1, 2])
+        #expect(core.seen.contains(2))
+        #expect(core.calls("marknoticed_chat") == 1)
+    }
+
+    @Test func externalDownloadLimitChangeToZeroStartsGraceTimerAndSurfacesAutomatically() async throws {
+        let accountId = 9110
+        let cache = DownloadLimitCache()
+        cache.set(655_360, for: accountId)
+
+        let core = FakeChatCore()
+        core.setIds([1, 2])
+        core.setIncoming([1, 2])
+        core.setFresh(10, 2)
+        core.setText(2, "Photo [Image – 1.00 MiB]", summary: "Photo [Image – 1.00 MiB]")
+        core.setDownloadState(2, "Available")
+        core.setFileBytes(2, 1_000_000)
+        core.hold("marknoticed_chat#1")
+
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10, downloadLimitCache: cache,
+            now: { Date(timeIntervalSince1970: 2) }, pendingAttachmentGraceWindow: 0.05)
+        // Load while downloadLimit > 0 and not yet visible so message 2 remains unseen.
+        await store.loadNow()
+
+        let initialIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(initialIds == [1, 2])
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        // External update switches download_limit to 0 (Any Size) without any ChatStore reload or mutation.
+        store.isVisible = true
+        cache.set(0, for: accountId)
+
+        let hiddenIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(hiddenIds == [1])
+        #expect(core.calls("marknoticed_chat") == 0)
+
+        // Grace timer started by the external cache change surfaces message 2 and triggers markRead().
+        try await core.waitUntilHeld("marknoticed_chat#1")
+        core.release("marknoticed_chat#1")
+
+        let surfacedIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(surfacedIds == [1, 2])
+        #expect(core.seen.contains(2))
+        #expect(core.calls("marknoticed_chat") == 1)
     }
 
     private func quotable(viewType: String, extra: String, system: String = "Unknown") throws -> ChatMessage {
