@@ -43,14 +43,36 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         }
     }
 
-    private func updatePagePlaybackSuspension() {
-        let activeTab = pager?.selectedTab ?? currentTab
-        // Release inactive pages first so freed playback slots are immediately available to the active page.
-        for (tab, page) in pages where tab != activeTab {
-            page.setBotAvatarPlaybackSuspended(true)
+    private func suspendAllPagesPlayback() {
+        BotAvatarListPlaybackPool.shared.performBatchUpdates {
+            for page in pages.values {
+                page.setBotAvatarPlaybackSuspended(true)
+            }
         }
-        if let activePage = pages[activeTab] {
-            activePage.setBotAvatarPlaybackSuspended(false)
+    }
+
+    private func updatePagePlaybackSuspension() {
+        guard !isTransitioningPages else {
+            suspendAllPagesPlayback()
+            return
+        }
+        let activeTab = pager?.selectedTab ?? currentTab
+        let activeIndex = tabs.firstIndex(of: activeTab)
+        // Release inactive pages first so freed playback slots are immediately available to the active page.
+        // Keep adjacent pages paused for fast swipe-back; tear down non-adjacent pages to free hardware decoders.
+        BotAvatarListPlaybackPool.shared.performBatchUpdates {
+            for (tab, page) in pages where tab != activeTab {
+                let isAdjacent =
+                    if let activeIndex, let index = tabs.firstIndex(of: tab) {
+                        abs(index - activeIndex) <= 1
+                    } else {
+                        false
+                    }
+                page.setBotAvatarPlaybackSuspended(true, tearDown: !isAdjacent)
+            }
+            if let activePage = pages[activeTab] {
+                activePage.setBotAvatarPlaybackSuspended(false)
+            }
         }
     }
 
@@ -137,7 +159,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
 
         let validSet = Set(newTabs)
         for (id, child) in pages where !validSet.contains(id) {
-            child.setBotAvatarPlaybackSuspended(true)
+            child.setBotAvatarPlaybackSuspended(true, tearDown: true)
             child.willMove(toParent: nil)
             child.view.removeFromSuperview()
             child.removeFromParent()
@@ -145,7 +167,8 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
             scrollOffsets.removeValue(forKey: id)
         }
 
-        for tab in newTabs {
+        let activeTabIndex = newTabs.firstIndex(of: pager.selectedTab)
+        for (index, tab) in newTabs.enumerated() {
             let child: ChatListCollectionController
             if let existing = pages[tab] {
                 child = existing
@@ -153,7 +176,12 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
                 child = ChatListCollectionController()
                 child.fillsHeaderAbovePinned = false
                 child.setVerticalScrollIndicatorSuppressed(isTransitioningPages)
-                child.setBotAvatarPlaybackSuspended(tab != pager.selectedTab)
+                let isInitialNonAdjacent =
+                    !isTransitioningPages && activeTabIndex.map { abs(index - $0) > 1 } ?? false
+                child.setBotAvatarPlaybackSuspended(
+                    isTransitioningPages || tab != pager.selectedTab,
+                    tearDown: isInitialNonAdjacent
+                )
                 addChild(child)
                 scrollView.addSubview(child.view)
                 child.didMove(toParent: self)
@@ -190,13 +218,25 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         }
 
         if tabsChanged {
+            lastProgrammaticSelection = pager.programmaticSelection
             layoutPages()
             scrollToSelected(animated: false)
         } else if pager.programmaticSelection != lastProgrammaticSelection {
             lastProgrammaticSelection = pager.programmaticSelection
             scrollToSelected(animated: !UIAccessibility.isReduceMotionEnabled)
+        } else {
+            updatePagePlaybackSuspension()
         }
-        updatePagePlaybackSuspension()
+    }
+
+    func syncSelectedTab() {
+        guard let pager else { return }
+        if pager.programmaticSelection != lastProgrammaticSelection {
+            lastProgrammaticSelection = pager.programmaticSelection
+            scrollToSelected(animated: !UIAccessibility.isReduceMotionEnabled)
+        } else if pager.selectedTab != currentTab, !isTransitioningPages {
+            scrollToSelected(animated: false)
+        }
     }
 
     override func viewDidLayoutSubviews() {
@@ -256,6 +296,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         if abs(scrollView.contentOffset.x - targetX) > 0.5 {
             if animated {
                 startSpringSettle(to: targetX, initialVelocity: settleVelocity)
+                return
             } else {
                 stopSpringSettle(updateIndicators: false)
                 scrollView.contentOffset.x = targetX
@@ -347,7 +388,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
             isInteractiveDragging = true
             stopSpringSettle(updateIndicators: false)
             updatePageScrollIndicators()
-            updatePagePlaybackSuspension()
+            suspendAllPagesPlayback()
             panStartOffsetX = scrollView.contentOffset.x
             panStartIndex = min(max(Int((panStartOffsetX / width).rounded()), 0), tabs.count - 1)
             syncSiblingHeaders()
@@ -400,7 +441,7 @@ final class ChatFolderPagerController: UIViewController, UIScrollViewDelegate, U
         settleLink = link
         pager?.isSettling = true
         updatePageScrollIndicators()
-        updatePagePlaybackSuspension()
+        suspendAllPagesPlayback()
     }
 
     private func stopSpringSettle(updateIndicators: Bool = true) {

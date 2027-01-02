@@ -549,6 +549,171 @@ struct WebxdcPresenceAndAvatarTests {
         #expect(view.layer.shadowPath == nil)
     }
 
+    @Test @MainActor func playbackPoolBatchUpdatesSkipsWaiterInvalidatedMidSuspension() {
+        final class Token {}
+        let t1 = Token()
+        let t2 = Token()
+        let t3 = Token()
+        let t4 = Token()
+        let t5 = Token()
+        let id1 = ObjectIdentifier(t1)
+        let id2 = ObjectIdentifier(t2)
+        let id3 = ObjectIdentifier(t3)
+        let id4 = ObjectIdentifier(t4)
+        let id5 = ObjectIdentifier(t5)
+        let pool = BotAvatarListPlaybackPool()
+
+        #expect(pool.acquire(id: id1))
+        #expect(pool.acquire(id: id2))
+        #expect(pool.acquire(id: id3))
+
+        var outgoingEligible = true
+        var promotedOutgoing = false
+        var promotedIncoming = false
+        #expect(
+            !pool.acquire(
+                id: id4,
+                onAvailable: {
+                    promotedOutgoing = true
+                    _ = pool.acquire(id: id4)
+                },
+                isEligible: { outgoingEligible }
+            ))
+        #expect(
+            !pool.acquire(
+                id: id5,
+                onAvailable: {
+                    promotedIncoming = true
+                    _ = pool.acquire(id: id5)
+                },
+                isEligible: { true }
+            ))
+
+        pool.performBatchUpdates {
+            pool.release(id: id1)
+            outgoingEligible = false
+        }
+
+        #expect(!promotedOutgoing)
+        #expect(promotedIncoming)
+    }
+
+    @Test @MainActor func idleAvatarSuspensionPausesWithoutTeardownAndDisablesShadowWhileAnimated() async throws {
+        try #require(BotAvatarPlaybackPolicy.allowsVideoPlayback)
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("digues-idle-pause-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let vp8lPayload = try #require(Data(base64Encoded: "L//BfwAHUMDK1Lz/AYFAsr/3DEX0P+M///nPf/7zn//8Hw=="))
+        func appendLE24(_ value: Int, to data: inout Data) {
+            data.append(UInt8(value & 0xFF))
+            data.append(UInt8((value >> 8) & 0xFF))
+            data.append(UInt8((value >> 16) & 0xFF))
+        }
+        func appendLE32(_ value: UInt32, to data: inout Data) {
+            var le = value.littleEndian
+            withUnsafeBytes(of: &le) { data.append(contentsOf: $0) }
+        }
+        var body = Data("WEBP".utf8)
+        body.append(contentsOf: "VP8X".utf8)
+        appendLE32(10, to: &body)
+        body.append(contentsOf: [0x12, 0x00, 0x00, 0x00])
+        appendLE24(511, to: &body)
+        appendLE24(511, to: &body)
+        body.append(contentsOf: "ANIM".utf8)
+        appendLE32(6, to: &body)
+        body.append(contentsOf: [0x00, 0x00, 0x00, 0x00, 0x00, 0x00])
+        var vp8lChunk = Data("VP8L".utf8)
+        appendLE32(UInt32(vp8lPayload.count), to: &vp8lChunk)
+        vp8lChunk.append(vp8lPayload)
+        if vp8lPayload.count % 2 == 1 { vp8lChunk.append(0) }
+        var anmfPayload = Data()
+        appendLE24(0, to: &anmfPayload)
+        appendLE24(0, to: &anmfPayload)
+        appendLE24(511, to: &anmfPayload)
+        appendLE24(511, to: &anmfPayload)
+        appendLE24(50, to: &anmfPayload)
+        anmfPayload.append(0x02)
+        anmfPayload.append(vp8lChunk)
+        for _ in 0..<2 {
+            body.append(contentsOf: "ANMF".utf8)
+            appendLE32(UInt32(anmfPayload.count), to: &body)
+            body.append(anmfPayload)
+            if anmfPayload.count % 2 == 1 { body.append(0) }
+        }
+        var riff = Data("RIFF".utf8)
+        appendLE32(UInt32(body.count), to: &riff)
+        riff.append(body)
+
+        let webpURL = tempDir.appendingPathComponent("idle.webp")
+        try riff.write(to: webpURL)
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 120, height: 120)
+        window.isHidden = false
+
+        let view = BotAvatarListIdleUIView(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
+        view.playbackPool = BotAvatarListPlaybackPool()
+        view.preferredFloatingShadowOpacity = 0.14
+        window.addSubview(view)
+        defer {
+            view.onWebPLoadCompletedForTesting = nil
+            view.tearDownForEndDisplay()
+            view.removeFromSuperview()
+            window.isHidden = true
+        }
+
+        await withCheckedContinuation { continuation in
+            var resumed = false
+            view.onWebPLoadCompletedForTesting = {
+                guard !resumed else { return }
+                resumed = true
+                view.onWebPLoadCompletedForTesting = nil
+                continuation.resume()
+            }
+            view.configure(posterImage: nil, videoURL: nil, idleWebPURL: webpURL, idleLottieURL: nil, floating: true)
+            // Dynamic shadow is suppressed as soon as animated media is configured, before decode finishes.
+            #expect(view.layer.shadowOpacity == 0)
+            #expect(view.layer.shadowPath == nil)
+        }
+        try #require(view.isWebPActiveForTesting)
+
+        #expect(view.layer.shadowOpacity == 0)
+        #expect(view.layer.shadowPath == nil)
+
+        let tearDownsBeforeSuspend = view.tearDownCountForTesting
+        view.isPlaybackSuspended = true
+        #expect(view.tearDownCountForTesting == tearDownsBeforeSuspend)
+        #expect(view.isWebPActiveForTesting)
+        #expect(view.isWebPPausedForTesting)
+        #expect(view.layer.shadowOpacity == 0)
+
+        view.isPlaybackSuspended = false
+        #expect(view.tearDownCountForTesting == tearDownsBeforeSuspend)
+        #expect(view.isWebPActiveForTesting)
+        #expect(!view.isWebPPausedForTesting)
+
+        // End-display explicitly tears down the player.
+        view.tearDownForEndDisplay()
+        #expect(view.tearDownCountForTesting == tearDownsBeforeSuspend + 1)
+        #expect(!view.isWebPActiveForTesting)
+        #expect(view.layer.shadowPath == nil)
+
+        // Clearing media and unsuspending atomically never restarts the old animated avatar.
+        view.configure(
+            posterImage: nil,
+            videoURL: nil,
+            idleWebPURL: nil,
+            idleLottieURL: nil,
+            floating: true,
+            isPlaybackSuspended: false)
+        #expect(!view.isPlaybackSuspended)
+        #expect(!view.isWebPActiveForTesting)
+        #expect(view.layer.shadowOpacity == 0.14)
+    }
+
     @Test @MainActor func headerMediaViewCancelsPendingDwellOnABATransitionAndTracksLoopMode() async throws {
         let ctx = try #require(
             CGContext(

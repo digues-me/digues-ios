@@ -73,11 +73,17 @@ final class ModernHomeViewController: UIViewController {
     private var lastSilentChats = ""
     private var lastLockedChats = ""
     private var observationTask: Task<Void, Never>?
+    private var selectionObservationTask: Task<Void, Never>?
     private var eventToken: UUID?
     private var defaultsObserver: NSObjectProtocol?
     private var toastDismissTask: Task<Void, Never>?
     private var openingSearchTask: Task<Void, Never>?
     private var openingArchive = false
+    private(set) var fullRefreshCountForTesting = 0
+    private(set) var selectionOnlyChangeCountForTesting = 0
+    var onSelectionObserverRegisteredForTesting: (() -> Void)?
+    var onSelectionOnlyChangeForTesting: (() -> Void)?
+    var pagerStateForTesting: ChatFolderPagerState { pagerState }
 
     private static let archiveRevealPull: CGFloat = 58
     private static let topEdgeLength: CGFloat = 32
@@ -262,8 +268,8 @@ final class ModernHomeViewController: UIViewController {
             guard pagerState.selectedTab != target || pagerState.isSettling else { return }
             DiguesHaptics.tap()
             pagerState.select(target, tabs: tabs)
-            if observationTask == nil {
-                refreshData()
+            if selectionObservationTask == nil {
+                handleFolderSelectionChange()
             }
         }
         filterBar.menuProvider = { [weak self] id in
@@ -556,12 +562,22 @@ final class ModernHomeViewController: UIViewController {
                 }
             }
         }
-        guard observationTask == nil else { return }
-        observationTask = Task { [weak self] in
-            while !Task.isCancelled {
-                guard await Self.nextObservedChange(owner: self), !Task.isCancelled else { break }
-                guard let self else { break }
-                self.handleObservedChange()
+        if observationTask == nil {
+            observationTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard await Self.nextObservedDataChange(owner: self), !Task.isCancelled else { break }
+                    guard let self else { break }
+                    self.handleObservedChange()
+                }
+            }
+        }
+        if selectionObservationTask == nil {
+            selectionObservationTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    guard await Self.nextObservedSelectionChange(owner: self), !Task.isCancelled else { break }
+                    guard let self else { break }
+                    self.handleFolderSelectionChange()
+                }
             }
         }
     }
@@ -569,6 +585,8 @@ final class ModernHomeViewController: UIViewController {
     private func stopObserving() {
         observationTask?.cancel()
         observationTask = nil
+        selectionObservationTask?.cancel()
+        selectionObservationTask = nil
         if let token = eventToken {
             session.events.unregister(token)
             eventToken = nil
@@ -579,12 +597,11 @@ final class ModernHomeViewController: UIViewController {
         }
     }
 
-    private static func nextObservedChange(owner: ModernHomeViewController?) async -> Bool {
+    private static func nextObservedDataChange(owner: ModernHomeViewController?) async -> Bool {
         guard let owner else { return false }
         let box = ObservationContinuationBox()
         let store = owner.store
         let folderStore = owner.folderStore
-        let pagerState = owner.pagerState
         let model = owner.model
         let appearance = owner.appearance
         return await withTaskCancellationHandler {
@@ -603,8 +620,6 @@ final class ModernHomeViewController: UIViewController {
                     _ = folderStore.folders
                     _ = folderStore.tabOrder
                     _ = folderStore.showFolderTags
-                    _ = pagerState.selectedTab
-                    _ = pagerState.programmaticSelection
                     _ = model.profiles.profiles
                     _ = model.chatToOpen
                     _ = appearance.settings
@@ -619,6 +634,39 @@ final class ModernHomeViewController: UIViewController {
         } onCancel: {
             Task { @MainActor in box.resume(false) }
         }
+    }
+
+    private static func nextObservedSelectionChange(owner: ModernHomeViewController?) async -> Bool {
+        guard let owner else { return false }
+        let box = ObservationContinuationBox()
+        let pagerState = owner.pagerState
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                box.set(continuation)
+                withObservationTracking {
+                    _ = pagerState.selectedTab
+                    _ = pagerState.programmaticSelection
+                } onChange: {
+                    Task { @MainActor in box.resume(true) }
+                }
+                owner.onSelectionObserverRegisteredForTesting?()
+            }
+        } onCancel: {
+            Task { @MainActor in box.resume(false) }
+        }
+    }
+
+    private func handleFolderSelectionChange() {
+        selectionOnlyChangeCountForTesting += 1
+        let selectedId: String =
+            switch pagerState.selectedTab {
+            case .allChats: "all"
+            case .folder(let id): id.uuidString
+            }
+        filterBar.updateSelection(selectedId)
+        pagerController?.syncSelectedTab()
+        updateEmptyState()
+        onSelectionOnlyChangeForTesting?()
     }
 
     private func handleObservedChange() {
@@ -636,6 +684,7 @@ final class ModernHomeViewController: UIViewController {
     }
 
     private func refreshData() {
+        fullRefreshCountForTesting += 1
         reconcileChatKeysIfNeeded()
         updateProfileBadge()
         updateActionButtons()
@@ -1090,7 +1139,7 @@ final class ModernHomeViewController: UIViewController {
             return true
         case .selectFirstFolder(let first):
             pagerState.select(first, tabs: tabs)
-            refreshData()
+            handleFolderSelectionChange()
             return true
         case .scrollToTop:
             scrollActiveListToTop()

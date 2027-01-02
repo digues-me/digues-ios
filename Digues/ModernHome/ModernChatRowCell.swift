@@ -78,6 +78,7 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
     private var loadedAvatarPath: String?
     private var loadedBotAvatar: BotAvatarStore.CachedChatListAvatar?
+    private var isBotAvatarPlaybackSuspended = false
     private var loadedMediaPath: String?
     private var mediaTask: Task<Void, Never>?
     private var lastModel: Model?
@@ -133,16 +134,37 @@ final class ModernChatRowCell: UICollectionViewListCell {
         super.prepareForReuse()
         mediaTask?.cancel()
         mediaTask = nil
+        isBotAvatarPlaybackSuspended = false
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
-            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
+            botAvatarView.configure(
+                posterImage: nil,
+                videoURL: nil,
+                idleWebPURL: nil,
+                idleLottieURL: nil,
+                floating: true,
+                isPlaybackSuspended: false)
+        } else {
+            botAvatarView.isPlaybackSuspended = false
         }
         botAvatarView.isHidden = true
         avatarContainer.isHidden = false
     }
 
     func setBotAvatarPlaybackSuspended(_ suspended: Bool) {
+        isBotAvatarPlaybackSuspended = suspended
+        guard let botAvatar = loadedBotAvatar,
+            botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil || botAvatar.idleLottieURL != nil
+        else { return }
         botAvatarView.isPlaybackSuspended = suspended
+    }
+
+    func endDisplayingBotAvatarPlayback() {
+        isBotAvatarPlaybackSuspended = true
+        guard let botAvatar = loadedBotAvatar,
+            botAvatar.idleVideoURL != nil || botAvatar.idleWebPURL != nil || botAvatar.idleLottieURL != nil
+        else { return }
+        botAvatarView.tearDownForEndDisplay()
     }
 
     private func setupViews() {
@@ -380,7 +402,10 @@ final class ModernChatRowCell: UICollectionViewListCell {
         if view.isHidden != hidden { view.isHidden = hidden }
     }
 
-    func configure(_ model: Model, theme: DiguesTheme) {
+    func configure(_ model: Model, theme: DiguesTheme, isBotAvatarPlaybackSuspended: Bool? = nil) {
+        if let isBotAvatarPlaybackSuspended {
+            self.isBotAvatarPlaybackSuspended = isBotAvatarPlaybackSuspended
+        }
         lastModel = model
         currentTheme = theme
         applyFonts(italicPreview: model.isActionPreview)
@@ -553,11 +578,11 @@ final class ModernChatRowCell: UICollectionViewListCell {
         botAvatarView.layer.cornerCurve = .circular
         if isFloating {
             botAvatarView.layer.shadowColor = UIColor.black.cgColor
-            botAvatarView.layer.shadowOpacity = theme.isDark ? 0.08 : 0.14
             botAvatarView.layer.shadowRadius = 3
             botAvatarView.layer.shadowOffset = CGSize(width: 0, height: 1.5)
+            botAvatarView.preferredFloatingShadowOpacity = theme.isDark ? 0.08 : 0.14
         } else {
-            botAvatarView.layer.shadowOpacity = 0
+            botAvatarView.preferredFloatingShadowOpacity = 0
         }
     }
 
@@ -575,12 +600,20 @@ final class ModernChatRowCell: UICollectionViewListCell {
                         videoURL: botAvatar.idleVideoURL,
                         idleWebPURL: botAvatar.idleWebPURL,
                         idleLottieURL: botAvatar.idleLottieURL,
-                        floating: botAvatar.presentation == .floating)
+                        floating: botAvatar.presentation == .floating,
+                        isPlaybackSuspended: isBotAvatarPlaybackSuspended)
                 } else {
                     loadedBotAvatar = nil
                     botAvatarView.configure(
-                        posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
+                        posterImage: nil,
+                        videoURL: nil,
+                        idleWebPURL: nil,
+                        idleLottieURL: nil,
+                        floating: true,
+                        isPlaybackSuspended: isBotAvatarPlaybackSuspended)
                 }
+            } else {
+                botAvatarView.isPlaybackSuspended = isBotAvatarPlaybackSuspended
             }
             if loadedBotAvatar != nil {
                 avatarContainer.isHidden = true
@@ -592,7 +625,13 @@ final class ModernChatRowCell: UICollectionViewListCell {
 
         if loadedBotAvatar != nil {
             loadedBotAvatar = nil
-            botAvatarView.configure(posterImage: nil, videoURL: nil, idleWebPURL: nil, idleLottieURL: nil, floating: true)
+            botAvatarView.configure(
+                posterImage: nil,
+                videoURL: nil,
+                idleWebPURL: nil,
+                idleLottieURL: nil,
+                floating: true,
+                isPlaybackSuspended: isBotAvatarPlaybackSuspended)
         }
         botAvatarView.isHidden = true
         avatarContainer.isHidden = false

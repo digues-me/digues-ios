@@ -177,6 +177,32 @@ final class ModernFilterBar: UIView {
         }
     }
 
+    /// Lightweight selection-only update: toggles `.selected` accessibility traits without rebuilding pills or badges.
+    func updateSelection(_ newSelectedId: String) {
+        guard newSelectedId != selectedId else { return }
+        selectedId = newSelectedId
+        for (index, pill) in pills.enumerated() where index < orderedPills.count {
+            if pill.id == selectedId {
+                orderedPills[index].accessibilityTraits.insert(.selected)
+            } else {
+                orderedPills[index].accessibilityTraits.remove(.selected)
+            }
+        }
+        guard !tracksPagerProgress, let index = pills.firstIndex(where: { $0.id == selectedId }) else {
+            return
+        }
+        layoutIfNeeded()
+        let animated = !UIAccessibility.isReduceMotionEnabled
+        progress = CGFloat(index)
+        UIView.animate(
+            withDuration: animated ? 0.3 : 0, delay: 0,
+            options: [.beginFromCurrentState, .curveEaseOut, .allowUserInteraction]
+        ) {
+            self.layoutLens()
+        }
+        scrollLensIntoView(animated: animated)
+    }
+
     /// Slides the lens during pager swipes and settles. Geometry and opacity only: no text, font or constraint changes.
     func setProgress(_ newProgress: CGFloat) {
         guard !orderedPills.isEmpty else { return }

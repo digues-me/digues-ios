@@ -86,10 +86,7 @@ import Observation
                 idleLottieURL: live.idleLottieURL
             )
         }
-        guard let cached = persistedByChat[key],
-            FileManager.default.fileExists(atPath: cached.posterURL.path)
-        else { return nil }
-        return cached
+        return persistedByChat[key]
     }
 
     /// Reads `Caches/bot-avatars/<accountId>/` synchronously on startup so the first chat-list frame has transparent posters.

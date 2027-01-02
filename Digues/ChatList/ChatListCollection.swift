@@ -106,16 +106,29 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     private var canShowVerticalScrollIndicator = false
     private var suppressesVerticalScrollIndicator = false
     private var isBotAvatarPlaybackSuspended = false
+    private var isBotAvatarPlaybackTornDown = false
 
     var hasSwipedRow: Bool { !swipedRowIds.isEmpty }
     var showsVerticalScrollIndicator: Bool { isViewLoaded && collectionView.showsVerticalScrollIndicator }
+    var isBotAvatarPlaybackSuspendedForTesting: Bool { isBotAvatarPlaybackSuspended }
+    var isBotAvatarPlaybackTornDownForTesting: Bool { isBotAvatarPlaybackTornDown }
 
-    func setBotAvatarPlaybackSuspended(_ suspended: Bool) {
-        guard isBotAvatarPlaybackSuspended != suspended else { return }
+    func setBotAvatarPlaybackSuspended(_ suspended: Bool, tearDown: Bool = false) {
+        let shouldTearDown = suspended && tearDown
+        guard isBotAvatarPlaybackSuspended != suspended || (shouldTearDown && !isBotAvatarPlaybackTornDown) else {
+            return
+        }
         isBotAvatarPlaybackSuspended = suspended
+        isBotAvatarPlaybackTornDown = shouldTearDown
         guard isViewLoaded else { return }
-        for cell in collectionView.visibleCells {
-            (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(suspended)
+        BotAvatarListPlaybackPool.shared.performBatchUpdates {
+            for cell in collectionView.visibleCells {
+                if shouldTearDown {
+                    (cell as? ModernChatRowCell)?.endDisplayingBotAvatarPlayback()
+                } else {
+                    (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(suspended)
+                }
+            }
         }
     }
 
@@ -212,7 +225,6 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
             row.chat.map { item in tagsProvider(item).compactMap { $0.color.map { UIColor($0.color(isDark: isDark)) } } } ?? []
         let mediaPreview = row.chat.flatMap { mediaPreviewProvider($0) }
         let nativePreview = row.chat.flatMap { nativePreviewProvider($0) }
-        cell.setBotAvatarPlaybackSuspended(isBotAvatarPlaybackSuspended)
         cell.configure(
             ModernChatRowCell.makeModel(
                 for: row,
@@ -221,7 +233,8 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
                 folderTagColors: folderColors,
                 mediaPreview: mediaPreview,
                 nativePreview: nativePreview),
-            theme: theme)
+            theme: theme,
+            isBotAvatarPlaybackSuspended: isBotAvatarPlaybackSuspended)
         let fill = UIColor(theme.chatList.background)
         let swiped = UIColor(theme.chatList.highlightedBackground)
         cell.configurationUpdateHandler = { [weak self] cell, state in
@@ -587,7 +600,7 @@ final class ChatListCollectionController: UIViewController, UICollectionViewDele
     func collectionView(
         _ collectionView: UICollectionView, didEndDisplaying cell: UICollectionViewCell, forItemAt indexPath: IndexPath
     ) {
-        (cell as? ModernChatRowCell)?.setBotAvatarPlaybackSuspended(true)
+        (cell as? ModernChatRowCell)?.endDisplayingBotAvatarPlayback()
     }
 
     func collectionView(_ collectionView: UICollectionView, shouldSelectItemAt indexPath: IndexPath) -> Bool {

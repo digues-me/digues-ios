@@ -931,4 +931,132 @@ struct ChatFolderTests {
         #expect(!store.reconcileChatKeys(with: [renamed]))
         #expect(store.reconcilePassCountForTesting == 2)
     }
+
+    @Test func pagerTearsDownNonAdjacentPagesWhileKeepingAdjacentPaused() throws {
+        let controller = ChatFolderPagerController()
+        controller.loadViewIfNeeded()
+        controller.view.frame = CGRect(x: 0, y: 0, width: 390, height: 220)
+        let pager = ChatFolderPagerState()
+        let rows = try (1...4).map { index in
+            ChatListStore.Row.chat(try makeChat(id: index, name: "Chat \(index)", chatType: "Single"))
+        }
+        let tab1 = Self.sampleWorkFolder
+        let tab2 = ChatFolderTabId.folder(UUID(uuidString: "00000000-0000-0000-0000-000000000002")!)
+        let tab3 = ChatFolderTabId.folder(UUID(uuidString: "00000000-0000-0000-0000-000000000003")!)
+        let tabs: [ChatFolderTabId] = [.allChats, tab1, tab2, tab3]
+
+        func apply() {
+            controller.update(
+                tabs: tabs,
+                rowsForTab: { _ in rows },
+                showsSearchBand: false,
+                extraTopBandHeight: 0,
+                archiveHidden: false,
+                isEditing: false,
+                tagsProvider: { _ in [] },
+                selection: [],
+                onSelectionChange: { _ in },
+                pager: pager,
+                environment: EnvironmentValues(),
+                actionsForTab: { _ in ChatListRowActions() },
+                onActiveScrollOffset: { _, _ in }
+            )
+            controller.view.layoutIfNeeded()
+        }
+
+        // Settled on index 0 (.allChats): 0 active, 1 paused (adjacent), 2 & 3 torn down (non-adjacent).
+        apply()
+        let pages = controller.children.compactMap { $0 as? ChatListCollectionController }
+        #expect(pages.count == 4)
+        #expect(!pages[0].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(!pages[0].isBotAvatarPlaybackTornDownForTesting)
+        #expect(pages[1].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(!pages[1].isBotAvatarPlaybackTornDownForTesting)
+        #expect(pages[2].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(pages[2].isBotAvatarPlaybackTornDownForTesting)
+        #expect(pages[3].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(pages[3].isBotAvatarPlaybackTornDownForTesting)
+
+        // Settled on index 3 (tab3): 3 active, 2 suspended, and previously active 0 + adjacent 1 torn down.
+        pager.selectedTab = tab3
+        controller.syncSelectedTab()
+        #expect(pages[0].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(pages[0].isBotAvatarPlaybackTornDownForTesting)
+        #expect(pages[1].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(pages[1].isBotAvatarPlaybackTornDownForTesting)
+        #expect(pages[2].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(!pages[3].isBotAvatarPlaybackSuspendedForTesting)
+        #expect(!pages[3].isBotAvatarPlaybackTornDownForTesting)
+    }
+
+    @Test func modernHomeSelectionOnlyTabChangeSkipsFullRefresh() async throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let suiteName = "test-home-select-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let session = try CoreSession(directory: dir.appendingPathComponent("core"))
+        let chatListStore = ChatListStore(client: session.client, accountId: 1)
+        let contactsStore = ContactsStore(client: session.client, accountId: 1)
+        let folderStore = ChatFolderStore(
+            accountId: 1, defaults: defaults, localDirectory: dir, cloudDirectoryProvider: { nil })
+        let workFolder = ChatFolder(title: "Work", color: .blue, includeCategories: [.groups])
+        folderStore.create(workFolder)
+        let appModel = AppModel()
+        let appearance = AppearanceStore(defaults: defaults)
+        let router = TabRouter(model: appModel, appearance: appearance)
+        let profileBinding = Binding.constant(SettingsProfile(name: "Test", address: "test@example.org"))
+
+        let home = ModernHomeViewController(
+            session: session,
+            store: chatListStore,
+            contacts: contactsStore,
+            folderStore: folderStore,
+            model: appModel,
+            appearance: appearance,
+            router: router,
+            profile: profileBinding
+        )
+
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: 390, height: 844)
+        defer {
+            home.onSelectionObserverRegisteredForTesting = nil
+            home.onSelectionOnlyChangeForTesting = nil
+            window.rootViewController = nil
+            window.isHidden = true
+        }
+
+        await withCheckedContinuation { continuation in
+            var resumed = false
+            home.onSelectionObserverRegisteredForTesting = {
+                guard !resumed else { return }
+                resumed = true
+                home.onSelectionObserverRegisteredForTesting = nil
+                continuation.resume()
+            }
+            window.rootViewController = home
+            window.makeKeyAndVisible()
+            home.view.layoutIfNeeded()
+        }
+
+        let refreshesBefore = home.fullRefreshCountForTesting
+        let selectionsBefore = home.selectionOnlyChangeCountForTesting
+
+        await withCheckedContinuation { continuation in
+            var resumed = false
+            home.onSelectionOnlyChangeForTesting = {
+                guard !resumed else { return }
+                resumed = true
+                home.onSelectionOnlyChangeForTesting = nil
+                continuation.resume()
+            }
+            home.pagerStateForTesting.select(.folder(workFolder.id), tabs: folderStore.orderedTabs)
+        }
+
+        #expect(home.selectionOnlyChangeCountForTesting == selectionsBefore + 1)
+        #expect(home.fullRefreshCountForTesting == refreshesBefore)
+    }
 }

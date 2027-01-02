@@ -43,8 +43,20 @@ import UIKit
 
     private var activeIds: [ObjectIdentifier] = []
     private var waiters: [Waiter] = []
+    private var deferralDepth = 0
 
-    private init() {}
+    init() {}
+
+    func performBatchUpdates(_ updates: () -> Void) {
+        deferralDepth += 1
+        defer {
+            deferralDepth -= 1
+            if deferralDepth == 0 {
+                promoteWaitersIfPossible()
+            }
+        }
+        updates()
+    }
 
     func acquire(
         id: ObjectIdentifier,
@@ -71,7 +83,7 @@ import UIKit
         waiters.removeAll { $0.id == id }
         let previousCount = activeIds.count
         activeIds.removeAll { $0 == id }
-        guard activeIds.count < previousCount else { return }
+        guard activeIds.count < previousCount, deferralDepth == 0 else { return }
         promoteWaitersIfPossible()
     }
 
@@ -594,6 +606,7 @@ struct WebPPlaybackTimeline: Sendable {
     }
 
     var isActive: Bool { !frames.isEmpty }
+    var isPausedForTesting: Bool { isPaused }
 
     func start(frames: [BotAvatar.AnimatedFrame], loop: Bool, paused: Bool = false, onFinished: (() -> Void)? = nil) {
         stop()
@@ -1053,11 +1066,30 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
     private var currentLottieURL: URL?
     private var currentWebPURL: URL?
     private var isFloating = true
-    var isPlaybackSuspended = false {
+    private var tearDownCount = 0
+    var preferredFloatingShadowOpacity: Float = 0 {
         didSet {
-            guard isPlaybackSuspended != oldValue else { return }
-            if isPlaybackSuspended {
-                tearDownPlayer()
+            guard preferredFloatingShadowOpacity != oldValue else { return }
+            updateShadowOpacity()
+        }
+    }
+    var hasAnimatedMedia: Bool {
+        currentVideoURL != nil || currentLottieURL != nil || currentWebPURL != nil
+    }
+    var isLottieStartedForTesting: Bool { isLottieStarted }
+    var isWebPActiveForTesting: Bool { webpAnimator.isActive }
+    var isWebPPausedForTesting: Bool { webpAnimator.isPausedForTesting }
+    var tearDownCountForTesting: Int { tearDownCount }
+    var onWebPLoadCompletedForTesting: (() -> Void)?
+    private var playbackSuspended = false
+    var isPlaybackSuspended: Bool {
+        get { playbackSuspended }
+        set {
+            guard playbackSuspended != newValue else { return }
+            playbackSuspended = newValue
+            guard hasAnimatedMedia else { return }
+            if playbackSuspended {
+                pausePlayer()
             } else {
                 startIfAllowed()
             }
@@ -1065,6 +1097,7 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
     }
     private var readyObservation: NSKeyValueObservation?
     private var policyObservers: [NSObjectProtocol] = []
+    var playbackPool: BotAvatarListPlaybackPool = .shared
     private var poolId: ObjectIdentifier { ObjectIdentifier(self) }
 
     override init(frame: CGRect) {
@@ -1109,7 +1142,7 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         lottiePlayer.stop()
         webpTask?.cancel()
         webpAnimator.stop()
-        BotAvatarListPlaybackPool.shared.release(id: ObjectIdentifier(self))
+        playbackPool.release(id: ObjectIdentifier(self))
         for obs in policyObservers { NotificationCenter.default.removeObserver(obs) }
     }
 
@@ -1140,11 +1173,18 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil || isPlaybackSuspended {
+        if window == nil {
             tearDownPlayer()
+        } else if isPlaybackSuspended {
+            pausePlayer()
         } else {
             startIfAllowed()
         }
+    }
+
+    func tearDownForEndDisplay() {
+        playbackSuspended = true
+        tearDownPlayer()
     }
 
     func configure(
@@ -1152,7 +1192,8 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         videoURL: URL?,
         idleWebPURL: URL? = nil,
         idleLottieURL: URL? = nil,
-        floating: Bool
+        floating: Bool,
+        isPlaybackSuspended: Bool? = nil
     ) {
         let floatingChanged = isFloating != floating
         let mediaChanged =
@@ -1175,12 +1216,20 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
             currentLottieURL = idleLottieURL
             currentWebPURL = idleWebPURL
         }
+        if let isPlaybackSuspended {
+            playbackSuspended = isPlaybackSuspended
+        }
+        updateShadowOpacity()
         startIfAllowed()
     }
 
     private func startIfAllowed() {
-        guard !isPlaybackSuspended, window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback else {
+        guard window != nil, BotAvatarPlaybackPolicy.allowsVideoPlayback else {
             tearDownPlayer()
+            return
+        }
+        guard !isPlaybackSuspended else {
+            pausePlayer()
             return
         }
         if let url = currentVideoURL {
@@ -1194,8 +1243,31 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         }
     }
 
+    private func pausePlayer() {
+        queuePlayer?.pause()
+        if isLottieStarted {
+            lottiePlayer.setPaused(true)
+        }
+        if webpAnimator.isActive {
+            webpAnimator.setPaused(true)
+        }
+        playbackPool.release(id: poolId)
+        updateShadowOpacity()
+    }
+
+    private func updateShadowOpacity() {
+        let suppressShadow = !isFloating || hasAnimatedMedia
+        let targetOpacity: Float = suppressShadow ? 0 : preferredFloatingShadowOpacity
+        if layer.shadowOpacity != targetOpacity {
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            layer.shadowOpacity = targetOpacity
+            CATransaction.commit()
+        }
+    }
+
     private func acquirePlaybackSlot() -> Bool {
-        BotAvatarListPlaybackPool.shared.acquire(
+        playbackPool.acquire(
             id: poolId,
             onAvailable: { [weak self] in self?.startIfAllowed() },
             isEligible: { [weak self] in
@@ -1207,8 +1279,10 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
 
     private func startVideoIfAllowed(url: URL) {
         guard queuePlayer == nil else {
+            guard acquirePlaybackSlot() else { return }
             BotAvatarPlaybackPolicy.prepareForSilentPlayback()
             queuePlayer?.play()
+            updateShadowOpacity()
             return
         }
         guard acquirePlaybackSlot() else { return }
@@ -1221,6 +1295,7 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         self.queuePlayer = player
         self.looper = looper
         playerLayer.player = player
+        updateShadowOpacity()
         player.play()
 
         if playerLayer.isReadyForDisplay {
@@ -1237,7 +1312,13 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
     }
 
     private func startLottieIfAllowed(url: URL) {
-        guard lottieLoadTask == nil, !isLottieStarted else { return }
+        if isLottieStarted {
+            guard acquirePlaybackSlot() else { return }
+            lottiePlayer.setPaused(false)
+            updateShadowOpacity()
+            return
+        }
+        guard lottieLoadTask == nil else { return }
         guard acquirePlaybackSlot() else { return }
 
         lottieGeneration &+= 1
@@ -1251,12 +1332,15 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                 self.currentLottieURL == targetURL,
                 !self.isPlaybackSuspended,
                 self.window != nil,
-                BotAvatarPlaybackPolicy.allowsVideoPlayback
+                BotAvatarPlaybackPolicy.allowsVideoPlayback,
+                self.acquirePlaybackSlot()
             else {
-                BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                self.playbackPool.release(id: self.poolId)
                 return
             }
             self.isLottieStarted = true
+            self.updateShadowOpacity()
+            self.lottiePlayer.setPaused(false)
             self.lottiePlayer.layer.contentsGravity = self.isFloating ? .resizeAspect : .resizeAspectFill
             self.lottiePlayer.onFirstFrame = { [weak self] in
                 guard let self, self.lottieGeneration == generation else { return }
@@ -1284,7 +1368,8 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         lottiePlayer.alpha = 0
         posterImageView.image = basePosterImage
         posterImageView.isHidden = false
-        BotAvatarListPlaybackPool.shared.release(id: poolId)
+        playbackPool.release(id: poolId)
+        updateShadowOpacity()
     }
 
     private func revealLottiePlayer() {
@@ -1314,7 +1399,13 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
     }
 
     private func startWebPIfAllowed(url: URL) {
-        guard webpTask == nil, !webpAnimator.isActive else { return }
+        if webpAnimator.isActive {
+            guard acquirePlaybackSlot() else { return }
+            webpAnimator.setPaused(false)
+            updateShadowOpacity()
+            return
+        }
+        guard webpTask == nil else { return }
         if let cached = Self.decodedWebPCache[url], cached.count <= 1 {
             return
         }
@@ -1332,7 +1423,8 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                 guard !Task.isCancelled else {
                     if let self, self.webpGeneration == generation {
                         self.webpTask = nil
-                        BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                        self.playbackPool.release(id: self.poolId)
+                        self.onWebPLoadCompletedForTesting?()
                     }
                     return
                 }
@@ -1340,7 +1432,8 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                     Self.storeDecodedWebP([], for: targetURL)
                     if let self, self.webpGeneration == generation {
                         self.webpTask = nil
-                        BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                        self.playbackPool.release(id: self.poolId)
+                        self.onWebPLoadCompletedForTesting?()
                     }
                     return
                 }
@@ -1353,22 +1446,26 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
                 self.currentWebPURL == targetURL,
                 !self.isPlaybackSuspended,
                 self.window != nil,
-                BotAvatarPlaybackPolicy.allowsVideoPlayback
+                BotAvatarPlaybackPolicy.allowsVideoPlayback,
+                self.acquirePlaybackSlot()
             else {
                 if let self, self.webpGeneration == generation {
                     self.webpTask = nil
-                    BotAvatarListPlaybackPool.shared.release(id: self.poolId)
+                    self.playbackPool.release(id: self.poolId)
+                    self.onWebPLoadCompletedForTesting?()
                 }
                 return
             }
             self.webpTask = nil
             self.webpLayer.contentsGravity = self.isFloating ? .resizeAspect : .resizeAspectFill
             self.webpAnimator.start(frames: frames, loop: true)
+            self.updateShadowOpacity()
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             self.webpLayer.opacity = 1
             CATransaction.commit()
             self.posterImageView.isHidden = true
+            self.onWebPLoadCompletedForTesting?()
         }
     }
 
@@ -1426,6 +1523,12 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
     }
 
     private func tearDownPlayer() {
+        let hadResources =
+            queuePlayer != nil || looper != nil || lottieLoadTask != nil || isLottieStarted || webpTask != nil
+            || webpAnimator.isActive || readyObservation != nil
+        if hadResources {
+            tearDownCount += 1
+        }
         readyObservation?.invalidate()
         readyObservation = nil
         looper?.disableLooping()
@@ -1454,7 +1557,8 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
         CATransaction.commit()
         posterImageView.image = basePosterImage
         posterImageView.isHidden = false
-        BotAvatarListPlaybackPool.shared.release(id: poolId)
+        playbackPool.release(id: poolId)
+        updateShadowOpacity()
     }
 
     private func installPolicyObservers() {
@@ -1470,10 +1574,12 @@ struct BotAvatarHeaderMediaView: UIViewRepresentable {
             nc.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
-                    if !self.isPlaybackSuspended, BotAvatarPlaybackPolicy.allowsVideoPlayback, self.window != nil {
-                        self.startIfAllowed()
-                    } else {
+                    if !BotAvatarPlaybackPolicy.allowsVideoPlayback || self.window == nil {
                         self.tearDownPlayer()
+                    } else if self.isPlaybackSuspended {
+                        self.pausePlayer()
+                    } else {
+                        self.startIfAllowed()
                     }
                 }
             }
