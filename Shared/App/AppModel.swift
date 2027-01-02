@@ -42,6 +42,14 @@ final class AppModel {
     /// Concurrent callers share the same core startup.
     private var startTask: Task<Void, Never>?
     private let ioReconciler = Coalescer()
+    @ObservationIgnored private var ioReconcileTask: Task<Void, Never>?
+    @ObservationIgnored private var ioRetryTask: Task<Void, Never>?
+    /// Consecutive failed IO start/inventory attempts; drives exponential backoff in `scheduleIORetry`.
+    @ObservationIgnored private(set) var ioRetryAttempt = 0
+    /// Whether a delayed IO retry is currently scheduled.
+    var hasPendingIORetry: Bool { ioRetryTask != nil }
+    /// Accounts whose core IO is currently started; used to bring newly added profiles online while already `.running`.
+    @ObservationIgnored private var startedIOAccounts: Set<Int> = []
     /// Profiles whose proxy changed, reconnected by the next network start.
     @ObservationIgnored private var reconnecting: Set<Int> = []
     /// Account being onboarded, kept so a retry resumes it instead of creating another profile.
@@ -81,6 +89,14 @@ final class AppModel {
         @ObservationIgnored var replyDeliveryTask: Task<Void, Never>?
         /// Background task acquired synchronously on `.background` so iOS doesn't suspend before `reconcileIO` drains SMTP.
         @ObservationIgnored var pendingBackgroundDrainHandle: BackgroundDrainHandle?
+        /// `CoreIOLock` descriptor held across `.starting`/`.stopping` transitions; released immediately on background expiry.
+        @ObservationIgnored private var activeTransitionLockFD: Int32?
+
+        func releaseTransitionLock() {
+            guard let fd = activeTransitionLockFD else { return }
+            activeTransitionLockFD = nil
+            CoreIOLock.release(fd)
+        }
     #endif
     /// The Add Profile sheet of the iPhone, shown over whatever is open.
     var addProfile: AddProfileRequest?
@@ -644,6 +660,7 @@ final class AppModel {
             throw error
         }
         if pendingAccountId == accountId { pendingAccountId = nil }
+        startedIOAccounts.remove(accountId)
         // What the app kept about the profile outside core goes with it.
         screens.forget(accountId: accountId, files: blobs.map { URL(filePath: $0) }, in: defaults)
         ChatListStore.forget(accountId: accountId, in: defaults)
@@ -711,10 +728,14 @@ final class AppModel {
             if scenePhase == .background {
                 AppDelegate.scheduleICloudBackupTask(hasOptedInProfiles: !ICloudProfile.all().isEmpty)
                 let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
-                if case .ready = phase, isIORunning, !SyncPause.shared.isOn,
+                let isReady =
+                    if case .ready = phase { true } else { false }
+                let shouldStopIO =
                     Self.runsIO(
                         in: scenePhase, inCall: calls.call != nil, sharingLocation: sharing, paused: SyncPause.shared.isOn)
-                        == false
+                    == false
+                if activeTransitionLockFD != nil || ioState == .starting || ioState == .stopping
+                    || (isReady && ioState != .stopped && shouldStopIO)
                 {
                     beginBackgroundSendDrainTask()
                 }
@@ -757,15 +778,52 @@ final class AppModel {
     /// profiles: what one wrote meanwhile brought no events here.
     static let networkStarted = Notification.Name("DiguesNetworkStarted")
 
+    /// Backoff delays for consecutive IO start/inventory retries; stops once the cap is reached.
+    nonisolated static let ioRetryDelays: [Duration] = [
+        .seconds(2), .seconds(4), .seconds(8), .seconds(16), .seconds(32),
+    ]
+
+    nonisolated static func ioRetryDelay(forAttempt attempt: Int) -> Duration? {
+        guard attempt >= 0, attempt < ioRetryDelays.count else { return nil }
+        return ioRetryDelays[attempt]
+    }
+
+    private func scheduleIORetry() {
+        ioRetryTask?.cancel()
+        ioRetryTask = nil
+        guard let delay = Self.ioRetryDelay(forAttempt: ioRetryAttempt) else { return }
+        ioRetryAttempt += 1
+        ioRetryTask = Task { [weak self] in
+            do { try await Task.sleep(for: delay) } catch { return }
+            guard let self, !Task.isCancelled else { return }
+            self.ioRetryTask = nil
+            self.scheduleIOReconcile()
+        }
+    }
+
+    func waitForIOReconcile() async {
+        await ioReconcileTask?.value
+    }
+
     /// Network runs only for a ready profile in the foreground. Serialized so quick transitions end in the latest state.
     func reconcileIO() {
+        ioRetryAttempt = 0
+        scheduleIOReconcile()
+    }
+
+    private func scheduleIOReconcile() {
         guard let client else { return }
-        ioReconciler.run { [self] in
+        ioRetryTask?.cancel()
+        ioRetryTask = nil
+        ioReconcileTask = ioReconciler.run { [self] in
+            ioRetryTask?.cancel()
+            ioRetryTask = nil
             let sharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
             guard case .ready = phase,
                 let runsIO = Self.runsIO(
                     in: scenePhase, inCall: calls.call != nil, sharingLocation: sharing, paused: SyncPause.shared.isOn)
             else {
+                ioRetryAttempt = 0
                 #if os(iOS)
                     endPendingBackgroundSendDrainTask()
                 #endif
@@ -774,24 +832,65 @@ final class AppModel {
             if runsIO {
                 if ioState == .running {
                     let ids = reconnecting
-                    guard !ids.isEmpty else { return }
                     reconnecting = []
                     for id in ids {
-                        _ = await CoreTimeout.run(timeout: .seconds(15)) {
+                        startedIOAccounts.remove(id)
+                        let ok = await CoreTimeout.run(timeout: .seconds(15)) {
                             _ = try? await client.request("stop_io", [id], as: CoreNull.self)
-                            _ = try? await client.request("start_io", [id], as: CoreNull.self)
+                            return (try? await client.request("start_io", [id], as: CoreNull.self)) != nil
+                        }
+                        if ok == true {
+                            startedIOAccounts.insert(id)
+                            WebxdcRealtimeGate.shared.clearStopStalled(id)
                         }
                     }
+                    if let allIds = await CoreTimeout.run(timeout: .seconds(5), { try? await client.getAllAccountIds() }) ?? nil {
+                        let unstarted = allIds.filter {
+                            !startedIOAccounts.contains($0) && $0 != settingUpAccountId && $0 != pendingAccountId
+                        }
+                        if !unstarted.isEmpty {
+                            let started = await CoreIO.startAll(
+                                client, accountIds: unstarted, timeout: .seconds(20),
+                                onAccountStarted: { WebxdcRealtimeGate.shared.clearStopStalled($0) })
+                            startedIOAccounts.formUnion(started)
+                            if started.count < unstarted.count {
+                                scheduleIORetry()
+                            } else {
+                                ioRetryAttempt = 0
+                            }
+                        } else {
+                            ioRetryAttempt = 0
+                        }
+                    } else {
+                        scheduleIORetry()
+                    }
+                    #if os(iOS)
+                        let stillSharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
+                        if activeTransitionLockFD == nil,
+                            Self.runsIO(
+                                in: scenePhase, inCall: calls.call != nil, sharingLocation: stillSharing,
+                                paused: SyncPause.shared.isOn) == true
+                        {
+                            endPendingBackgroundSendDrainTask()
+                        }
+                    #endif
                     return
                 }
                 ioState = .starting
                 #if os(iOS)
-                    guard await CoreIOLock.waitUntilFree(within: .seconds(25)) else {
-                        // An extension still runs core's network; never both at once, so this tries again.
+                    guard let startLockFD = await CoreIOLock.acquire(within: .seconds(25)) else {
+                        // Extension kept the lock or container file couldn't open; back off before retrying.
                         ioState = .stopped
-                        reconcileIO()
+                        scheduleIORetry()
                         return
                     }
+                    if pendingBackgroundDrainHandle?.isExpired == true {
+                        CoreIOLock.release(startLockFD)
+                        ioState = .stopped
+                        return
+                    }
+                    activeTransitionLockFD = startLockFD
+                    defer { releaseTransitionLock() }
                     let stillSharing = LocationSharing.isEnabled && !LocationSharing.shared.sessions.isEmpty
                     guard
                         Self.runsIO(
@@ -812,12 +911,39 @@ final class AppModel {
                     }
                 }
                 WebxdcRealtimeGate.shared.endShutdown()
-                _ = await CoreIO.startAll(client, timeout: .seconds(20))
+                guard
+                    let allIds = await CoreTimeout.run(timeout: .seconds(5), { try? await client.getAllAccountIds() }) ?? nil
+                else {
+                    ioState = .stopped
+                    scheduleIORetry()
+                    return
+                }
+                let eligible = allIds.filter { $0 != settingUpAccountId && $0 != pendingAccountId }
+                guard !eligible.isEmpty else {
+                    ioState = .stopped
+                    scheduleIORetry()
+                    return
+                }
+                let started = await CoreIO.startAll(
+                    client, accountIds: eligible, timeout: .seconds(20),
+                    onAccountStarted: { WebxdcRealtimeGate.shared.clearStopStalled($0) })
+                guard !started.isEmpty else {
+                    ioState = .stopped
+                    scheduleIORetry()
+                    return
+                }
+                startedIOAccounts.formUnion(started)
                 ioState = .running
                 ioStarts += 1
                 NotificationCenter.default.post(name: Self.networkStarted, object: session?.events)
                 if !showsWelcome { requestNotificationPermission() }
+                if started.count < eligible.count {
+                    scheduleIORetry()
+                } else {
+                    ioRetryAttempt = 0
+                }
             } else {
+                ioRetryAttempt = 0
                 // The next start connects through the new proxy anyway.
                 reconnecting = []
                 guard ioState != .stopped else {
@@ -826,11 +952,24 @@ final class AppModel {
                     #endif
                     return
                 }
-                ioState = .stopping
                 #if os(iOS)
                     let drainHandle = takeOrBeginBackgroundSendDrainTask()
-                    defer { drainHandle.end() }
+                    drainHandle.onExpire = { [weak self] in self?.releaseTransitionLock() }
+                    defer {
+                        drainHandle.onExpire = nil
+                        releaseTransitionLock()
+                        drainHandle.end()
+                    }
+                    // Acquire while still `.running` so any extension checking `appIsSending()` hands off cleanly.
+                    if !drainHandle.isExpired, let stopLockFD = await CoreIOLock.acquire(within: .seconds(5)) {
+                        if drainHandle.isExpired {
+                            CoreIOLock.release(stopLockFD)
+                        } else {
+                            activeTransitionLockFD = stopLockFD
+                        }
+                    }
                 #endif
+                ioState = .stopping
                 // Share one budget across presence suspension and SMTP drain so `stop_io` finishes before iOS expiry.
                 let drainDeadline = ContinuousClock.now + .seconds(18)
                 await PresenceStore.shared.suspendAllAndWait()
@@ -858,10 +997,20 @@ final class AppModel {
                     return
                 }
                 await WebxdcRealtimeGate.shared.beginShutdown(timeout: .seconds(3))
-                let timedOut = await CoreIO.stopAll(
+                var stallGenerations: [Int: UInt64] = [:]
+                _ = await CoreIO.stopAll(
                     client, timeout: .seconds(35),
-                    onLateFinish: { WebxdcRealtimeGate.shared.clearStopStalled($0) })
-                for id in timedOut { WebxdcRealtimeGate.shared.markStopStalled(id) }
+                    onTimeout: { id in
+                        stallGenerations[id] = WebxdcRealtimeGate.shared.markStopStalled(id)
+                    },
+                    onLateFinish: { id in
+                        if let gen = stallGenerations.removeValue(forKey: id) {
+                            WebxdcRealtimeGate.shared.clearStopStalled(id, generation: gen)
+                        } else {
+                            WebxdcRealtimeGate.shared.clearStopStalled(id)
+                        }
+                    })
+                startedIOAccounts.removeAll()
                 ioState = .stopped
             }
         }

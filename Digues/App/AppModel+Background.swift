@@ -7,18 +7,23 @@ import UserNotifications
 final class BackgroundDrainHandle {
     private var taskId: UIBackgroundTaskIdentifier = .invalid
     private(set) var isExpired = false
+    var onExpire: (@MainActor () -> Void)?
 
     init() {
         taskId = UIApplication.shared.beginBackgroundTask(withName: "DrainOutgoingMail") { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.isExpired = true
+                let expire = self.onExpire
+                self.onExpire = nil
+                expire?()
                 self.end()
             }
         }
     }
 
     func end() {
+        onExpire = nil
         guard taskId != .invalid else { return }
         let id = taskId
         taskId = .invalid
@@ -159,9 +164,11 @@ extension AppModel {
             // If the user opened the app mid-send, the foreground reconciler owns IO; leave it running.
             if !isIORunning() {
                 // Run uncancelled and bounded so `RPCClient.request` never skips `stop_io` on expiry and never hangs the lock.
-                _ = await CoreTimeout.run(timeout: .seconds(8)) {
-                    await Task { _ = try? await client.request("stop_io", [accountId], as: CoreNull.self) }.value
-                }
+                await Task { @MainActor in
+                    _ = await CoreTimeout.run(timeout: .seconds(8)) {
+                        _ = try? await client.request("stop_io", [accountId], as: CoreNull.self)
+                    }
+                }.value
             }
         }
         if !released {
@@ -172,7 +179,9 @@ extension AppModel {
 
     func beginBackgroundSendDrainTask() {
         guard pendingBackgroundDrainHandle == nil else { return }
-        pendingBackgroundDrainHandle = BackgroundDrainHandle()
+        let handle = BackgroundDrainHandle()
+        handle.onExpire = { [weak self] in self?.releaseTransitionLock() }
+        pendingBackgroundDrainHandle = handle
     }
 
     func takeOrBeginBackgroundSendDrainTask() -> BackgroundDrainHandle {

@@ -138,9 +138,11 @@ enum ShareHandoff {
                 do { try await Task.sleep(for: .milliseconds(200)) } catch { break }
             }
             // Run uncancelled and bounded so `RPCClient.request` never skips stopping IO on cancel and never hangs the lock.
-            _ = await CoreTimeout.run(timeout: .seconds(8)) {
-                await Task { _ = try? await client.request("stop_io", [accountId], as: CoreIO.Ignored.self) }.value
-            }
+            await Task { @MainActor in
+                _ = await CoreTimeout.run(timeout: .seconds(8)) {
+                    _ = try? await client.request("stop_io", [accountId], as: CoreIO.Ignored.self)
+                }
+            }.value
         }
         return finished
     }

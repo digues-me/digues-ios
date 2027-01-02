@@ -10,7 +10,8 @@ final class WebxdcRealtimeGate {
     private var tailByAccount: [Int: Task<Void, Never>] = [:]
     private var shuttingDown = false
     private var shuttingDownAccounts: Set<Int> = []
-    private var stalledStopAccounts: Set<Int> = []
+    private var stalledStopGenerations: [Int: UInt64] = [:]
+    private var nextStallGeneration: UInt64 = 0
 
     /// Blocks new non-shutdown realtime calls and waits up to `timeout` for every in-flight realtime RPC to finish.
     func beginShutdown(timeout: Duration = .seconds(5)) async {
@@ -33,17 +34,22 @@ final class WebxdcRealtimeGate {
         shuttingDown = false
     }
 
-    /// Marks an account whose `stop_io` timed out so realtime calls skip it until the stop finishes.
-    func markStopStalled(_ accountId: Int) {
-        stalledStopAccounts.insert(accountId)
+    /// Marks an account whose `stop_io` timed out so realtime calls skip it until that stop finishes or IO restarts.
+    @discardableResult
+    func markStopStalled(_ accountId: Int) -> UInt64 {
+        nextStallGeneration &+= 1
+        let generation = nextStallGeneration
+        stalledStopGenerations[accountId] = generation
+        return generation
     }
 
-    func clearStopStalled(_ accountId: Int) {
-        stalledStopAccounts.remove(accountId)
+    func clearStopStalled(_ accountId: Int, generation: UInt64? = nil) {
+        if let generation, stalledStopGenerations[accountId] != generation { return }
+        stalledStopGenerations.removeValue(forKey: accountId)
     }
 
     func isBlocked(accountId: Int, allowDuringShutdown: Bool) -> Bool {
-        if stalledStopAccounts.contains(accountId) { return true }
+        if stalledStopGenerations[accountId] != nil { return true }
         if !allowDuringShutdown && (shuttingDown || shuttingDownAccounts.contains(accountId)) { return true }
         return false
     }
@@ -105,7 +111,8 @@ final class WebxdcRealtimeGate {
         latestTokenByAccount.removeAll()
         shuttingDown = false
         shuttingDownAccounts.removeAll()
-        stalledStopAccounts.removeAll()
+        stalledStopGenerations.removeAll()
+        nextStallGeneration = 0
     }
 
     @MainActor

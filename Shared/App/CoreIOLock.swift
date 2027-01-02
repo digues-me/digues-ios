@@ -59,13 +59,6 @@ enum CoreIOLock {
         close(fd)
     }
 
-    /// The app's own network may start once no extension is fetching or sending; the app never keeps the lock.
-    static func waitUntilFree(within timeout: Duration) async -> Bool {
-        guard let fd = await acquire(within: timeout) else { return false }
-        release(fd)
-        return true
-    }
-
     /// Runs `body` holding the lock, so no extension opens core while it rewrites its accounts file.
     static func holding<T>(_ body: () async throws -> T) async rethrows -> T {
         #if os(iOS)
@@ -84,16 +77,19 @@ enum CoreTimeout {
         var errorDescription: String? { URLError(.timedOut).localizedDescription }
     }
 
-    private final class Race<T: Sendable>: @unchecked Sendable {
+    @MainActor
+    private final class Race<T: Sendable> {
         var continuation: CheckedContinuation<T?, Never>?
         var timer: Task<Void, Never>?
         var worker: Task<Void, Never>?
 
-        @MainActor func finish(_ value: T?) {
+        func finish(_ value: T?) {
             guard let cont = continuation else { return }
             continuation = nil
             timer?.cancel()
+            timer = nil
             if value == nil { worker?.cancel() }
+            worker = nil
             cont.resume(returning: value)
         }
     }
@@ -107,17 +103,28 @@ enum CoreTimeout {
         timeout: Duration,
         _ work: @escaping @MainActor () async -> T
     ) async -> T? {
+        guard !Task.isCancelled else { return nil }
         let race = Race<T>()
-        return await withCheckedContinuation { continuation in
-            race.continuation = continuation
-            race.timer = Task {
-                await sleepOffMain(timeout)
-                guard !Task.isCancelled else { return }
-                race.finish(nil)
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                race.continuation = continuation
+                race.timer = Task {
+                    await sleepOffMain(timeout)
+                    guard !Task.isCancelled else { return }
+                    race.finish(nil)
+                }
+                race.worker = Task { @MainActor in
+                    let result = await work()
+                    race.finish(result)
+                }
             }
-            race.worker = Task { @MainActor in
-                let result = await work()
-                race.finish(result)
+        } onCancel: {
+            Task { @MainActor in
+                race.finish(nil)
             }
         }
     }
@@ -127,10 +134,14 @@ enum CoreTimeout {
         timeout: Duration,
         _ work: @escaping @MainActor () async throws -> T
     ) async throws -> T {
+        try Task.checkCancellation()
         let outcome = await run(timeout: timeout) { () -> Result<T, Error> in
             do { return .success(try await work()) } catch { return .failure(error) }
         }
-        guard let outcome else { throw TimedOut() }
+        guard let outcome else {
+            try Task.checkCancellation()
+            throw TimedOut()
+        }
         return try outcome.get()
     }
 }
@@ -149,7 +160,8 @@ enum CoreIO {
     static func startAll(
         _ client: any CoreClient,
         accountIds: [Int]? = nil,
-        timeout: Duration = .seconds(20)
+        timeout: Duration = .seconds(20),
+        onAccountStarted: (@MainActor (Int) -> Void)? = nil
     ) async -> Set<Int> {
         let ids: [Int]
         if let accountIds {
@@ -162,10 +174,14 @@ enum CoreIO {
         guard !ids.isEmpty else { return [] }
         var started: Set<Int> = []
         for id in ids {
+            guard !Task.isCancelled else { break }
             let ok = await CoreTimeout.run(timeout: timeout) {
                 (try? await client.request("start_io", [id], as: Ignored.self)) != nil
             }
-            if ok == true { started.insert(id) }
+            if ok == true {
+                started.insert(id)
+                onAccountStarted?(id)
+            }
         }
         return started
     }
@@ -177,6 +193,7 @@ enum CoreIO {
         _ client: any CoreClient,
         accountIds: [Int]? = nil,
         timeout: Duration = .seconds(35),
+        onTimeout: (@MainActor (Int) -> Void)? = nil,
         onLateFinish: (@MainActor (Int) -> Void)? = nil
     ) async -> Set<Int> {
         let ids: [Int]
@@ -188,17 +205,28 @@ enum CoreIO {
             return []
         }
         guard !ids.isEmpty else { return [] }
+        @MainActor final class StopAttempt {
+            var finished = false
+        }
         var timedOut: Set<Int> = []
         for id in ids {
+            guard !Task.isCancelled else { break }
+            let attempt = StopAttempt()
             let completed = await CoreTimeout.run(timeout: timeout) {
                 // Run uncancelled so `RPCClient.request` never skips `stop_io` on task cancellation.
                 await Task {
                     _ = try? await client.request("stop_io", [id], as: Ignored.self)
-                    await MainActor.run { onLateFinish?(id) }
+                    await MainActor.run {
+                        attempt.finished = true
+                        onLateFinish?(id)
+                    }
                 }.value
                 return true
             }
-            if completed != true { timedOut.insert(id) }
+            if completed != true && !attempt.finished {
+                timedOut.insert(id)
+                onTimeout?(id)
+            }
         }
         return timedOut
     }
