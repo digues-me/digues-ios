@@ -628,6 +628,9 @@ final class ModernHomeViewController: UIViewController {
     }
 
     private func refreshData() {
+        if store.isLoaded, !folderStore.folders.isEmpty {
+            folderStore.reconcileChatKeys(with: store.allChatsIncludingArchived)
+        }
         updateProfileBadge()
         updateActionButtons()
         updateStatusHeader()
