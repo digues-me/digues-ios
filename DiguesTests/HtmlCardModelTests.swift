@@ -172,6 +172,44 @@ struct HtmlCardModelTests {
         #expect(WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: 1) == .unsupported)
     }
 
+    @MainActor @Test func snapshotCacheRendersValidHtmlCardToReadyImage() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("html-render-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let cardHtml = """
+            <!doctype html>
+            <html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark"></head>
+            <body style="margin:0;padding:16px;background:#fff;color:#111;font-family:-apple-system,sans-serif">
+            <h1>Resum</h1><p>Bon Preu -35,97 €</p>
+            </body></html>
+            """
+        let validZip = StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(name: "manifest.toml", data: Data("name = \"Resum\"\n".utf8)),
+            StickerPackInstallTests.File(
+                name: "native.json", data: Data(#"{"schema":1,"type":"html","version":1,"aspectRatio":1.5}"#.utf8)),
+            StickerPackInstallTests.File(name: "card.html", data: Data(cardHtml.utf8)),
+            StickerPackInstallTests.File(name: "index.html", data: Data(cardHtml.utf8)),
+        ])
+        let url = dir.appendingPathComponent("resum.html.xdc")
+        try validZip.write(to: url)
+
+        let accountId = 99_772
+        defer { HtmlCardSnapshotCache.shared.forget(accountId: accountId) }
+        let key = HtmlCardSnapshotCache.CacheKey(accountId: accountId, messageId: 42, isDark: true, displayScale: 2)
+        await HtmlCardSnapshotCache.shared.renderIfNeeded(key: key, file: url.path, aspectRatio: 1.5)
+
+        let state = HtmlCardSnapshotCache.shared.state(for: key)
+        guard case .ready(let image, let spokenText) = state else {
+            Issue.record("Expected .ready state after renderIfNeeded, got \(String(describing: state))")
+            return
+        }
+        #expect(image.size.width > 0)
+        #expect(image.size.height > 0)
+        #expect(spokenText.contains("Resum"))
+        #expect(spokenText.contains("Bon Preu"))
+    }
+
     private func makeSolidPNG(width: Int, height: Int) -> Data {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1

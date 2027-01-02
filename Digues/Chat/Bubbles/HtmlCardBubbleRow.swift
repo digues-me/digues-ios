@@ -48,6 +48,8 @@ import WebKit
     @ObservationIgnored private var generationByAccount: [Int: Int] = [:]
     @ObservationIgnored private var failedAt: [CacheKey: ContinuousClock.Instant] = [:]
     @ObservationIgnored private var inFlight: Set<CacheKey> = []
+    @ObservationIgnored private var epochs: [CacheKey: Int] = [:]
+    @ObservationIgnored private var clearGeneration = 0
     @ObservationIgnored private var activeRenders = 0
     @ObservationIgnored private var renderWaiters: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
     @ObservationIgnored private var memoryWarningObserver: (any NSObjectProtocol)?
@@ -79,11 +81,16 @@ import WebKit
         return nil
     }
 
+    func renderEpoch(for key: CacheKey) -> Int {
+        epochs[key, default: 0] &+ clearGeneration
+    }
+
     func forget(accountId: Int) {
         generationByAccount[accountId, default: 0] &+= 1
         if let keys = keysByAccount.removeValue(forKey: accountId) {
             for key in keys {
                 imageCache.removeObject(forKey: key.storageKey)
+                epochs[key, default: 0] &+= 1
             }
         }
         failedAt = failedAt.filter { $0.key.accountId != accountId }
@@ -94,6 +101,7 @@ import WebKit
         imageCache.removeAllObjects()
         keysByAccount.removeAll()
         failedAt.removeAll()
+        clearGeneration &+= 1
         revision += 1
     }
 
@@ -110,6 +118,10 @@ import WebKit
         revision += 1
         defer {
             inFlight.remove(key)
+            // Bump per-key epoch if cancelled before producing a ready or failed state so another visible row retries.
+            if imageCache.object(forKey: key.storageKey) == nil, failedAt[key] == nil {
+                epochs[key, default: 0] &+= 1
+            }
             revision += 1
         }
 
@@ -253,21 +265,19 @@ import WebKit
         self.webView = wv
 
         // Host offscreen in the active window so WebKit commits layer trees and propagates appearance traits.
-        var hostContainer: UIView?
-        if let window = UIApplication.shared.activeWindow {
-            let container = UIView(
-                frame: CGRect(
-                    x: -viewportSize.width - 100, y: 0,
-                    width: viewportSize.width, height: viewportSize.height
-                )
+        guard let window = UIApplication.shared.activeWindow else { return nil }
+        let container = UIView(
+            frame: CGRect(
+                x: -viewportSize.width - 100, y: 0,
+                width: viewportSize.width, height: viewportSize.height
             )
-            container.alpha = 0.01
-            container.isUserInteractionEnabled = false
-            container.accessibilityElementsHidden = true
-            container.addSubview(wv)
-            window.addSubview(container)
-            hostContainer = container
-        }
+        )
+        container.alpha = 0.01
+        container.isUserInteractionEnabled = false
+        container.accessibilityElementsHidden = true
+        container.addSubview(wv)
+        window.addSubview(container)
+        let hostContainer = container
 
         defer {
             timeoutTask?.cancel()
@@ -275,7 +285,7 @@ import WebKit
             wv.stopLoading()
             wv.navigationDelegate = nil
             wv.removeFromSuperview()
-            hostContainer?.removeFromSuperview()
+            hostContainer.removeFromSuperview()
             self.webView = nil
         }
 
@@ -285,7 +295,7 @@ import WebKit
                 self.loadContinuation = cont
                 wv.load(URLRequest(url: url))
                 self.timeoutTask = Task { @MainActor [weak self] in
-                    do { try await Task.sleep(for: .seconds(2)) } catch { return }
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
                     self?.finishLoad(false)
                 }
             }
@@ -449,7 +459,8 @@ struct HtmlCardBubbleRow<Meta: View>: View {
 
     private struct RenderTaskID: Equatable {
         let key: HtmlCardSnapshotCache.CacheKey
-        let needsRender: Bool
+        let file: String?
+        let epoch: Int
     }
 
     var body: some View {
@@ -515,8 +526,14 @@ struct HtmlCardBubbleRow<Meta: View>: View {
         .accessibilityAction {
             actions.openWebxdc(message)
         }
-        .task(id: RenderTaskID(key: cacheKey, needsRender: state == nil)) {
-            guard state == nil, let file = message.file else { return }
+        .task(
+            id: RenderTaskID(
+                key: cacheKey,
+                file: message.file,
+                epoch: HtmlCardSnapshotCache.shared.renderEpoch(for: cacheKey)
+            )
+        ) {
+            guard let file = message.file else { return }
             await HtmlCardSnapshotCache.shared.renderIfNeeded(
                 key: cacheKey, file: file, aspectRatio: aspectRatio)
         }
