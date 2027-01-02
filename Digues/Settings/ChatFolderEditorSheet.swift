@@ -61,6 +61,7 @@ struct ChatFolderEditorSheet: View {
                     includedSection
                     excludedSection
                     colorSection
+                    visibilitySection
                     if let editing {
                         Section {
                             Button("Delete Folder", role: .destructive) {
@@ -174,6 +175,19 @@ struct ChatFolderEditorSheet: View {
                 .submitLabel(.done)
         } header: {
             Text("Folder Name")
+        }
+    }
+
+    private var visibilitySection: some View {
+        Section {
+            Toggle(isOn: $draft.hideFromAllChats) {
+                Text("Hide from All")
+                    .font(DiguesTypography.listRowTitle)
+                    .foregroundStyle(theme.list.primaryText)
+            }
+            .tint(theme.accent)
+        } footer: {
+            Text("Chats in this folder will not appear in All Chats.")
         }
     }
 

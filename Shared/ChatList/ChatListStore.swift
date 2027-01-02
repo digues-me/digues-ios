@@ -656,7 +656,7 @@ final class ChatListStore {
     private func previousVisibleSummary(
         in chatId: Int, before tailMessage: ChatMessage, isAcceptedChat: Bool
     ) async -> (fallback: SilentFallback, verifiedUnseenSilentIds: [Int], freshSilentCount: Int)? {
-        guard let ids = try? await client.request("get_message_ids", [accountId, chatId, 0, 0], as: [Int].self) else {
+        guard let ids = try? await client.getMessageIds(accountId: accountId, chatId: chatId) else {
             return nil
         }
         var verifiedUnseenSilentIds: [Int] = []
