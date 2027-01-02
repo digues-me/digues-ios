@@ -49,6 +49,8 @@ import SwiftUI
     var openMarkdown: (ChatMessage) -> Void = { _ in }
     /// The profile the chat belongs to, for what a row looks up by message id.
     var accountId = 0
+    /// The open chat's id, for row-level lookups in shared stores.
+    var chatId = 0
     /// The profile's own name; core calls the self contact "Me".
     var selfName: () -> String? = { nil }
     /// Opens a webxdc app message in its runner.
@@ -63,6 +65,10 @@ import SwiftUI
     var openLiveStatusSettings: () -> Void = {}
     /// Jumps to a reply quote, switching chats when the quote came from another conversation.
     var jumpToQuote: (MessageQuote) -> Void = { _ in }
+    /// Scrolls to a specific message id in the current chat.
+    var jumpToMessage: (Int) -> Void = { _ in }
+    /// Current status caption for the bottom typing bubble, frozen across the post-idle hold.
+    var typingStatusText: () -> String? = { nil }
     /// True when a reply quote's thumbnail belongs to a spoiler message (or could not be verified safe).
     var isQuoteSpoiler: (MessageQuote) -> Bool = { _ in false }
     /// Clean localized summary for a quoted native WebXDC card (replaces core's `"📱 <app>"` in quote boxes).

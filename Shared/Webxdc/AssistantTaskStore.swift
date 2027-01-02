@@ -138,6 +138,20 @@ import Observation
         return count
     }
 
+    /// Message id of the newest active (non-terminal) `assistant-task` card tracked in this chat.
+    func newestActiveMessageId(accountId: Int, chatId: Int) -> Int? {
+        var newest: Int?
+        for (key, state) in states where key.accountId == accountId && chatByKey[key] == chatId {
+            guard state.snapshot?.state.isActive == true else { continue }
+            if let current = newest {
+                if key.messageId > current { newest = key.messageId }
+            } else {
+                newest = key.messageId
+            }
+        }
+        return newest
+    }
+
     func load(accountId: Int, chatId: Int, messageId: Int, client: (any CoreClient)? = nil) async {
         let key = WebxdcStore.Key(accountId: accountId, messageId: messageId)
         chatByKey[key] = chatId

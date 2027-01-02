@@ -162,6 +162,7 @@ private struct ChatScreenContent: View {
             initialValue: GroupRequestPreferences.isPending(accountId: store.accountId, chatId: store.chatId))
         let initialActions = ChatActions()
         initialActions.accountId = store.accountId
+        initialActions.chatId = store.chatId
         initialActions.isOneToOneBotChat = { [weak store] in store?.isOneToOneBotChat ?? false }
         initialActions.isAcceptedChat = { [weak store] in store?.chat.map { !$0.isContactRequest } ?? false }
         initialActions.chatInfo = { [weak store] in store?.chat }
@@ -1673,6 +1674,8 @@ private struct ChatScreenContent: View {
             MarkdownViewerPresenter.presentMessage(text: message.text, title: title, theme: theme)
         }
         actions.accountId = store.accountId
+        actions.chatId = store.chatId
+        actions.typingStatusText = { [weak typingBubble] in typingBubble?.statusText }
         actions.selfName = { [profiles = model.profiles, accountId = store.accountId] in profiles.name(of: accountId) }
         if let session = model.session, let client = model.client {
             WebxdcStore.shared.attach(client: client, events: session.events)
@@ -1811,6 +1814,10 @@ private struct ChatScreenContent: View {
             } else {
                 jump.wrappedValue = messageId
             }
+        }
+        actions.jumpToMessage = { messageId in
+            DiguesHaptics.tap()
+            jump.wrappedValue = messageId
         }
         actions.download = { [weak store] message in Task { await store?.download(message) } }
         actions.prefetchMedia = { [weak store] messages in store?.prefetchMedia(messages) }
