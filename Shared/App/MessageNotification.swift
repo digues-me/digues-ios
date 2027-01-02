@@ -562,10 +562,10 @@ extension ChatMessage {
     nonisolated var isSilentNativeWebxdcCandidate: Bool {
         guard !isOutgoing else { return false }
         if isPendingWebxdcPreMessage { return hasSilentNativeAppName }
-        guard viewType == "Webxdc", (downloadState ?? "Done") == "Done", let lower = fileName?.lowercased() else {
+        guard viewType == "Webxdc", (downloadState ?? "Done") == "Done" else {
             return false
         }
-        return lower.hasSuffix(".avatar.xdc") || lower.hasSuffix(".presence.xdc") || lower.hasSuffix(".config.xdc")
+        return hasSilentNativeAppName
     }
 }
 

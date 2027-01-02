@@ -947,7 +947,7 @@ final class ChatListStore {
                                     nativePreview: native, trackedWebxdcMessageId: msgId,
                                     refusedCheckPath: nil, isAnchorOnly: false, silentFallback: nil)
                             }
-                        } else {
+                        } else if WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: msgId) != nil {
                             webxdcSummaryDependencies.removeValue(forKey: msgId)
                             summaryCache[msgId] = CachedSummary(
                                 coreSummary: coreSummary, text: nil, mediaPreview: nil,
