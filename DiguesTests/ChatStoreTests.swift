@@ -1324,6 +1324,122 @@ struct ChatStoreTests {
         #expect(core.calls("marknoticed_chat") == 1)
     }
 
+    @Test func twoMemberSubbotGroupResolvesBotMembershipAndPrefillsAskCardBeforeFirstPaint() async throws {
+        let accountId = 99_611
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "digues-subbot-firstpaint-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: dir)
+            BotRuntimeRegistry.shared.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+            AskStore.shared.forget(accountId: accountId)
+            PresenceStore.shared.forget(accountId: accountId)
+            BotProfileIndex.shared.forget(accountId: accountId)
+        }
+
+        let askZip = StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(
+                name: "native.json", data: Data(#"{"schema":1,"type":"ask","version":1}"#.utf8))
+        ])
+        let askURL = dir.appendingPathComponent("confirm.ask.xdc")
+        try askZip.write(to: askURL)
+
+        let core = FakeChatCore()
+        core.setGroupMembers([1, 7], bots: [7])
+        core.setIds([1])
+        core.setIncoming([1])
+        core.setViewType(1, "Webxdc")
+        core.setFileName(1, "confirm.ask.xdc")
+        core.setApp(1, file: askURL.path)
+        core.setDownloadState(1, "Done")
+        core.setWebxdcStatusUpdates(
+            1,
+            #"[{"serial":1,"payload":{"v":1,"seq":1,"state":"open","prompt":"Approve transfer?","options":[{"id":"yes","label":"Approve"}]}}]"#
+        )
+
+        let store = ChatStore(client: core, accountId: accountId, chatId: 10)
+        store.reload()
+        await store.waitForFirstPaint()
+
+        // Membership and AskStore snapshot must already be resolved on first publish (Frame 0),
+        // so the card is present immediately in `historyItems` and never pops in late.
+        #expect(store.chat?.chatType == "Group")
+        #expect(store.isOneToOneBotChat)
+        #expect(AskStore.shared.state(accountId: accountId, messageId: 1)?.snapshot?.prompt == "Approve transfer?")
+        let visibleIds = store.historyItems.compactMap { item -> Int? in
+            if case .message(let m, _, _, _, _, _, _, _, _) = item { return m.id }
+            return nil
+        }
+        #expect(visibleIds == [1])
+    }
+
+    @Test func unreadablePendingNativeArchiveIsAttemptedOnceAndNotLooped() async {
+        let accountId = 99_614
+        defer {
+            BotRuntimeRegistry.shared.forget(accountId: accountId)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+            AskStore.shared.forget(accountId: accountId)
+            PresenceStore.shared.forget(accountId: accountId)
+            BotProfileIndex.shared.forget(accountId: accountId)
+        }
+
+        let core = FakeChatCore()
+        core.setGroupMembers([1, 7], bots: [7])
+        core.setIds([1])
+        core.setIncoming([1])
+        core.setViewType(1, "Webxdc")
+        core.setFileName(1, "broken.ask.xdc")
+        core.setApp(1, file: "/nonexistent/broken.ask.xdc")
+        core.setDownloadState(1, "Done")
+
+        var prepareCalls = 0
+        let store = ChatStore(
+            client: core, accountId: accountId, chatId: 10,
+            prepareMedia: { _ in prepareCalls += 1 },
+            now: { Date(timeIntervalSince1970: 1) })
+        await store.loadNow()
+        await Task.yield()
+
+        // First load ran prepareMedia once, then syncPendingNativeGraceTimers queued one warm attempt for the
+        // unresolved archive and marked id 1 as attempted.
+        #expect(store.attemptedNativeCardWarmIds.contains(1))
+        let callsAfterFirstAttempt = prepareCalls
+
+        // Repeated reads of historyItems must have no side effects and never re-warm id 1.
+        _ = store.historyItems
+        _ = store.historyItems
+        await Task.yield()
+        #expect(prepareCalls == callsAfterFirstAttempt)
+    }
+
+    @Test func partialContactFetchInThreeMemberGroupNeverGrantsOneToOneBotTrust() async throws {
+        let accountId = 99_615
+        defer {
+            BotRuntimeRegistry.shared.forget(accountId: accountId)
+            PresenceStore.shared.forget(accountId: accountId)
+            BotProfileIndex.shared.forget(accountId: accountId)
+        }
+
+        let core = FakeChatCore()
+        core.setGroupMembers([1, 10, 20], bots: [10])
+        core.omitContactsByIds([20])
+
+        let cache = ChatSnapshotCache()
+        let store = ChatStore(client: core, accountId: accountId, chatId: 10, snapshotCache: cache)
+        await store.loadNow()
+
+        #expect(store.chat?.chatType == "Group")
+        #expect(store.chat?.contactIds == [1, 10, 20])
+        #expect(Set(store.members.map(\.id)) == [1, 10])
+        #expect(!store.isOneToOneBotChat)
+        #expect(!store.isSubbotChat)
+        #expect(store.subbotParentBot == nil)
+
+        let snapshot = try #require(cache.snapshot(accountId: accountId, chatId: 10))
+        #expect(!snapshot.isOneToOneBotChat)
+    }
+
     private func quotable(viewType: String, extra: String, system: String = "Unknown") throws -> ChatMessage {
         try JSONDecoder().decode(
             ChatMessage.self,

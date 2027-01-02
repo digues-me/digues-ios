@@ -133,7 +133,7 @@ import Foundation
             } else {
                 isFresh = true
             }
-            if isFresh {
+            if isFresh, hasWarmVisibleCards(hit) {
                 cached = hit
             } else {
                 cache.invalidate(accountId: accountId, chatId: chatId)
@@ -151,6 +151,32 @@ import Foundation
             await run({ await store.waitForFirstPaint() }, timeout: coldTimeout)
         }
         return store
+    }
+
+    /// Verifies that every recent/visible interactive WebXDC card, HTML card, or poll in the newest landing window
+    /// still has its cached resolution and reduced snapshot warm in memory; otherwise the cached snapshot is treated
+    /// as stale so Frame 0 never renders a missing card or generic bubble that would pop in on background reload.
+    static func hasWarmVisibleCards(_ snapshot: ChatStore.Snapshot) -> Bool {
+        let accountId = snapshot.accountId
+        let isBotDirect = snapshot.isOneToOneBotChat
+        var checked = 0
+        for message in snapshot.messages.reversed() {
+            if ChatStore.isSilentNativeWebxdc(
+                message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
+                pendingWebxdcIds: snapshot.pendingWebxdcIds)
+            {
+                continue
+            }
+            if message.systemMessageType == "WebxdcInfoMessage" {
+                continue
+            }
+            checked += 1
+            if !ChatStore.isNativeCardWarm(for: message, accountId: accountId, isOneToOneBotChat: isBotDirect) {
+                return false
+            }
+            if checked >= ChatStore.preparedRows { break }
+        }
+        return true
     }
 
     /// Every route owns its store. After the time limit the same store keeps loading on screen.

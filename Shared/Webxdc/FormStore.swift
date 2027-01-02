@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable final class FormStore {
     static let shared = FormStore()
 
-    private static let maxTrackedCards = 64
+    private static let maxTrackedCards = 256
 
     private var states: [WebxdcStore.Key: FormReducedState] = [:]
     private var drafts: [WebxdcStore.Key: [String: FormValue]] = [:]

@@ -29,11 +29,15 @@ final class ChatStore {
         }
     }
     /// Chat members resolved during load, shared by mentions and bot commands so frame 0 needs no extra RPCs.
-    private(set) var members: [PeerContact] = []
+    private(set) var members: [PeerContact] = [] {
+        didSet {
+            if oldValue != members { syncPendingNativeGraceTimers() }
+        }
+    }
     /// Anti-collision avatar and sender-name hues for group chats, updated alongside `members` and `messages`.
     private(set) var groupAvatarPalette = GroupAvatarPalette()
     /// Contact ids last resolved into `members`, so routine message reloads don't refetch unchanged group rosters.
-    private var resolvedMemberIds: [Int]?
+    private var resolvedMemberIds: Set<Int>?
     /// Pinned messages, oldest first (core order).
     private(set) var pinned: [ChatMessage] = []
     /// Save links (`savedMessageId` on originals, `originalMsgId` on copies in Saved Messages) by message id.
@@ -219,6 +223,13 @@ final class ChatStore {
     @ObservationIgnored private var batchReloadDepth = 0
     @ObservationIgnored private var deferredBatchReload = false
     @ObservationIgnored private var extraWebxdcTask: Task<Void, Never>?
+    @ObservationIgnored private var pendingNativeWarmTask: Task<Void, Never>?
+    @ObservationIgnored private var warmingNativeCardIds: Set<Int> = []
+    /// Message ids already tried for background native-card warming so an unreadable archive isn't retried in a loop.
+    @ObservationIgnored private(set) var attemptedNativeCardWarmIds: Set<Int> = []
+    @ObservationIgnored private var attemptedNativeCardWarmFingerprints: [Int: (file: String?, downloadState: String?)] =
+        [:]
+    private nonisolated static let maxPendingNativeWarmBatch = 64
     /// Short grace window after a fresh incoming bot card arrives so an opening `seq: 1` status update sent in a
     /// separate email (e.g. from older bots) can land before we ever fall back to the generic `.xdc` attachment bubble.
     static let pendingNativeCardGraceSeconds: TimeInterval = 4
@@ -260,6 +271,83 @@ final class ChatStore {
         return items
     }
 
+    enum NativeInteractiveCardState: Equatable {
+        case notInteractive
+        case ready
+        case loadedEmpty
+        case needsLoad
+    }
+
+    /// Single source of truth for whether an incoming 1:1 bot interactive WebXDC card has its native snapshot ready.
+    static func nativeInteractiveCardState(
+        for message: ChatMessage,
+        accountId: Int,
+        isBotDirect: Bool
+    ) -> NativeInteractiveCardState {
+        guard isBotDirect, !message.isOutgoing, message.viewType == "Webxdc" else { return .notInteractive }
+        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
+            let hasSnapshot: Bool
+            let hasCompletedLoad: Bool
+            switch resolution {
+            case .supported(.askV1):
+                hasSnapshot = AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.secretV1):
+                hasSnapshot = SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = SecretStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.formV1):
+                hasSnapshot = FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
+            case .supported(.assistantTaskV1):
+                hasSnapshot =
+                    AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
+                hasCompletedLoad = AssistantTaskStore.shared.hasCompletedLoad(
+                    accountId: accountId, messageId: message.id)
+            case .supported, .unsupported:
+                return .notInteractive
+            }
+            if hasSnapshot { return .ready }
+            return hasCompletedLoad ? .loadedEmpty : .needsLoad
+        }
+
+        guard let lower = message.fileName?.lowercased() else { return .notInteractive }
+        let isInteractiveFilename =
+            lower.hasSuffix(".ask.xdc") || lower.hasSuffix(".secret.xdc")
+            || lower.hasSuffix(".form.xdc") || lower.hasSuffix(".task.xdc")
+        return isInteractiveFilename ? .needsLoad : .notInteractive
+    }
+
+    /// True when a downloaded WebXDC message has all cached native/poll state needed to render its final card on Frame 0.
+    static func isNativeCardWarm(
+        for message: ChatMessage,
+        accountId: Int,
+        isOneToOneBotChat: Bool
+    ) -> Bool {
+        guard message.viewType == "Webxdc", message.file != nil, (message.downloadState ?? "Done") == "Done" else {
+            return true
+        }
+        if StickerPackInstall.isPack(message.fileName) {
+            return true
+        }
+        guard let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) else {
+            return false
+        }
+        if isOneToOneBotChat, !message.isOutgoing {
+            if nativeInteractiveCardState(for: message, accountId: accountId, isBotDirect: true) == .needsLoad {
+                return false
+            }
+        }
+        if case .unsupported = resolution {
+            let info = WebxdcStore.shared.info(accountId: accountId, messageId: message.id)
+            if PollSchema.isDiguesPoll(info),
+                PollStore.shared.state(accountId: accountId, messageId: message.id) == nil
+            {
+                return false
+            }
+        }
+        return true
+    }
+
     /// True while an incoming 1:1 bot interactive card (`.ask.xdc`, `.secret.xdc`, `.form.xdc`, `.task.xdc`)
     /// is still waiting for its opening snapshot (`seq: 1`), preventing a generic Webxdc bubble flash.
     /// Fresh cards keep a short grace window after an empty first load so an opening update arriving in a second
@@ -285,41 +373,22 @@ final class ChatStore {
             return age < graceWindow
         }()
 
-        if let resolution = WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) {
-            let hasSnapshot: Bool
-            let hasCompletedLoad: Bool
-            switch resolution {
-            case .supported(.askV1):
-                hasSnapshot = AskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
-                hasCompletedLoad = AskStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            case .supported(.secretV1):
-                hasSnapshot = SecretStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
-                hasCompletedLoad = SecretStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            case .supported(.formV1):
-                hasSnapshot = FormStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
-                hasCompletedLoad = FormStore.shared.hasCompletedLoad(accountId: accountId, messageId: message.id)
-            case .supported(.assistantTaskV1):
-                hasSnapshot =
-                    AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot != nil
-                hasCompletedLoad = AssistantTaskStore.shared.hasCompletedLoad(
-                    accountId: accountId, messageId: message.id)
-            case .supported, .unsupported:
-                return false
+        switch nativeInteractiveCardState(for: message, accountId: accountId, isBotDirect: true) {
+        case .notInteractive, .ready:
+            return false
+        case .loadedEmpty:
+            return isWithinGrace
+        case .needsLoad:
+            if WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id) != nil {
+                return true
             }
-            if hasSnapshot { return false }
-            return !hasCompletedLoad || isWithinGrace
+            if (message.downloadState ?? "Done") != "Done" { return true }
+            return isWithinGrace
         }
-
-        guard let lower = message.fileName?.lowercased() else { return false }
-        let isInteractiveFilename =
-            lower.hasSuffix(".ask.xdc") || lower.hasSuffix(".secret.xdc")
-            || lower.hasSuffix(".form.xdc") || lower.hasSuffix(".task.xdc")
-        guard isInteractiveFilename else { return false }
-        if (message.downloadState ?? "Done") != "Done" { return true }
-        return isWithinGrace
     }
 
-    private func syncPendingNativeGraceTimers(now: Date = .now) {
+    private func syncPendingNativeGraceTimers(now currentDate: Date? = nil) {
+        let now = currentDate ?? self.now()
         guard isOneToOneBotChat || isSubbotChat else {
             pendingNativeGraceGeneration &+= 1
             pendingNativeGraceTask?.cancel()
@@ -327,15 +396,35 @@ final class ChatStore {
             pendingNativeGraceDeadlines.removeAll()
             return
         }
+        let messageIds = Set(messages.map(\.id))
+        if !attemptedNativeCardWarmIds.isEmpty {
+            attemptedNativeCardWarmIds.formIntersection(messageIds)
+            attemptedNativeCardWarmFingerprints = attemptedNativeCardWarmFingerprints.filter {
+                messageIds.contains($0.key)
+            }
+        }
         var activePendingIds: Set<Int> = []
+        var pendingNativeToWarm: [ChatMessage] = []
         let clockNow = ContinuousClock.now
+        let canWarm = isOneToOneBotChat
         for message in messages {
+            if let previous = attemptedNativeCardWarmFingerprints[message.id],
+                previous.file != message.file || previous.downloadState != message.downloadState
+            {
+                attemptedNativeCardWarmIds.remove(message.id)
+                attemptedNativeCardWarmFingerprints.removeValue(forKey: message.id)
+            }
             guard
                 Self.isPendingNativeInteractiveCard(
                     message, accountId: accountId, isSingle: true, isPeerBot: true, now: now,
                     graceExpired: pendingNativeGraceExpired.contains(message.id))
             else { continue }
             activePendingIds.insert(message.id)
+            if canWarm, message.file != nil, (message.downloadState ?? "Done") == "Done",
+                !attemptedNativeCardWarmIds.contains(message.id), needsNativeCardWarm(message)
+            {
+                pendingNativeToWarm.append(message)
+            }
             if pendingNativeGraceDeadlines[message.id] == nil {
                 let referenceTs = message.receivedTimestamp > 0 ? message.receivedTimestamp : message.timestamp
                 let elapsed = referenceTs > 0 ? max(0, now.timeIntervalSince1970 - TimeInterval(referenceTs)) : 0
@@ -346,6 +435,13 @@ final class ChatStore {
         }
         pendingNativeGraceDeadlines = pendingNativeGraceDeadlines.filter { activePendingIds.contains($0.key) }
         scheduleNextPendingNativeGraceDeadline()
+        if !pendingNativeToWarm.isEmpty {
+            let bounded =
+                pendingNativeToWarm.count > Self.maxPendingNativeWarmBatch
+                ? Array(pendingNativeToWarm.suffix(Self.maxPendingNativeWarmBatch))
+                : pendingNativeToWarm
+            schedulePendingNativeCardWarm(bounded)
+        }
     }
 
     private func scheduleNextPendingNativeGraceDeadline() {
@@ -382,7 +478,7 @@ final class ChatStore {
         scheduleNextPendingNativeGraceDeadline()
     }
 
-    private static func isSilentNativeWebxdc(
+    static func isSilentNativeWebxdc(
         _ message: ChatMessage, accountId: Int, isSingle: Bool, isPeerBot: Bool, pendingWebxdcIds: Set<Int>
     ) -> Bool {
         guard isSingle, isPeerBot, !message.isOutgoing else { return false }
@@ -542,6 +638,9 @@ final class ChatStore {
                     }
                     return liveStatusAnchorIds.contains(parentId)
                 } == true
+            let isPendingNative = Self.isPendingNativeInteractiveCard(
+                message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
+                now: now(), graceExpired: pendingNativeGraceExpired.contains(message.id))
             let hidden =
                 isHiddenSilentPill
                 || (isWebxdcNativeBotChat
@@ -550,9 +649,7 @@ final class ChatStore {
                 || Self.isSilentNativeWebxdc(
                     message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
                     pendingWebxdcIds: pendingNativeIds)
-                || Self.isPendingNativeInteractiveCard(
-                    message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
-                    graceExpired: pendingNativeGraceExpired.contains(message.id))
+                || isPendingNative
                 || isHiddenPendingAutoDownload(message, downloadLimit: downloadLimit)
             if hidden, seenUnreadBoundary, effectiveUnreadBoundary == message.id {
                 effectiveUnreadBoundary = nil
@@ -745,7 +842,7 @@ final class ChatStore {
         let chat: ChatInfo
         let peer: PeerContact?
         let members: [PeerContact]
-        let resolvedMemberIds: [Int]?
+        let resolvedMemberIds: Set<Int>?
         let pinned: [ChatMessage]
         let messages: [ChatMessage]
         let pageIds: [Int]
@@ -764,6 +861,11 @@ final class ChatStore {
         let draftReply: ChatMessage?
         let draftQuoteId: Int?
         let draftFragment: String?
+
+        @MainActor var isOneToOneBotChat: Bool {
+            ChatStore.isOneToOneBotChat(
+                accountId: accountId, chatId: chatId, chat: chat, peer: peer, members: members)
+        }
     }
 
     @ObservationIgnored private let snapshotCache: ChatSnapshotCache?
@@ -853,6 +955,49 @@ final class ChatStore {
         pendingAttachmentGraceTask?.cancel()
         prefetchMediaTask?.cancel()
         extraWebxdcTask?.cancel()
+        pendingNativeWarmTask?.cancel()
+    }
+
+    private func needsNativeCardWarm(_ message: ChatMessage) -> Bool {
+        !Self.isNativeCardWarm(for: message, accountId: accountId, isOneToOneBotChat: isOneToOneBotChat)
+    }
+
+    private func schedulePendingNativeCardWarm(_ candidates: [ChatMessage]) {
+        let toWarm = candidates.filter { message in
+            guard !attemptedNativeCardWarmIds.contains(message.id) else { return false }
+            return warmingNativeCardIds.insert(message.id).inserted
+        }
+        guard !toWarm.isEmpty else { return }
+        for message in toWarm {
+            attemptedNativeCardWarmIds.insert(message.id)
+            attemptedNativeCardWarmFingerprints[message.id] = (message.file, message.downloadState)
+        }
+        let previous = pendingNativeWarmTask
+        let ids = toWarm.map(\.id)
+        let beforeStates = toWarm.map { message in
+            (
+                message: message,
+                resolution: WebxdcNativeStore.shared.resolution(accountId: accountId, messageId: message.id),
+                cardState: Self.nativeInteractiveCardState(for: message, accountId: accountId, isBotDirect: true)
+            )
+        }
+        pendingNativeWarmTask = Task { @MainActor [weak self] in
+            await previous?.value
+            guard let self, !Task.isCancelled else { return }
+            await self.prepare(ArraySlice(toWarm))
+            for id in ids { self.warmingNativeCardIds.remove(id) }
+            guard !Task.isCancelled else { return }
+            let didChangeReadiness = beforeStates.contains { entry in
+                let afterResolution = WebxdcNativeStore.shared.resolution(
+                    accountId: self.accountId, messageId: entry.message.id)
+                let afterCardState = Self.nativeInteractiveCardState(
+                    for: entry.message, accountId: self.accountId, isBotDirect: true)
+                return afterResolution != entry.resolution || afterCardState != entry.cardState
+            }
+            if didChangeReadiness {
+                self.historyItemsRevision += 1
+            }
+        }
     }
 
     private func prepare(_ messages: ArraySlice<ChatMessage>, firstPaintOnly: Bool = false) async {
@@ -875,11 +1020,35 @@ final class ChatStore {
         guard event.contextId == accountId || event.kind == .overflow else { return }
         switch event.kind {
         case .overflow:
+            attemptedNativeCardWarmIds.removeAll()
+            attemptedNativeCardWarmFingerprints.removeAll()
             reload()
         case .chatModified:
             if event.chatId == chatId { reload() }
-        case .msgsChanged, .incomingMsg, .msgDelivered, .msgRead, .msgFailed, .reactionsChanged:
+        case .msgsChanged:
             // MsgsChanged with chatId 0 means "several chats changed".
+            if event.chatId == chatId || event.chatId == 0 {
+                if let msgId = event.msgId, msgId > 0 {
+                    attemptedNativeCardWarmIds.remove(msgId)
+                    attemptedNativeCardWarmFingerprints.removeValue(forKey: msgId)
+                } else {
+                    attemptedNativeCardWarmIds.removeAll()
+                    attemptedNativeCardWarmFingerprints.removeAll()
+                }
+                reload()
+            }
+        case .unknown("WebxdcStatusUpdate"):
+            if let msgId = event.msgId, msgId > 0 {
+                if attemptedNativeCardWarmIds.remove(msgId) != nil {
+                    attemptedNativeCardWarmFingerprints.removeValue(forKey: msgId)
+                    syncPendingNativeGraceTimers()
+                }
+            } else if !attemptedNativeCardWarmIds.isEmpty {
+                attemptedNativeCardWarmIds.removeAll()
+                attemptedNativeCardWarmFingerprints.removeAll()
+                syncPendingNativeGraceTimers()
+            }
+        case .incomingMsg, .msgDelivered, .msgRead, .msgFailed, .reactionsChanged:
             if event.chatId == chatId || event.chatId == 0 { reload() }
         case .unknown("ContactsChanged"):
             resolvedMemberIds = nil
@@ -1418,8 +1587,10 @@ final class ChatStore {
         chat?.isSelfTalk == true || chat?.isDeviceChat == true
     }
 
-    var isOneToOneBotChat: Bool {
-        guard let chat, !chat.isSelfTalk, !chat.isDeviceChat else { return false }
+    static func isOneToOneBotChat(
+        accountId: Int, chatId: Int, chat: ChatInfo, peer: PeerContact?, members: [PeerContact]
+    ) -> Bool {
+        guard !chat.isSelfTalk, !chat.isDeviceChat else { return false }
         if chat.chatType == "Single" {
             return peer?.isBot == true
         }
@@ -1428,12 +1599,21 @@ final class ChatStore {
                 return false
             }
             // Strictly 2-member private bot topic group (self + 1 bot, zero other humans)
-            // verified from resolved core membership so no human member can spoof native bot cards.
+            // verified from both the authoritative chat roster and resolved core membership so
+            // a partial contact fetch in a 3+ member group can never spoof native bot cards.
+            let roster = Set(chat.contactIds ?? [])
+            guard roster.count == 2, roster == Set(members.map(\.id)) else { return false }
             return members.count == 2
                 && members.contains(where: { $0.id == 1 })
                 && members.filter(\.isBot).count == 1
         }
         return false
+    }
+
+    var isOneToOneBotChat: Bool {
+        guard let chat else { return false }
+        return Self.isOneToOneBotChat(
+            accountId: accountId, chatId: chatId, chat: chat, peer: peer, members: members)
     }
 
     /// Synchronous frame-0 subbot presentation check (uses cached `BotProfileIndex` while members load,
@@ -1442,6 +1622,10 @@ final class ChatStore {
         guard let chat, chat.chatType == "Group", !chat.isSelfTalk, !chat.isDeviceChat else { return false }
         if BotProfileIndex.shared.isRevokedSubbotChat(accountId: accountId, chatId: chatId) {
             return false
+        }
+        if let contactIds = chat.contactIds {
+            let roster = Set(contactIds)
+            guard roster.count == 2, roster.contains(1) else { return false }
         }
         if !members.isEmpty {
             guard isOneToOneBotChat else { return false }
@@ -1970,7 +2154,13 @@ final class ChatStore {
                 (chat.chatType == "Single" && !chat.isSelfTalk && !chat.isDeviceChat)
                 ? chat.contactIds?.first(where: { $0 != 1 }) : nil
             let memberIds = chat.contactIds ?? []
-            let needsMembers = singleContactId == nil && !memberIds.isEmpty && resolvedMemberIds != memberIds
+            let distinctMemberIds = Set(memberIds)
+            let needsMembers = singleContactId == nil && !memberIds.isEmpty && resolvedMemberIds != distinctMemberIds
+            // 2-member groups containing self can be 1:1 subbot chats: resolve membership alongside `peerTask`
+            // before `canEarlyPublish` and `prepare(warmSlice)` so native bot cards are ready for Frame 0.
+            let needsEarlyMembers =
+                needsMembers && chat.chatType == "Group" && !chat.isSelfTalk && !chat.isDeviceChat
+                && distinctMemberIds.count == 2 && distinctMemberIds.contains(1)
             let shouldFindUnread = opensAtFirstUnread && !readUnreadBoundary && (chat.freshMessageCounter ?? 0) > 0
 
             async let peerTask: Result<PeerContact, Error>? = {
@@ -1979,8 +2169,12 @@ final class ChatStore {
                     return .failure(error)
                 }
             }()
-            async let membersTask: [PeerContact]? = {
-                guard needsMembers else { return nil }
+            async let earlyMembersTask: [PeerContact]? = {
+                guard needsEarlyMembers else { return nil }
+                return await client.peerContacts(accountId: accountId, ids: memberIds)
+            }()
+            async let deferredMembersTask: [PeerContact]? = {
+                guard needsMembers && !needsEarlyMembers else { return nil }
                 return await client.peerContacts(accountId: accountId, ids: memberIds)
             }()
             async let unreadTask: Int?? = {
@@ -2118,7 +2312,8 @@ final class ChatStore {
                 }
             }
 
-            // Publish peer before first paint so header, bot detection, and silent-pack filtering are exact.
+            // Publish peer (and 2-member group subbot membership) before first paint so header, bot detection,
+            // native card preparation, and silent-pack filtering are exact on Frame 0.
             if let contactId = singleContactId, let peerResult = await peerTask {
                 switch peerResult {
                 case .success(let contact):
@@ -2134,7 +2329,9 @@ final class ChatStore {
                 }
             } else {
                 if peer != nil { peer = nil }
-                if memberIds.isEmpty {
+                if let earlyMembers = await earlyMembersTask {
+                    applyResolvedMembers(earlyMembers, memberIds: memberIds, chat: chat)
+                } else if memberIds.isEmpty {
                     if !members.isEmpty { members = [] }
                     resolvedMemberIds = []
                 }
@@ -2151,13 +2348,20 @@ final class ChatStore {
 
             let loaded = page.compactMap { fetched[$0] }
             let target = destination.flatMap { id in loaded.firstIndex(where: { $0.id == id }) }
+            let unreadAnchorId: Int? = {
+                if case .some(.some(let boundary)) = found { return boundary }
+                return unreadBoundaryId
+            }()
+            let unreadAnchor = unreadAnchorId.flatMap { id in loaded.firstIndex(where: { $0.id == id }) }
             let visible =
                 requestedEdge == .newer
                 ? loaded.lastIndex(where: { visibleIds.contains($0.id) })
                 : loaded.firstIndex(where: { visibleIds.contains($0.id) })
-            let warmEnd =
-                (target ?? visible).map { min(loaded.count, max(Self.preparedRows, $0 + Self.preparedRows / 2)) } ?? loaded.count
-            let warmSlice = loaded[..<warmEnd].suffix(Self.preparedRows)
+            let landingAnchor = target ?? (requestedEdge == nil ? unreadAnchor : visible) ?? visible
+            let warmMessages = collectVisibleWindow(
+                in: loaded, anchor: landingAnchor, limit: Self.preparedRows,
+                pendingWebxdcIds: fetchedPendingWebxdcIds, chat: chat)
+            let warmSlice = ArraySlice(warmMessages)
 
             let pinnedIds = try? await pinnedIdsTask
             let knownLoaded = Dictionary(loaded.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -2171,25 +2375,29 @@ final class ChatStore {
             // Fast first paint on cold opens: warm only fast still-image thumbnails around the actual landing point
             // under a strict 45 ms budget (so a huge PNG or spoiler never stalls first paint), alongside draft and pins
             // so neither the composer nor the pinned bar shifts the history after the push. Skip early publish when
-            // visible rows need Webxdc native cards, vCards, call info, or reaction avatars so rows never pop in late.
+            // visible rows need Webxdc native cards, vCards, call info, reaction avatars, or unknown-dimension videos
+            // so rows never pop in or jump aspect ratio after Frame 0.
             if !hasLoadedHistory, customPrepare == nil, generation == localGeneration, destination == includedId,
                 version == pageRevision
             {
-                let visibleWarmSlice: ArraySlice<ChatMessage>
-                if let target {
-                    visibleWarmSlice = loaded[target..<min(loaded.count, target + Self.firstPaintPreparedRows)]
-                } else {
-                    visibleWarmSlice = warmSlice.suffix(Self.firstPaintPreparedRows)
-                }
+                let visibleWarmSlice = collectVisibleWindow(
+                    in: loaded, anchor: target ?? unreadAnchor, limit: Self.firstPaintPreparedRows,
+                    pendingWebxdcIds: fetchedPendingWebxdcIds, chat: chat)
                 let canEarlyPublish = !visibleWarmSlice.contains { message in
-                    message.viewType == "Webxdc" || message.viewType == "Vcard" || message.viewType == "Call"
+                    let hasUnknownVideoSize =
+                        message.viewType == "Video"
+                        && (message.dimensionsWidth <= 0 || message.dimensionsHeight <= 0)
+                        && (message.downloadState ?? "Done") == "Done"
+                        && message.file.map { BubbleImageCache.cachedVideoSize($0) == nil } == true
+                    return message.viewType == "Webxdc" || message.viewType == "Vcard" || message.viewType == "Call"
+                        || hasUnknownVideoSize
                         || message.reactions?.reactions.contains(where: MessageReactors.showsAvatars) == true
                 }
                 if canEarlyPublish {
                     async let boundedImagePrep: Void = {
                         if !visibleWarmSlice.isEmpty {
                             await ChatPreload.run(
-                                { await self.prepare(visibleWarmSlice, firstPaintOnly: true) },
+                                { await self.prepare(ArraySlice(visibleWarmSlice), firstPaintOnly: true) },
                                 timeout: .milliseconds(45))
                         }
                     }()
@@ -2242,7 +2450,7 @@ final class ChatStore {
                 missingQuotes.isEmpty ? [:] : (try? await client.getMessages(accountId: accountId, messageIds: missingQuotes))
 
             let (_, calls, reactors, vcards, fetchedPins, fetchedQuotes, resolvedMembers, _) = await (
-                mediaPrep, callsTask, reactorsTask, vcardsTask, fetchedPinsTask, fetchedQuotesTask, membersTask,
+                mediaPrep, callsTask, reactorsTask, vcardsTask, fetchedPinsTask, fetchedQuotesTask, deferredMembersTask,
                 draftRead
             )
             let resolvedPins: [ChatMessage]? = pinnedIds.flatMap { ids in
@@ -2268,37 +2476,9 @@ final class ChatStore {
             // A send or a second jump supersedes the page that was being prepared.
             guard generation == localGeneration, destination == includedId, version == pageRevision else { return reload() }
             if let resolvedMembers {
-                if members != resolvedMembers { members = resolvedMembers }
-                resolvedMemberIds = memberIds
-                if resolvedMembers.contains(where: \.isBot) {
-                    BotProfileIndex.shared.markHasBots(accountId: accountId)
-                    BotRuntimeRegistry.shared.ensureRuntime(accountId: accountId, client: client)
-                }
-                if chat.chatType == "Group" {
-                    let distinctIds = Set(memberIds)
-                    // Decide revocation strictly from authoritative `memberIds` (never from a partial contact lookup).
-                    if distinctIds.count > 2 || (distinctIds.count == 2 && !distinctIds.contains(1)) {
-                        if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
-                            BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
-                            PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
-                        }
-                    } else if distinctIds.count == 2, distinctIds.contains(1),
-                        resolvedMembers.count == distinctIds.count
-                    {
-                        if resolvedMembers.filter(\.isBot).count != 1 {
-                            if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
-                                BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
-                                PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
-                            }
-                        } else if BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
-                            || (BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId).flatMap {
-                                BotConfigStore.shared.state(accountId: accountId, messageId: $0)?.snapshot?.isSubbot
-                            } == true)
-                        {
-                            BotProfileIndex.shared.markSubbotChat(accountId: accountId, chatId: chatId)
-                        }
-                    }
-                }
+                applyResolvedMembers(resolvedMembers, memberIds: memberIds, chat: chat)
+            } else if needsEarlyMembers {
+                syncSubbotProfileIndex(memberIds: memberIds, resolvedMembers: members, chat: chat)
             }
             let nextSaveLinks = fetchedSaveLinks.filter { loadedIds.contains($0.key) }
             if self.calls != calls { self.calls = calls }
@@ -2347,6 +2527,7 @@ final class ChatStore {
             if messages != nextMessages {
                 messages = nextMessages
             } else {
+                syncPendingNativeGraceTimers()
                 syncPendingAttachmentGraceTimers()
             }
             hasLoadedHistory = true
@@ -2397,13 +2578,13 @@ final class ChatStore {
                 didAutoExtendEmptyPage = false
             }
             // Warm older 1:1 bot Webxdc cards after publishing so preload stays within its budget and visible
-            // AskStore entries aren't evicted by older cards (AskStore caches 64 entries).
+            // native card entries aren't evicted by older cards (stores cache 256 entries).
             extraWebxdcTask?.cancel()
             extraWebxdcTask = nil
             if isOneToOneBotChat {
                 let warmIds = Set(warmSlice.map(\.id))
                 let warmBotWebxdcCount = warmSlice.count { $0.viewType == "Webxdc" && !$0.isOutgoing }
-                let budget = max(0, 32 - warmBotWebxdcCount)
+                let budget = max(0, 128 - warmBotWebxdcCount)
                 let extraBotWebxdc = loaded.filter {
                     $0.viewType == "Webxdc" && !$0.isOutgoing && !warmIds.contains($0.id)
                 }.suffix(budget)
@@ -2432,6 +2613,134 @@ final class ChatStore {
             historyReadError = error.localizedDescription
             self.error = error.localizedDescription
         }
+    }
+
+    private func applyResolvedMembers(_ resolvedMembers: [PeerContact], memberIds: [Int], chat: ChatInfo) {
+        if members != resolvedMembers { members = resolvedMembers }
+        let distinctIds = Set(memberIds)
+        if resolvedMembers.count == distinctIds.count && Set(resolvedMembers.map(\.id)) == distinctIds {
+            resolvedMemberIds = distinctIds
+        } else {
+            resolvedMemberIds = nil
+        }
+        if resolvedMembers.contains(where: \.isBot) {
+            BotProfileIndex.shared.markHasBots(accountId: accountId)
+            BotRuntimeRegistry.shared.ensureRuntime(accountId: accountId, client: client)
+        }
+        syncSubbotProfileIndex(memberIds: memberIds, resolvedMembers: resolvedMembers, chat: chat)
+    }
+
+    private func syncSubbotProfileIndex(memberIds: [Int], resolvedMembers: [PeerContact], chat: ChatInfo) {
+        guard chat.chatType == "Group" else { return }
+        let distinctIds = Set(memberIds)
+        // Decide revocation strictly from authoritative `memberIds` (never from a partial contact lookup).
+        if distinctIds.count > 2 || (distinctIds.count == 2 && !distinctIds.contains(1)) {
+            if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+                BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
+                PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
+            }
+        } else if distinctIds.count == 2, distinctIds.contains(1),
+            resolvedMembers.count == distinctIds.count,
+            Set(resolvedMembers.map(\.id)) == distinctIds
+        {
+            if resolvedMembers.filter(\.isBot).count != 1 {
+                if BotProfileIndex.shared.isKnownSubbotChat(accountId: accountId, chatId: chatId) {
+                    BotProfileIndex.shared.revokeSubbotChat(accountId: accountId, chatId: chatId)
+                    PresenceStore.shared.leave(accountId: accountId, chatId: chatId)
+                }
+            } else if BotAvatarStore.shared.avatar(accountId: accountId, chatId: chatId) != nil
+                || (BotConfigStore.shared.latestMessageId(accountId: accountId, chatId: chatId).flatMap {
+                    BotConfigStore.shared.state(accountId: accountId, messageId: $0)?.snapshot?.isSubbot
+                } == true)
+            {
+                BotProfileIndex.shared.markSubbotChat(accountId: accountId, chatId: chatId)
+            }
+        }
+    }
+
+    /// Collects up to `limit` non-hidden messages around `anchor` (centered above and below when set, or from the
+    /// newest end when `anchor == nil`) so silent WebXDC messages or info pills can neither crowd out visible rows
+    /// from early/full media warming nor hide an interactive card or unknown-dimension video from `canEarlyPublish`.
+    private func collectVisibleWindow(
+        in loaded: [ChatMessage], anchor: Int?, limit: Int, pendingWebxdcIds: Set<Int>, chat: ChatInfo
+    ) -> [ChatMessage] {
+        guard limit > 0, !loaded.isEmpty else { return [] }
+        let isSingle = chat.chatType == "Single"
+        let isPeerBot = peer?.isBot == true
+        let isBotDirect = isOneToOneBotChat || isSubbotChat
+        let downloadLimit = downloadLimitCache.limit(for: accountId)
+        var hiddenNativeParentIds: Set<Int> = []
+        var liveStatusAnchorIds: Set<Int> = []
+        if isOneToOneBotChat {
+            for message in loaded
+            where Self.isSilentNativeWebxdc(
+                message, accountId: accountId, isSingle: true, isPeerBot: true, pendingWebxdcIds: pendingWebxdcIds)
+            {
+                hiddenNativeParentIds.insert(message.id)
+            }
+        } else if isSingle, !isPeerBot {
+            for message in loaded
+            where WebxdcNativeStore.shared.isCachedLiveStatusAnchor(
+                message, accountId: accountId, isSingle: true, isPeerBot: false)
+            {
+                liveStatusAnchorIds.insert(message.id)
+            }
+        }
+
+        func isNonRendering(_ message: ChatMessage) -> Bool {
+            let isHiddenSilentPill =
+                (isSingle || isBotDirect) && message.systemMessageType == "WebxdcInfoMessage"
+                && message.parentId.map { parentId in
+                    if isBotDirect {
+                        return hiddenNativeParentIds.contains(parentId)
+                            || WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: parentId)?.isSilent
+                                == true
+                    }
+                    return liveStatusAnchorIds.contains(parentId)
+                } == true
+            return isHiddenSilentPill
+                || (isWebxdcNativeBotChat
+                    && Self.isHiddenAuxiliaryBotCommand(
+                        message, isSingle: isBotDirect, isPeerBot: isBotDirect))
+                || Self.isSilentNativeWebxdc(
+                    message, accountId: accountId, isSingle: isBotDirect, isPeerBot: isBotDirect,
+                    pendingWebxdcIds: pendingWebxdcIds)
+                || isHiddenPendingAutoDownload(message, downloadLimit: downloadLimit)
+        }
+
+        if let anchor, loaded.indices.contains(anchor) {
+            var forward: [ChatMessage] = []
+            forward.reserveCapacity(limit)
+            for message in loaded[anchor...] {
+                guard !isNonRendering(message) else { continue }
+                forward.append(message)
+                if forward.count >= limit { break }
+            }
+            var backward: [ChatMessage] = []
+            backward.reserveCapacity(limit)
+            for message in loaded[..<anchor].reversed() {
+                guard !isNonRendering(message) else { continue }
+                backward.append(message)
+                if backward.count >= limit { break }
+            }
+            let beforeBudget = min(backward.count, max(limit / 2, limit - forward.count))
+            let afterBudget = min(forward.count, limit - beforeBudget)
+            var result: [ChatMessage] = []
+            result.reserveCapacity(beforeBudget + afterBudget)
+            result.append(contentsOf: backward.prefix(beforeBudget).reversed())
+            result.append(contentsOf: forward.prefix(afterBudget))
+            return result
+        }
+
+        var result: [ChatMessage] = []
+        result.reserveCapacity(limit)
+        for message in loaded.reversed() {
+            guard !isNonRendering(message) else { continue }
+            result.append(message)
+            if result.count >= limit { break }
+        }
+        result.reverse()
+        return result
     }
 
     private func rebuildGroupAvatarPalette() {

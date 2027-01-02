@@ -22,6 +22,9 @@ final class FakeChatCore: CoreClient {
 
     private struct State {
         var ids = [1]
+        var groupMemberIds: [Int] = []
+        var botContactIds: Set<Int> = []
+        var webxdcStatusUpdates: [Int: String] = [:]
         var draft: String?
         var calls: [String: Int] = [:]
         var failingSends: Set<Int> = []
@@ -56,6 +59,7 @@ final class FakeChatCore: CoreClient {
         /// Emojis by contact id, by message id.
         var reactions: [Int: [Int: [String]]] = [:]
         var failingContactsByIds = false
+        var omittedContactIds: Set<Int> = []
         var holds: Set<String> = []
         var muted: Set<Int> = []
         var fresh: [Int: Int] = [:]
@@ -77,6 +81,15 @@ final class FakeChatCore: CoreClient {
     private let state = Mutex(State())
 
     func setIds(_ ids: [Int]) { state.withLock { $0.ids = ids } }
+    func setGroupMembers(_ ids: [Int], bots: Set<Int> = []) {
+        state.withLock {
+            $0.groupMemberIds = ids
+            $0.botContactIds = bots
+        }
+    }
+    func setWebxdcStatusUpdates(_ id: Int, _ updatesJSON: String) {
+        state.withLock { $0.webxdcStatusUpdates[id] = updatesJSON }
+    }
     func setDraft(_ text: String) { state.withLock { $0.draft = text } }
     /// Messages with these ids arrive from a contact, still fresh.
     func setIncoming(_ ids: Set<Int>) { state.withLock { $0.incoming = ids } }
@@ -123,6 +136,7 @@ final class FakeChatCore: CoreClient {
     /// Message `id` carries these reactions, emojis by contact id.
     func setReactions(_ id: Int, _ byContact: [Int: [String]]) { state.withLock { $0.reactions[id] = byContact } }
     func failContactsByIds() { state.withLock { $0.failingContactsByIds = true } }
+    func omitContactsByIds(_ ids: Set<Int>) { state.withLock { $0.omittedContactIds = ids } }
     /// Banners skip a muted chat and one with nothing fresh left (read elsewhere); others hold one fresh message.
     func setMuted(_ chatId: Int) { state.withLock { _ = $0.muted.insert(chatId) } }
     func setFresh(_ chatId: Int, _ count: Int) { state.withLock { $0.fresh[chatId] = count } }
@@ -175,10 +189,10 @@ final class FakeChatCore: CoreClient {
         case "end_call": json = "null"
         case "get_full_chat_by_id":
             let type = singleContactId == nil ? "Group" : "Single"
-            let contacts = singleContactId.map(String.init) ?? ""
-            let (fresh, isSelfTalk, isDeviceChat, canSend) = state.withLock {
-                ($0.fresh[10] ?? 0, $0.isSelfTalk, $0.isDeviceChat, $0.canSend)
+            let (fresh, isSelfTalk, isDeviceChat, canSend, groupMemberIds) = state.withLock {
+                ($0.fresh[10] ?? 0, $0.isSelfTalk, $0.isDeviceChat, $0.canSend, $0.groupMemberIds)
             }
+            let contacts = singleContactId.map(String.init) ?? groupMemberIds.map(String.init).joined(separator: ",")
             json =
                 ##"{"id":10,"name":"G","color":"#876492","chatType":"\##(type)","archived":false,"pinned":false,"isMuted":false,"isSelfTalk":\##(isSelfTalk),"isDeviceChat":\##(isDeviceChat),"isContactRequest":false,"freshMessageCounter":\##(fresh),"contactIds":[\##(contacts)],"canSend":\##(canSend)}"##
         case "get_contact":
@@ -243,13 +257,18 @@ final class FakeChatCore: CoreClient {
             json = byContact.map(Self.reactionsJSON) ?? "null"
         case "get_contacts_by_ids":
             if state.withLock({ $0.failingContactsByIds }) { throw CoreError.rpc(code: -1, message: "contacts read failed") }
-            let ids = params[1] as? [Int] ?? []
+            let (bots, omitted) = state.withLock { ($0.botContactIds, $0.omittedContactIds) }
+            let ids = (params[1] as? [Int] ?? []).filter { !omitted.contains($0) }
             json =
                 "{"
                 + ids.map {
-                    ##""\##($0)":{"id":\##($0),"displayName":"C\##($0)","address":"c\##($0)@example.org","color":"#876492"}"##
+                    ##""\##($0)":{"id":\##($0),"displayName":"C\##($0)","address":"c\##($0)@example.org","color":"#876492","status":"","isBlocked":false,"isBot":\##(bots.contains($0)),"lastSeen":0}"##
                 }
                 .joined(separator: ",") + "}"
+        case "get_webxdc_status_updates":
+            let msgId = params[1] as? Int ?? 0
+            let raw = state.withLock { $0.webxdcStatusUpdates[msgId] } ?? "[]"
+            json = Self.jsonString(raw)
         case "get_message":
             let id = params[1] as? Int ?? 0
             let (incoming, text, file, downloadState, bytes, name, viewType) = state.withLock {

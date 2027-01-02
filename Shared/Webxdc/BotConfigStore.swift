@@ -16,7 +16,7 @@ import Observation
         case failed(String)
     }
 
-    private static let maxTrackedCards = 64
+    private static let maxTrackedCards = 256
     static let defaultTimeoutSeconds: Double = 15
 
     private var states: [WebxdcStore.Key: BotConfigReducedState] = [:]

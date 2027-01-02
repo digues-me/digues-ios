@@ -259,4 +259,108 @@ struct HistoryRowSizingTests {
         show(.day)
         #expect(controller.sizingMeasurements == 2 * messages.count)
     }
+
+    @Test func nativeCardHeightKeyCoversFormBotConfigAndHtmlCards() async throws {
+        let accountId = 99_613
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "digues-height-keys-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: dir)
+            WebxdcNativeStore.shared.forget(accountId: accountId)
+            FormStore.shared.forget(accountId: accountId)
+            BotConfigStore.shared.forget(accountId: accountId)
+        }
+
+        let formURL = dir.appendingPathComponent("f.form.xdc")
+        try StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(
+                name: "native.json", data: Data(#"{"schema":1,"type":"form","version":1}"#.utf8))
+        ]).write(to: formURL)
+
+        let configURL = dir.appendingPathComponent("c.config.xdc")
+        try StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(
+                name: "native.json", data: Data(#"{"schema":1,"type":"bot-config","version":1}"#.utf8))
+        ]).write(to: configURL)
+
+        let htmlURL = dir.appendingPathComponent("h.html.xdc")
+        try StickerPackInstallTests.zip([
+            StickerPackInstallTests.File(
+                name: "native.json", data: Data(#"{"schema":1,"type":"html","version":1,"aspectRatio":1.5}"#.utf8)),
+            StickerPackInstallTests.File(
+                name: "card.html", data: Data("<!doctype html><html><body><p>Hello</p></body></html>".utf8)),
+        ]).write(to: htmlURL)
+
+        let core = FakeChatCore()
+        core.setWebxdcStatusUpdates(
+            101,
+            #"[{"serial":1,"payload":{"v":1,"seq":1,"state":"open","title":"Details","fields":[{"id":"name","kind":"text","label":"Name"}]}}]"#
+        )
+        core.setWebxdcStatusUpdates(
+            102,
+            #"[{"serial":1,"payload":{"v":1,"seq":1,"state":"open","title":"Bot settings","documents":[],"routines":[],"permissions":[],"settings":[],"commands":[]}}]"#
+        )
+
+        #expect(await WebxdcNativeStore.shared.load(accountId: accountId, messageId: 101, file: formURL.path) == .formV1)
+        #expect(
+            await WebxdcNativeStore.shared.load(accountId: accountId, messageId: 102, file: configURL.path)
+                == .botConfigV1)
+        #expect(
+            await WebxdcNativeStore.shared.load(accountId: accountId, messageId: 103, file: htmlURL.path)
+                == .htmlV1(aspectRatio: 1.5))
+
+        await FormStore.shared.load(accountId: accountId, messageId: 101, client: core)
+        await BotConfigStore.shared.load(accountId: accountId, chatId: 10, messageId: 102, client: core)
+
+        func makeWebxdcItem(id: Int, file: String?, downloadState: String = "Done") throws -> HistoryItem {
+            let fileField =
+                file.map {
+                    let encoded = String(decoding: (try? JSONEncoder().encode($0)) ?? Data("\"\"".utf8), as: UTF8.self)
+                    return #","file":\#(encoded)"#
+                } ?? ""
+            let json = """
+                {"id":\(id),"chatId":10,"fromId":7,"text":"","state":10,"timestamp":10,"sortTimestamp":10,
+                 "receivedTimestamp":10,"sender":{"id":7,"displayName":"Bot","address":"bot@example.org","color":"#876492"},
+                 "viewType":"Webxdc","downloadState":"\(downloadState)"\(fileField),
+                 "dimensionsWidth":0,"dimensionsHeight":0,"isInfo":false,"systemMessageType":"Unknown"}
+                """
+            let message = try JSONDecoder().decode(ChatMessage.self, from: Data(json.utf8))
+            return .message(
+                message, position: .standalone, showsName: false, showsAvatar: false, groupColumn: false, key: id)
+        }
+
+        let formItem = try makeWebxdcItem(id: 101, file: formURL.path)
+        let configItem = try makeWebxdcItem(id: 102, file: configURL.path)
+        let htmlItem = try makeWebxdcItem(id: 103, file: htmlURL.path)
+        let htmlPendingItem = try makeWebxdcItem(id: 103, file: htmlURL.path, downloadState: "Available")
+
+        let formKey1 = try #require(ChatHistoryViewController.nativeCardHeightKey(for: formItem, accountId: accountId))
+        let configKey1 = try #require(
+            ChatHistoryViewController.nativeCardHeightKey(for: configItem, accountId: accountId))
+        let htmlKey = try #require(ChatHistoryViewController.nativeCardHeightKey(for: htmlItem, accountId: accountId))
+        #expect(ChatHistoryViewController.nativeCardHeightKey(for: htmlPendingItem, accountId: accountId) == nil)
+        #expect(
+            ChatHistoryViewController.nativeCardHeightKey(
+                for: htmlItem, accountId: accountId, isAcceptedChat: false) == nil)
+        #expect(htmlKey.hasPrefix("html:"))
+
+        // Updating form & bot-config snapshots to seq 2 / terminal state must change their height keys.
+        core.setWebxdcStatusUpdates(
+            101,
+            #"[{"serial":2,"payload":{"v":1,"seq":2,"state":"submitted","title":"Details","fields":[{"id":"name","kind":"text","label":"Name"}],"values":{"name":"Alice"}}}]"#
+        )
+        core.setWebxdcStatusUpdates(
+            102,
+            #"[{"serial":2,"payload":{"v":1,"seq":2,"state":"closed","title":"Bot settings","documents":[],"routines":[],"permissions":[],"settings":[],"commands":[]}}]"#
+        )
+        await FormStore.shared.load(accountId: accountId, messageId: 101, client: core)
+        await BotConfigStore.shared.load(accountId: accountId, chatId: 10, messageId: 102, client: core)
+
+        let formKey2 = try #require(ChatHistoryViewController.nativeCardHeightKey(for: formItem, accountId: accountId))
+        let configKey2 = try #require(
+            ChatHistoryViewController.nativeCardHeightKey(for: configItem, accountId: accountId))
+        #expect(formKey2 != formKey1)
+        #expect(configKey2 != configKey1)
+    }
 }

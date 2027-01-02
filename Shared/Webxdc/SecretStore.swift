@@ -7,7 +7,7 @@ import Observation
 @MainActor @Observable final class SecretStore {
     static let shared = SecretStore()
 
-    private static let maxTrackedCards = 64
+    private static let maxTrackedCards = 256
 
     private var states: [WebxdcStore.Key: SecretReducedState] = [:]
     private var errors: [WebxdcStore.Key: String] = [:]

@@ -6,7 +6,7 @@ import Observation
 @MainActor @Observable final class AskStore {
     static let shared = AskStore()
 
-    private static let maxTrackedCards = 64
+    private static let maxTrackedCards = 256
 
     private var states: [WebxdcStore.Key: AskReducedState] = [:]
     private var drafts: [WebxdcStore.Key: AskDraft] = [:]

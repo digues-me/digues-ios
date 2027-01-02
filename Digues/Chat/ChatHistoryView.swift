@@ -456,26 +456,67 @@ final class ChatHistoryViewController: UIViewController, UICollectionViewDelegat
     }
 
     private func nativeCardHeightKey(for item: HistoryItem) -> String? {
-        guard actions.accountId > 0, case .message(let message, _, _, _, _, _, _, _, _) = item,
-            message.viewType == "Webxdc"
+        Self.nativeCardHeightKey(
+            for: item,
+            accountId: actions.accountId,
+            isOneToOneBotChat: actions.isOneToOneBotChat(),
+            isAcceptedChat: actions.isAcceptedChat())
+    }
+
+    static func nativeCardHeightKey(
+        for item: HistoryItem,
+        accountId: Int,
+        isOneToOneBotChat: Bool = true,
+        isAcceptedChat: Bool = true
+    ) -> String? {
+        guard accountId > 0, case .message(let message, _, _, _, _, _, _, _, _) = item,
+            message.viewType == "Webxdc",
+            let nativeType = WebxdcNativeStore.shared.nativeType(accountId: accountId, messageId: message.id)
         else { return nil }
-        switch WebxdcNativeStore.shared.nativeType(accountId: actions.accountId, messageId: message.id) {
+        let trust = WebxdcNativeTrust.Context(
+            isOutgoing: message.isOutgoing,
+            isOneToOneChat: isOneToOneBotChat,
+            isPeerBot: isOneToOneBotChat,
+            isAcceptedChat: isAcceptedChat)
+        guard WebxdcNativeTrust.allows(nativeType, in: trust) else { return nil }
+        switch nativeType {
         case .assistantTaskV1:
-            guard let snap = AssistantTaskStore.shared.state(accountId: actions.accountId, messageId: message.id)?.snapshot,
+            guard let snap = AssistantTaskStore.shared.state(accountId: accountId, messageId: message.id)?.snapshot,
                 snap.state.isTerminal
             else { return nil }
             return "task:\(snap.seq):\(snap.state.rawValue)"
         case .askV1:
-            guard let state = AskStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            guard let state = AskStore.shared.state(accountId: accountId, messageId: message.id),
                 let snap = state.snapshot
             else { return nil }
+            let hasError = AskStore.shared.errorMessage(accountId: accountId, messageId: message.id) != nil
             return
-                "ask:\(snap.seq):\(state.pendingAction != nil):\(AskStore.shared.isResolvedCardExpanded(accountId: actions.accountId, messageId: message.id))"
+                "ask:\(snap.seq):\(state.pendingAction != nil):\(AskStore.shared.isResolvedCardExpanded(accountId: accountId, messageId: message.id)):\(hasError)"
         case .secretV1:
-            guard let state = SecretStore.shared.state(accountId: actions.accountId, messageId: message.id),
+            guard let state = SecretStore.shared.state(accountId: accountId, messageId: message.id),
                 let snap = state.snapshot
             else { return nil }
-            return "secret:\(snap.seq):\(state.pendingAction != nil)"
+            let isExpiredNow = snap.state == .open && Int(Date().timeIntervalSince1970) >= snap.expiresAt
+            let hasError =
+                snap.error != nil
+                || SecretStore.shared.errorMessage(accountId: accountId, messageId: message.id) != nil
+            return "secret:\(snap.seq):\(snap.state.rawValue):\(state.pendingAction != nil):\(isExpiredNow):\(hasError)"
+        case .formV1:
+            guard let state = FormStore.shared.state(accountId: accountId, messageId: message.id),
+                let snap = state.snapshot
+            else { return nil }
+            let isExpiredNow =
+                snap.state == .open && snap.expiresAt.map { Int(Date().timeIntervalSince1970) >= $0 } == true
+            return "form:\(snap.seq):\(snap.state.rawValue):\(state.pendingAction != nil):\(isExpiredNow)"
+        case .botConfigV1:
+            guard let state = BotConfigStore.shared.state(accountId: accountId, messageId: message.id),
+                let snap = state.snapshot
+            else { return nil }
+            let hasError = BotConfigStore.shared.errorMessage(accountId: accountId, messageId: message.id) != nil
+            return "botConfig:\(snap.seq):\(snap.state.rawValue):\(state.pendingAction != nil):\(hasError)"
+        case .htmlV1(let aspectRatio):
+            guard message.file != nil, (message.downloadState ?? "Done") == "Done" else { return nil }
+            return "html:\(aspectRatio.bitPattern)"
         default:
             return nil
         }
